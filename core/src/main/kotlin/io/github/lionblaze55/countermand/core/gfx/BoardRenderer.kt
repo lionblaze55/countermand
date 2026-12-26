@@ -57,8 +57,8 @@ void main() {
         fun noise(x: Int, y: Int, n: Int) = (((x * 73856093) xor (y * 19349663) xor (n * 83492791)) and 0xffff) / 65535f
         m.at(0f, 0f, 0f)
         // a dark slab under everything; the gaps between tiles show it as grid lines
-        val w = map.w + 14f; val h = map.h * Hex.ROW.toFloat() + 14f
-        m.quad(-7f, -0.02f, -7f, -7f, -0.02f, h - 7f, w - 7f, -0.02f, h - 7f, w - 7f, -0.02f, -7f, 0f, 1f, 0f, shade(th.ground, 0.42f))
+        val e = 90f; val w = map.w + e; val h = map.h * Hex.ROW.toFloat() + e // wide enough that its edge is never on screen
+        m.quad(-e, -0.02f, -e, -e, -0.02f, h, w, -0.02f, h, w, -0.02f, -e, 0f, 1f, 0f, shade(th.ground, 0.42f))
         for (y in 0 until map.h) for (x in 0 until map.w) {
             val c = map.t[y * map.w + x]; if (c == Tile.OUT) continue
             val px = Hex.planeX(x, y).toFloat(); val pz = Hex.planeY(y).toFloat(); val k = 0.9f + noise(x, y, 1) * 0.2f; val r = 0.555f

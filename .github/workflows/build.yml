@@ -1,6 +1,6 @@
 # On every push: runs the rules tests (the Kotlin rules must reproduce the recorded reference matches) and
-# builds the Android app. The APK is kept as a downloadable artifact. It is unsigned: releases are signed
-# afterwards with the release key, which is not stored on GitHub.
+# builds the Android app. The APK is kept as a downloadable artifact and on the ci-apk branch. It is unsigned:
+# releases are signed afterwards with the release key, which is not stored on GitHub.
 name: Build
 
 on:
@@ -36,6 +36,16 @@ jobs:
           cd /tmp/logs && git init -q -b ci-logs && git add -A
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Build log"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
+      # The unsigned APK also goes to the ci-apk branch (one commit, replaced each time), where the release
+      # script picks it up to sign it.
+      - name: Put the unsigned APK on the ci-apk branch
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p /tmp/apk && cp app/build/outputs/apk/release/*.apk /tmp/apk/countermand-unsigned.apk
+          echo "${{ github.sha }}" > /tmp/apk/commit.txt
+          cd /tmp/apk && git init -q -b ci-apk && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Unsigned APK built from ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-apk
       - uses: actions/upload-artifact@v7
         with:
           name: countermand-apk

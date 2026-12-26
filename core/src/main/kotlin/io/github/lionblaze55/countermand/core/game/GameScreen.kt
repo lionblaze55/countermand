@@ -341,8 +341,9 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             b.fade = 1f; b.at(0f, 0f, 0f)
             val st = sim.stats(e); val top = lift + Models.top(e.t) + 0.14f; val frac = (e.hp / st.hp).toFloat().coerceIn(0f, 1f); val wd = if (e.t == "hq") 0.9f else 0.5f
             b.bar(p[0], top, p[1], wd + 0.04f, 0.085f, rx, rz, 0x0a0f14, 0.8f)
-            b.bar(p[0] - rx * wd * (1 - frac) / 2, top, p[1] - rz * wd * (1 - frac) / 2, wd * frac, 0.05f, rx, rz, if (!mine(e)) color(e.o) else if (frac > 0.5f) 0x56e39a else if (frac > 0.25f) 0xffc85a else 0xff6257)
-            if (st.shield > 0 && e.sh > 0) { val sf = (e.sh / st.shield).toFloat().coerceIn(0f, 1f); b.bar(p[0] - rx * wd * (1 - sf) / 2, top + 0.06f, p[1] - rz * wd * (1 - sf) / 2, wd * sf, 0.03f, rx, rz, 0x7fdcff) }
+            val nx = sin(yaw) * 0.03f; val nz = cos(yaw) * 0.03f // the coloured part sits a hair nearer the camera than its dark backing
+            b.bar(p[0] - rx * wd * (1 - frac) / 2 + nx, top, p[1] - rz * wd * (1 - frac) / 2 + nz, wd * frac, 0.05f, rx, rz, if (!mine(e)) color(e.o) else if (frac > 0.5f) 0x56e39a else if (frac > 0.25f) 0xffc85a else 0xff6257)
+            if (st.shield > 0 && e.sh > 0) { val sf = (e.sh / st.shield).toFloat().coerceIn(0f, 1f); b.bar(p[0] - rx * wd * (1 - sf) / 2 + nx, top + 0.06f, p[1] - rz * wd * (1 - sf) / 2 + nz, wd * sf, 0.03f, rx, rz, 0x7fdcff) }
         }
         // shots in the air, then flashes
         for (p in sim.s.projs) { if (p.wait > 0) continue; val f = ((p.t + (if (running) alpha else 0f)) / p.total).coerceIn(0f, 1f)
