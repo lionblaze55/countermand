@@ -20,6 +20,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.gl.AndroidGl
+import io.github.lionblaze55.countermand.gl.MsaaChooser
 import io.github.lionblaze55.countermand.ui.GameUi
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
 
         surface = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
-            setEGLConfigChooser(8, 8, 8, 8, 24, 0)
+            setEGLConfigChooser(MsaaChooser(4)) // smooth edges where the phone offers them
             preserveEGLContextOnPause = true
             setRenderer(object : GLSurfaceView.Renderer {
                 private var w = 1; private var h = 1

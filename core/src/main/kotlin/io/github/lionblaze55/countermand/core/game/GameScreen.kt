@@ -18,10 +18,13 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** One line in a menu: something to build or buy. [note] says why it is not available, or what it does. */
-class Item(val id: String, val name: String, val cost: Int, val note: String, val enabled: Boolean, val on: Boolean)
+data class Item(val id: String, val name: String, val cost: Int, val note: String, val enabled: Boolean, val on: Boolean)
 
-/** What the buttons and labels around the board should show. A new one is published every frame. */
-class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Boolean, val clock: Float, val length: Float, val selected: String, val detail: String, val mine: Boolean,
+/**
+ * What the buttons and labels around the board should show. A new one is published every frame; two that say
+ * the same are equal, so the screen only redraws its buttons when something changed.
+ */
+data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Boolean, val clock: Float, val length: Float, val selected: String, val detail: String, val mine: Boolean,
           val factory: Boolean, val canUpgrade: Boolean, val hasOrder: Boolean, val menuTitle: String, val menu: List<Item>, val hint: String, val canUndo: Boolean, val result: String,
           val stations: Int, val map: String, val level: String, val orders: Int)
 
