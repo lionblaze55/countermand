@@ -26,13 +26,15 @@ data class Item(val id: String, val name: String, val cost: Int, val note: Strin
  */
 data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Boolean, val clock: Float, val length: Float, val selected: String, val detail: String, val mine: Boolean,
           val factory: Boolean, val canUpgrade: Boolean, val hasOrder: Boolean, val menuTitle: String, val menu: List<Item>, val hint: String, val canUndo: Boolean, val result: String,
-          val stations: Int, val map: String, val level: String, val orders: Int)
+          val stations: Int, val map: String, val level: String, val orders: Int, val viewMoved: Boolean)
 
 /**
  * A battle against a bot, from the player's seat: the match loop, the camera, what a finger does, and the picture.
  * It knows nothing about Android or windows. A platform gives it an OpenGL context, calls [frame] to draw, passes
  * finger positions to the pointer functions, and shows [hud]. Everything here must be called on the drawing thread.
  */
+private const val HOME_DIST = 15f
+
 class GameScreen(gl: Gl, private var mapId: String = "fords", private var level: String = "normal") {
     private var board = BoardRenderer(gl)
     lateinit var sim: Sim; private set
@@ -61,10 +63,12 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private var selected = 0
     private var placing: String? = null  // a structure waiting for its pad
     private var menu = ""                // "", "build", "vehicles" or "upgrades"
-    @Volatile var hud = Hud(1, 0, 0, true, 0f, 5f, "", "", false, false, false, false, "", emptyList(), "", false, "", 0, "", "", 0); private set
+    @Volatile var hud = Hud(1, 0, 0, true, 0f, 5f, "", "", false, false, false, false, "", emptyList(), "", false, "", 0, "", "", 0, false); private set
 
     // --- the camera: looks at a point on the ground from a distance, fairly steeply ---
-    private var cx = 0f; private var cz = 0f; private var dist = 15f; private var yaw = 0f
+    private var cx = 0f; private var cz = 0f; private var dist = HOME_DIST; private var yaw = 0f
+    private var settle = false           // the view is gliding back to north-up at the starting zoom
+    private var settleZoom = false
     private var vw = 1; private var vh = 1
     private val proj = FloatArray(16); private val view = FloatArray(16); private val vp = FloatArray(16); private val inv = FloatArray(16)
     private var ex = 0f; private var ey = 0f; private var ez = 0f
@@ -83,7 +87,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         memory = sim.s.players.map { BotMemory() }
         board.load(sim.map); plan = Plan(); undo.clear(); selected = 0; placing = null; menu = ""; running = false; flashes.clear(); before.clear(); heading.clear()
         val hq = sim.s.ents.first { it.o == me }
-        cx = Hex.planeX(hq.x, hq.y).toFloat(); cz = Hex.planeY(hq.y).toFloat(); dist = 15f; yaw = 0f
+        cx = Hex.planeX(hq.x, hq.y).toFloat(); cz = Hex.planeY(hq.y).toFloat(); dist = HOME_DIST; yaw = 0f; settle = false
         cx += (sim.w / 2f - cx) * 0.25f; cz += (sim.h * Hex.ROW.toFloat() / 2 - cz) * 0.25f
     }
 
@@ -156,7 +160,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     var slop = 14f
 
     fun pointerDown(id: Int, x: Float, y: Float) {
-        fingers[id] = Finger(x, y)
+        fingers[id] = Finger(x, y); settle = false
         if (fingers.size == 1) {
             downX = x; downY = y; moved = false; dragUnit = 0; dragTo = null
             if (!running) unitAt(x, y) { mine(it) && type(it).speed != 0.0 }?.let { dragUnit = it.id }
@@ -186,6 +190,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun pointerUp(id: Int, x: Float, y: Float) {
         val single = fingers.size == 1
         fingers.remove(id); pinch = 0f
+        if (!single && turning && abs(wrap(yaw)) < 0.21f) { settle = true; settleZoom = false } // let go within 12 degrees of straight: straighten up
+        if (!single) { turning = false; twist = 0f }
         if (!single) return
         if (!moved) tap(x, y)
         else if (dragUnit != 0) { val e = sim.byId[dragUnit]; if (e != null) order(listOf(e), x, y) }
@@ -193,6 +199,9 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     }
 
     fun pointerCancel() { fingers.clear(); dragUnit = 0; dragTo = null; pinch = 0f }
+
+    /** Turns the view back the way it started and puts the zoom back, staying over the same spot. */
+    fun resetView() { settle = true; settleZoom = true }
 
     /** Mouse wheel or keys: zoom by a factor. */
     fun zoom(factor: Float) { dist = (dist * factor).coerceIn(6f, 34f) }
@@ -264,6 +273,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             }
         }
         if (sim.byId[selected] == null) selected = 0
+        glide(dt)
         camera()
         shapes(if (running) acc * Data.TPS else 1f, dt)
         board.draw(vp, ex, ey, ez)
@@ -282,6 +292,16 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     }
 
     private fun color(o: Int) = Data.COLORS[sim.s.cfg.players[o].color % Data.COLORS.size]
+
+    private fun wrap(a: Float): Float { var q = a % (2 * Math.PI).toFloat(); if (q > Math.PI) q -= (2 * Math.PI).toFloat(); if (q < -Math.PI) q += (2 * Math.PI).toFloat(); return q }
+
+    private fun glide(dt: Float) {
+        if (!settle) return
+        val k = min(1f, dt * 9f)
+        yaw = wrap(yaw); yaw -= yaw * k
+        if (settleZoom) dist += (HOME_DIST - dist) * k
+        if (abs(yaw) < 0.004f && (!settleZoom || abs(dist - HOME_DIST) < 0.05f)) { yaw = 0f; if (settleZoom) dist = HOME_DIST; settle = false }
+    }
 
     private fun camera() {
         val pitch = 0.95f + 0.3f * ((dist - 6f) / 28f).coerceIn(0f, 1f) // steeper from further away
@@ -377,6 +397,6 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         val own = e != null && mine(e)
         hud = Hud(s.turn, if (planning) energy() else s.players[me].energy, sim.income(me), planning, if (running) (sim.ticks - done) / Data.TPS.toFloat() else sim.ticks / Data.TPS.toFloat(), sim.ticks / Data.TPS.toFloat(),
             e?.let { type(it).name } ?: "", detail, own, own && e!!.t == "factory", planning && own && Data.UP[e!!.t] != null, planning && plan.units.containsKey(selected), title, items, hint, undo.isNotEmpty(), result,
-            s.nodes.count { it.owner == me }, sim.map.name, level, plan.units.size + plan.builds.size + plan.ups.size)
+            s.nodes.count { it.owner == me }, sim.map.name, level, plan.units.size + plan.builds.size + plan.ups.size, settle || abs(yaw) > 0.01f || abs(dist - HOME_DIST) > 0.3f)
     }
 }

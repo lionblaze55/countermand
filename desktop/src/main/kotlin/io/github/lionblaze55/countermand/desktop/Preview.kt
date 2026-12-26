@@ -20,6 +20,19 @@ fun main(args: Array<String>) {
     fun find(test: () -> Boolean, act: (Float, Float) -> Unit): Boolean { for (y in 60 until h - 40 step 12) for (x in 40 until w - 40 step 12) { act(x.toFloat(), y.toFloat()); if (test()) return true }; return false }
 
     game.frame(0.016f); shot("1-start")
+    // two fingers: twist a quarter turn and pinch out, then Reset view must bring both back
+    fun twist(deg: Float, spread: Float) { val cx = w / 2f; val cy = h / 2f
+        game.pointerDown(1, cx - 150, cy); game.pointerDown(2, cx + 150, cy)
+        for (i in 1..20) { val a = Math.toRadians((deg * i / 20).toDouble()); val r = 150 * (1 + (spread - 1) * i / 20); val dx = (Math.cos(a) * r).toFloat(); val dy = (Math.sin(a) * r).toFloat()
+            game.pointerMove(1, cx - dx, cy - dy); game.pointerMove(2, cx + dx, cy + dy) }
+        game.pointerUp(2, 0f, 0f); game.pointerUp(1, 0f, 0f); game.frame(0.016f) }
+    check(!game.hud.viewMoved) { "the view starts out as moved" }
+    twist(90f, 0.6f); check(game.hud.viewMoved) { "a twist did not register" }; shot("1b-twisted")
+    game.resetView(); repeat(90) { game.frame(0.016f) }; check(!game.hud.viewMoved) { "Reset view did not bring the view back" }
+    twist(8f, 1f); repeat(90) { game.frame(0.016f) }; check(!game.hud.viewMoved) { "a small twist should not turn the view" }
+    twist(25f, 1f); repeat(90) { game.frame(0.016f) }; check(game.hud.viewMoved) { "a 25 degree twist should stay" }
+    game.resetView(); repeat(90) { game.frame(0.016f) }; check(!game.hud.viewMoved) { "second reset failed" }
+    println("twist and reset view: ok")
     // build a factory: open the list, choose it, tap pads until one takes it
     game.build(); game.frame(0.016f); println("menu: " + game.hud.menu.joinToString { "${it.name} ${it.cost}${if (it.enabled) "" else " (no)"}" })
     game.choose("factory"); shot("2-pick-a-pad")

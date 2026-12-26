@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
     /** The battle. Made on the drawing thread once OpenGL is up, and only ever touched from that thread. */
     @Volatile private var game: GameScreen? = null
     private var last = 0L
+    lateinit var updater: Updater; private set
 
     /** Runs [f] on the drawing thread, where the game lives. */
     fun onGame(f: (GameScreen) -> Unit) { surface.queueEvent { game?.let(f) } }
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val density = resources.displayMetrics.density
+        updater = Updater(this)
 
         surface = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
 
         val ui = ComposeView(this).apply { setContent { GameUi(this@MainActivity, hud = { game?.hud }) } }
         setContentView(FrameLayout(this).apply { addView(surface); addView(ui) })
+        updater.autoCheck()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             // Back puts away what is open on the board; with nothing open it leaves the app
             override fun handleOnBackPressed() { surface.queueEvent { if (game?.back() != true) runOnUiThread { finish() } } }
@@ -94,4 +97,5 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() { super.onResume(); surface.onResume() }
     override fun onPause() { super.onPause(); surface.onPause() }
+    override fun onDestroy() { super.onDestroy(); updater.close() }
 }

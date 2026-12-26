@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.countermand.BuildConfig
 import io.github.lionblaze55.countermand.MainActivity
+import io.github.lionblaze55.countermand.Updater
 import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.Hud
@@ -74,6 +75,7 @@ private val Shape = RoundedCornerShape(14.dp)
     var paused by remember { mutableStateOf(false) }
     var map by remember { mutableStateOf("fords") }
     var level by remember { mutableStateOf("normal") }
+    val up = act.updater
     val s = h ?: return
     // keeps clear of rounded corners, camera cutouts and the gesture bar
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
@@ -91,7 +93,11 @@ private val Shape = RoundedCornerShape(14.dp)
                 Box(Modifier.width(160.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Raised)) { Box(Modifier.fillMaxHeight().fillMaxWidth((s.clock / s.length).coerceIn(0f, 1f)).background(Yellow)) }
             } else if (s.hint != "") Box(Modifier.clip(Shape).background(Panel).border(1.dp, Yellow, Shape).padding(horizontal = 18.dp, vertical = 12.dp)) { Label(s.hint, 16, Yellow, bold = true) }
         }
-        Btn("Menu", Modifier.align(Alignment.TopEnd), height = 52.dp, size = 15) { paused = true }
+        // top right: the menu, and a way back to the starting view once it has been turned or zoomed
+        Row(Modifier.align(Alignment.TopEnd), Arrangement.spacedBy(10.dp)) {
+            if (s.viewMoved) Btn("Reset view", height = 52.dp, size = 15) { act.onGame { it.resetView() } }
+            Btn("Menu", height = 52.dp, size = 15) { paused = true }
+        }
 
         if (s.planning) {
             // bottom left: what to spend energy on. With a factory selected the first button lists vehicles.
@@ -149,9 +155,39 @@ private val Shape = RoundedCornerShape(14.dp)
                 for (l in Bot.BONUS.keys) Chip(l.replaceFirstChar { it.uppercase() }, level == l) { level = l }
             }
             Label("The number after a map is how many bases it has. You take one and a bot takes each of the others, every bot for itself.", 13, Dim)
+            Label("Updates", 14, Dim)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(if (up.auto) "Looks for updates at start: on" else "Looks for updates at start: off", up.auto) { up.setAutomatic(!up.auto) }
+                Btn(if (up.checking) "Looking" else "Check now", height = 52.dp, size = 15, enabled = !up.checking) { up.check(true) }
+            }
+            if (up.message != "" && up.release == null) Label(up.message, 13, Dim)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.End)) {
                 Btn("Back to the battle") { paused = false }
                 Btn("Start new battle", fill = Yellow, ink = Color(0xFF1A1400)) { val m = map; val l = level; act.onGame { it.newMatch(m, l) }; paused = false }
+            }
+        }
+    }
+    UpdatePanel(up)
+}
+
+/** A newer version is out: what changed, and Update or Later. While it downloads, a bar. */
+@Composable private fun UpdatePanel(up: Updater) {
+    val r = up.release ?: return
+    Box(Modifier.fillMaxSize().background(Color(0xB3060A0E)).clickable(remember { MutableInteractionSource() }, null) { }, Alignment.Center) {
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).widthIn(max = 560.dp).clip(Shape).background(Panel).border(1.dp, Line, Shape).padding(22.dp), Arrangement.spacedBy(12.dp)) {
+            Label("Version ${r.version} is out", 22, bold = true)
+            Label("You have ${BuildConfig.VERSION_NAME}." + if (r.size > 0) " The download is ${"%.1f".format(r.size / 1_048_576f)} MB." else "", 13, Dim)
+            if (r.notes != "") Box(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) { Label(r.notes, 14) }
+            val p = up.progress
+            if (p != null) {
+                Label("Downloading, ${(p * 100).toInt()}%", 14, Yellow, bold = true)
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Raised)) { Box(Modifier.fillMaxHeight().fillMaxWidth(p.coerceIn(0f, 1f)).background(Yellow)) }
+            } else {
+                if (up.message != "") Label(up.message, 13, Color(0xFFFF8A80))
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.End)) {
+                    Btn("Later") { up.later() }
+                    Btn("Update", fill = Yellow, ink = Color(0xFF1A1400)) { up.install() }
+                }
             }
         }
     }

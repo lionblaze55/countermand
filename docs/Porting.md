@@ -11,7 +11,7 @@ The same modules as Holotrace:
 | `:core` | The game in plain Kotlin: rules, data, maps, bots, renderer, what a finger does (`core/game/GameScreen.kt`), then sound. No Android code, so it builds and tests anywhere | Rules, data, maps, bots, renderer and a first planning interface done |
 | `:desktop` | Plays a battle off-screen through `GameScreen`, synthetic fingers included, and saves PNGs. How the picture and the touch code are checked without a phone | Done |
 | `:pc` | Linux: window, mouse, keyboard, controller, sound | Not started |
-| `:app` | Android: game view, touch controls, updater | First build: a battle against bots. No updater yet |
+| `:app` | Android: game view, touch controls, updater | Battles against bots, with the updater |
 | `shared/` | Compose screens, the match loop and networking, built into `:pc` and `:app` | Not started |
 | `reference/web` | The browser version. Reference for behaviour until the port is complete | Complete (2.0.0) |
 
@@ -37,7 +37,7 @@ Things that would break the match between devices, and so are not allowed in `co
 5. **Campaign and skirmish.** See below.
 6. **Map editor.**
 7. **Multiplayer.** Holotrace's transports (`shared/net`: room codes and local network) carrying the lockstep messages described in `reference/web/src/game.js`.
-8. **Updater, releases and website.** Holotrace's updater (`net/Updates.kt`, `pc/Updater.kt`), its release scripts and workflows, and its site builder, with releases signed by the existing Countermand key.
+8. **Updater, releases and website.** Done for Android: Holotrace's updater (`core/net/Updates.kt`), its release scripts and workflows, and its site builder, with releases signed by the existing Countermand key (see Releasing.md). The Linux half follows with `:pc`.
 
 Windows is not planned.
 

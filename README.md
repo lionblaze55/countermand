@@ -10,16 +10,18 @@ The game is moving from a browser version to a native one on the same Kotlin bas
 
 - `core/` holds the rules and the bots in plain Kotlin. The rules are checked against 117 recorded turns from the browser version and match it exactly. The bots finish matches on every map and their four levels rank in order.
 - `reference/web/` is the complete, playable browser version (version 2.0.0). It is the reference the Kotlin code is checked against, and it goes away when the native game can do everything it can.
-- `app/` is the Android app. Its first build (3.0.0-preview1) plays a battle against bots on any of the seven maps: tap or drag to give orders, build structures on marked pads, order vehicles and upgrades, then Execute. It has been checked by drawing the game off-screen on a computer, not yet on a phone.
-- Still to come in the native game: the Linux build, sound, special abilities and unit groups in the interface, the campaign, the map editor, multiplayer, the updater and the website. [docs/Porting.md](docs/Porting.md) has the order of work.
+- `app/` is the Android app. Version 3.0.1 plays a battle against bots on any of the seven maps: tap or drag to give orders, build structures on marked pads, order vehicles and upgrades, then Execute. It updates itself from the releases here.
+- Still to come in the native game: the Linux build, sound, special abilities and unit groups in the interface, the campaign, the map editor and multiplayer. [docs/Porting.md](docs/Porting.md) has the order of work.
+
+Downloads and a guide are on the [website](https://lionblaze55.github.io/countermand/).
 
 ## Screenshots
 
-From the browser version. The native game keeps this look.
+The board as the native game draws it. On a phone the buttons sit around it.
 
-![Desktop](docs/media/desktop.jpg)
+![Orders for the turn](site/assets/shots/orders.webp)
 
-![Phone](docs/media/phone.jpg)
+![Choosing a pad](site/assets/shots/pads.webp)
 
 ## Features
 
@@ -28,7 +30,7 @@ From the browser version. The native game keeps this look.
 - Six structures and seven vehicles with upgrades. Vehicles come from factories.
 - Teams, free for all and co-op against bots, on maps for two to six players.
 
-Planned for the native game: a campaign whose first mission teaches the game, a map editor, room-code and local-network play, and an updater.
+Planned for the native game: a campaign whose first mission teaches the game, a map editor, and room-code and local-network play.
 
 ## Building
 
@@ -44,6 +46,7 @@ The browser version builds with Node, see `reference/web/build.mjs`.
 
 ## More
 
+- [docs/How-to-play.md](docs/How-to-play.md): the turn, energy, what to build, and the touch controls.
 - [docs/Porting.md](docs/Porting.md): what is done, what comes next, and how the two versions are kept in step.
 - [docs/Releasing.md](docs/Releasing.md): how a build is made and signed.
 - [docs/Research.md](docs/Research.md): what is known about the original game and where each fact comes from.

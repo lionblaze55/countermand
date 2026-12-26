@@ -15,8 +15,9 @@ android {
         minSdk = 26
         targetSdk = 35
         // the browser-based builds went up to code 2 (2.0.0); this one installs over them
-        versionCode = 3
-        versionName = "3.0.0-preview1"
+        // Version names are plain numbers: the updater compares them number by number.
+        versionCode = 4
+        versionName = "3.0.1"
     }
 
     // Release signing. The keystore comes through environment variables; without them the release build is
@@ -55,4 +56,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
