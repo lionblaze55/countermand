@@ -6,7 +6,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "*.md", "reference/**"]
+    paths-ignore: ["docs/**", "*.md", "reference/**", "tools/**"]
   pull_request:
   workflow_dispatch:
 

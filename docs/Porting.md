@@ -8,9 +8,10 @@ The same modules as Holotrace:
 
 | Module | What it is | State |
 |---|---|---|
-| `:core` | The game in plain Kotlin: rules, data, maps, bots, then renderer and sound. No Android code, so it builds and tests anywhere | Rules, data, maps and bots done |
+| `:core` | The game in plain Kotlin: rules, data, maps, bots, renderer, what a finger does (`core/game/GameScreen.kt`), then sound. No Android code, so it builds and tests anywhere | Rules, data, maps, bots, renderer and a first planning interface done |
+| `:desktop` | Plays a battle off-screen through `GameScreen`, synthetic fingers included, and saves PNGs. How the picture and the touch code are checked without a phone | Done |
 | `:pc` | Linux: window, mouse, keyboard, controller, sound | Not started |
-| `:app` | Android: game view, touch controls, updater | Not started |
+| `:app` | Android: game view, touch controls, updater | First build: a battle against bots. No updater yet |
 | `shared/` | Compose screens, the match loop and networking, built into `:pc` and `:app` | Not started |
 | `reference/web` | The browser version. Reference for behaviour until the port is complete | Complete (2.0.0) |
 
@@ -31,8 +32,8 @@ Things that would break the match between devices, and so are not allowed in `co
 
 1. **Rules.** Done.
 2. **Bots.** Done (`core/ai/Bot.kt`). Bots use ordinary random numbers, so `BotTest` checks them by results: matches end on all seven maps, and over 40 matches each, Hard beat Easy 38 times, Normal beat Easy 34, Hard beat Normal 30 and Insane beat Hard 36.
-3. **Graphics.** Board, units, effects and fog on Holotrace's OpenGL ES layer (`core/gfx`: `Gl`, `GlKit`, `Mat4`, `Shaders`, the resolution scaler). Models stay procedural, as in `reference/web/src/models.js`.
-4. **Linux window and the planning interface.** `:pc` first, because it can be run and tested in a cloud session; then `:app`. The touch rules below apply to both.
+3. **Graphics.** First pass done: board, units, fog, order marks and simple effects on Holotrace's OpenGL ES layer (`core/gfx`). Models are procedural (`Models.kt`). Still to do: lighting and effects on a par with the browser version, the resolution scaler, sound.
+4. **The planning interface, Android first.** `:app` exists and plays a battle against bots. Not in it yet, compared with the browser version: paths with several stops, the label above the finger, special abilities and orbital strikes, unit groups, hold to pick up a kind, battle statistics. Then `:pc` for Linux. The touch rules below apply to both.
 5. **Campaign and skirmish.** See below.
 6. **Map editor.**
 7. **Multiplayer.** Holotrace's transports (`shared/net`: room codes and local network) carrying the lockstep messages described in `reference/web/src/game.js`.
