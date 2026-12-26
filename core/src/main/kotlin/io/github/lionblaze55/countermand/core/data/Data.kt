@@ -68,5 +68,7 @@ object Data {
             o["zone"]!!.jsonObject.entries.associate { (k, z) -> k.toInt() to (z.jsonArray[0].jsonPrimitive.content to z.jsonArray[1].jsonPrimitive.int) },
             o["tele"]!!.jsonObject.entries.associate { (k, z) -> k.toInt() to z.jsonPrimitive.int })
     }
+    /** Player colours as 0xRRGGBB. */
+    val COLORS: List<Int> = root["COLORS"]!!.jsonArray.map { it.jsonObject["hex"]!!.jsonPrimitive.int }
     fun up(type: String, id: String): Upgrade? = UP[type]?.firstOrNull { it.id == id }
 }

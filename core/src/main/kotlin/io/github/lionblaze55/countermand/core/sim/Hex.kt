@@ -42,6 +42,9 @@ object Hex {
         return intArrayOf(a + (b - (b and 1)) / 2, b)
     }
 
+    /** Tile under a plane position. */
+    fun fromPlane(x: Double, y: Double): IntArray { val r = y / ROW; return roundHex(x - r / 2, r) }
+
     /** Tiles on a straight line, both ends included. [nudge] shifts the line a hair to one side. */
     fun line(c0: Int, r0: Int, c1: Int, r1: Int, nudge: Int): List<IntArray> {
         val n = dist(c0, r0, c1, r1)

@@ -1,0 +1,96 @@
+/*
+ * The one activity. Two layers fill the screen: the game view (OpenGL, drawn on its own thread) and the
+ * buttons and labels on top of it (Compose). A finger that lands on a button stays with the buttons; one
+ * that lands anywhere else goes to the board.
+ */
+package io.github.lionblaze55.countermand
+
+import android.annotation.SuppressLint
+import android.opengl.GLSurfaceView
+import android.os.Build
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.gl.AndroidGl
+import io.github.lionblaze55.countermand.ui.GameUi
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+
+/** The one activity: see the file comment for its two layers. */
+class MainActivity : ComponentActivity() {
+    private lateinit var surface: GLSurfaceView
+    /** The battle. Made on the drawing thread once OpenGL is up, and only ever touched from that thread. */
+    @Volatile private var game: GameScreen? = null
+    private var last = 0L
+
+    /** Runs [f] on the drawing thread, where the game lives. */
+    fun onGame(f: (GameScreen) -> Unit) { surface.queueEvent { game?.let(f) } }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        val density = resources.displayMetrics.density
+
+        surface = GLSurfaceView(this).apply {
+            setEGLContextClientVersion(3)
+            setEGLConfigChooser(8, 8, 8, 8, 24, 0)
+            preserveEGLContextOnPause = true
+            setRenderer(object : GLSurfaceView.Renderer {
+                private var w = 1; private var h = 1
+                override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+                    // the first time, start a battle; after Android has taken the graphics memory away, rebuild it and carry on
+                    val g = game
+                    if (g == null) game = GameScreen(AndroidGl()).also { it.slop = 12f * density } else g.reload(AndroidGl())
+                    last = 0L
+                }
+                override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height; android.opengl.GLES30.glViewport(0, 0, width, height); game?.resize(width, height) }
+                override fun onDrawFrame(gl: GL10?) {
+                    val now = System.nanoTime()
+                    val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f) // a long pause must not fast-forward the turn
+                    last = now
+                    game?.frame(dt)
+                }
+            })
+            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            setOnTouchListener { _, e -> touch(e); true }
+        }
+
+        val ui = ComposeView(this).apply { setContent { GameUi(this@MainActivity, hud = { game?.hud }) } }
+        setContentView(FrameLayout(this).apply { addView(surface); addView(ui) })
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            // Back puts away what is open on the board; with nothing open it leaves the app
+            override fun handleOnBackPressed() { surface.queueEvent { if (game?.back() != true) runOnUiThread { finish() } } }
+        })
+    }
+
+    /** Hands every finger to the game, by its id, in the game view's own pixels. */
+    private fun touch(e: MotionEvent) {
+        val i = e.actionIndex
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { val id = e.getPointerId(i); val x = e.getX(i); val y = e.getY(i); onGame { it.pointerDown(id, x, y) } }
+            MotionEvent.ACTION_MOVE -> for (k in 0 until e.pointerCount) { val id = e.getPointerId(k); val x = e.getX(k); val y = e.getY(k); onGame { it.pointerMove(id, x, y) } }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> { val id = e.getPointerId(i); val x = e.getX(i); val y = e.getY(i); onGame { it.pointerUp(id, x, y) } }
+            MotionEvent.ACTION_CANCEL -> onGame { it.pointerCancel() }
+        }
+    }
+
+    override fun onResume() { super.onResume(); surface.onResume() }
+    override fun onPause() { super.onPause(); surface.onPause() }
+}
