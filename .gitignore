@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+_site/
+*.keystore
+*.jks
+node_modules/
+__pycache__/
+reference/web/dist/
+reference/web/out/
+reference/web/release/
+reference/web/tests/shots/
+reference/web/android/build/

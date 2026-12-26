@@ -1,0 +1,61 @@
+package io.github.lionblaze55.countermand.core.sim
+
+import io.github.lionblaze55.countermand.core.data.Weapon
+
+/** One player's seat in a match. [bonus] is extra (or missing) income, used for bot levels. */
+class PlayerCfg(val name: String, val kind: String, val team: Int, val color: Int, val seat: Int, val bonus: Double = 0.0, val diff: String? = null)
+
+/** Everything that defines a match before it starts. [len] is the action phase in seconds. */
+class Cfg(val map: String, val seed: Long, val len: Double?, val siege: Boolean, val players: List<PlayerCfg>)
+
+class Player(var energy: Int, var alive: Boolean, val team: Int, var kills: Int = 0, var lost: Int = 0, var built: Int = 0, var dmg: Double = 0.0, var rep: Double = 0.0, var dod: Int = 0)
+class Node(val x: Int, val y: Int, var owner: Int = -1, var cap: Int = 0, var by: Int = -1)
+
+/** Final numbers for a unit after its upgrades. */
+class Stats(var hp: Double, var shield: Double, var armor: Double, var speed: Double, var sight: Int, var heal: Double, var healR: Int, var w: Weapon?, var w2: Weapon?, val f: MutableSet<String>)
+
+/** A unit or structure. x, y is the tile it counts as standing on; while it moves, fx, fy to nx, ny and [pr] say how far along it is. */
+class Ent(val id: Int, val t: String, val o: Int, var x: Int, var y: Int) {
+    var fx = x; var fy = y; var nx = -1; var ny = -1; var pr = 0.0
+    var hp = 0.0; var sh = 0.0
+    val up = ArrayList<String>()
+    var cd = 0; var cd2 = 0; var pd = 0
+    var path = ArrayList<IntArray>()      // waypoints still to visit (for a factory: where its vehicles go)
+    var tgt = 0                           // unit to attack, or to follow if it is a friend
+    var g: IntArray? = null               // tile to fire at
+    var rt = ArrayList<Int>()             // tiles of the route being walked
+    var wt = 0; var sp = 0; var sc = 0; var stun = 0; var slow = 0; var burn = 0; var rev = 0
+    var bo = -1; var hot = 0; var last = -1
+    var dead = false
+    // caches, rebuilt when needed and never part of the checksum
+    var stats: Stats? = null
+    var hid = false
+    var spot: HashMap<Int, Boolean>? = null
+}
+
+class Proj(val id: Int, val o: Int, val by: Int, val k: String, val sx: Double, val sy: Double, var x: Double, var y: Double, var cx: Int, var cy: Int, val tg: Int,
+           val total: Int, var wait: Int, val dmg: Double, val area: Int, val ig: Int, val emp: Boolean = false, val conc: Boolean = false, val aa: Boolean = false) {
+    var t = 0; var dead = false
+}
+class Strike(val x: Int, val y: Int, val by: Int, val o: Int) { var done = false }
+class Fire(val x: Int, val y: Int, var o: Int, var h: Int, var t: Int)
+
+/** Something that happened in a step, for graphics and sound. */
+class Ev(val k: String, val id: Int = 0, val x: Double = 0.0, val y: Double = 0.0, val tx: Int = 0, val ty: Int = 0, val o: Int = -1, val w: String = "", val tg: Int = 0)
+
+/** What one unit is told to do this turn. Anything left null stays as it was. */
+class UnitOrder(val p: List<IntArray>? = null, val t: Int? = null, val g: IntArray? = null, val special: Boolean = false, val strike: IntArray? = null, val make: String? = null)
+
+/** One player's orders for a turn. */
+class Orders(val ups: List<Pair<Int, String>> = emptyList(), val builds: List<Triple<String, Int, Int>> = emptyList(), val units: Map<Int, UnitOrder> = emptyMap(), val quit: Boolean = false)
+
+class State(val cfg: Cfg, var rng: Int) {
+    var turn = 1; var tick = 0; var nextId = 1
+    var over: Int? = null                 // winning team, -1 for nobody, null while the match runs
+    val players = ArrayList<Player>()
+    val nodes = ArrayList<Node>()
+    var ents = ArrayList<Ent>()
+    var projs = ArrayList<Proj>()
+    var strikes = ArrayList<Strike>()
+    var fires = ArrayList<Fire>()
+}
