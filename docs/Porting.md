@@ -8,8 +8,8 @@ The same modules as Holotrace:
 
 | Module | What it is | State |
 |---|---|---|
-| `:core` | The game in plain Kotlin: rules, data, maps, then bots, renderer and sound. No Android code, so it builds and tests anywhere | Rules, data and maps done |
-| `:pc` | Linux and Windows: window, mouse, keyboard, controller, sound | Not started |
+| `:core` | The game in plain Kotlin: rules, data, maps, bots, then renderer and sound. No Android code, so it builds and tests anywhere | Rules, data, maps and bots done |
+| `:pc` | Linux: window, mouse, keyboard, controller, sound | Not started |
 | `:app` | Android: game view, touch controls, updater | Not started |
 | `shared/` | Compose screens, the match loop and networking, built into `:pc` and `:app` | Not started |
 | `reference/web` | The browser version. Reference for behaviour until the port is complete | Complete (2.0.0) |
@@ -30,14 +30,15 @@ Things that would break the match between devices, and so are not allowed in `co
 ## Order of work
 
 1. **Rules.** Done.
-2. **Bots.** Port `reference/web/src/ai.js`. Bots use ordinary random numbers, so they are checked by results (the level ranking in `tests/bal.mjs`), not checksums.
+2. **Bots.** Done (`core/ai/Bot.kt`). Bots use ordinary random numbers, so `BotTest` checks them by results: matches end on all seven maps, and over 40 matches each, Hard beat Easy 38 times, Normal beat Easy 34, Hard beat Normal 30 and Insane beat Hard 36.
 3. **Graphics.** Board, units, effects and fog on Holotrace's OpenGL ES layer (`core/gfx`: `Gl`, `GlKit`, `Mat4`, `Shaders`, the resolution scaler). Models stay procedural, as in `reference/web/src/models.js`.
 4. **Linux window and the planning interface.** `:pc` first, because it can be run and tested in a cloud session; then `:app`. The touch rules below apply to both.
 5. **Campaign and skirmish.** See below.
 6. **Map editor.**
 7. **Multiplayer.** Holotrace's transports (`shared/net`: room codes and local network) carrying the lockstep messages described in `reference/web/src/game.js`.
 8. **Updater, releases and website.** Holotrace's updater (`net/Updates.kt`, `pc/Updater.kt`), its release scripts and workflows, and its site builder, with releases signed by the existing Countermand key.
-9. **Windows.** `:pc` with LWJGL's Windows natives and a Windows package.
+
+Windows is not planned.
 
 ## Touch first
 
@@ -74,6 +75,19 @@ Works on custom-map data that the rules already accept (`reference/web/src/maps.
 - A symmetry switch paints both halves at once so maps stay fair.
 - The editor lists what stops a map from being playable (a base that cannot be reached, too few pads) and offers a test game against a bot.
 - Maps are saved on the device, can be exported, and travel to the other players when the host picks one.
+
+## How long a turn's action lasts
+
+The original ran 8 seconds; Countermand runs 5 and lets the host choose. Measured over 24 bot matches each on the two-player maps:
+
+| | 5 seconds | 8 seconds |
+|---|---|---|
+| Turns in a match (median) | 16 | 13 |
+| First power station taken | turn 4 | turn 3 |
+| First shots | turn 6 | turn 5 |
+| Units destroyed from full health inside a single turn | 29% | 40% |
+
+Longer turns mean fewer decisions and more losses you had no chance to answer: a tank covers 4 tiles in 5 seconds and 6.4 in 8, and fires 5 times or 8, while income, the rocket volley and the silo missile stay once a turn. Prices, incomes and those once-a-turn weapons are balanced for 5 seconds; a different default would need them retuned.
 
 ## Rules still open
 
