@@ -6,36 +6,29 @@
  */
 package io.github.lionblaze55.countermand.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import io.github.lionblaze55.countermand.core.data.GameMap
-import io.github.lionblaze55.countermand.core.game.Options
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.countermand.core.ai.Bot
@@ -48,7 +41,6 @@ import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.NetHud
 import io.github.lionblaze55.countermand.core.game.Saved
-import io.github.lionblaze55.countermand.core.game.Item
 import io.github.lionblaze55.countermand.core.net.Release
 import io.github.lionblaze55.countermand.core.net.Session
 import io.github.lionblaze55.countermand.core.sim.Rules
@@ -89,8 +81,8 @@ interface Host {
     fun fullscreen(on: Boolean) {}
     /** Hands a map or saved data, as text, to the device to keep as a file or pass on. [done] is told in a few words how it went. Null where that cannot be done. */
     val saveFile: ((name: String, text: String, done: (String) -> Unit) -> Unit)? get() = null
-    /** Asks the device for such a file and hands back its text, or null if none was picked. Null where that cannot be done. */
-    val openFile: ((done: (String?) -> Unit) -> Unit)? get() = null
+    /** Asks the device for such a file ([right] knows one when it sees it, for a device that looks through its files itself) and hands back its text, or null if none was picked. Null where that cannot be done. */
+    val openFile: ((right: (String) -> Boolean, done: (String?) -> Unit) -> Unit)? get() = null
     /** A line about where map files go on this device, where that needs saying; shown in the editor's list. */
     val mapsHint: String get() = ""
     /** Closes the game, where a game can close itself (a phone's own Back and Home do that there). */
@@ -109,9 +101,16 @@ class Nav(start: String = "menu") {
     var testing by mutableStateOf(false)
     /** How often Back was pressed in the map editor, which asks before it throws changes away. */
     var backs by mutableStateOf(0)
-    /** Closes whatever is open, one page at a time. False if nothing was. */
-    fun back(): Boolean = when { panel != "" -> { panel = ""; true }; paused -> { paused = false; true }; else -> false }
+    /** What Back does, for everything that is open, the last one opened at the end: see [OnBack]. */
+    internal val open = ArrayList<() -> Unit>()
+    /** Back (or Esc): closes or answers whatever is on top, one page at a time. False if nothing was open. */
+    fun back(): Boolean { (open.lastOrNull() ?: return false)(); return true }
 }
+
+internal val LocalNav = staticCompositionLocalOf<Nav?> { null }
+/** While this is on screen, Back does [act]. Every panel has one, so that Back and Esc always mean the thing on top. */
+@Composable internal fun OnBack(act: () -> Unit) { val nav = LocalNav.current; val now by rememberUpdatedState(act)
+    DisposableEffect(nav) { val f = { now() }; nav?.open?.add(f); onDispose { nav?.open?.remove(f) } } }
 
 /** Three volumes from 0 to 1. Effects and music are both scaled by master. Call [changed] after setting one. */
 interface Volumes { var master: Float; var music: Float; var effects: Float; fun changed() }
@@ -155,7 +154,7 @@ interface UpdateView {
     // text keeps its size whatever the phone's own font-size setting says: these screens are laid out to fit, and bigger text would push their buttons off the bottom
     // and on a tablet or a big window everything grows with the space there is, up to 1.4 times, instead of sitting small in the middle of it
     var space by remember { mutableStateOf(IntSize.Zero) }; val dp = LocalDensity.current.density; val grow = if (space == IntSize.Zero) 1f else minOf(space.width / dp / 860f, space.height / dp / 440f).coerceIn(1f, 1.4f)
-    Box(Modifier.fillMaxSize().onSizeChanged { space = it }) { CompositionLocalProvider(LocalDensity provides Density(dp * grow, 1f), LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound) {
+    Box(Modifier.fillMaxSize().onSizeChanged { space = it }) { CompositionLocalProvider(LocalDensity provides Density(dp * grow, 1f), LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound, LocalNav provides nav) {
         // the device is told the graphics level whenever it changes, whoever changed it: the player, or the game because frames were slow
         LaunchedEffect(s.opt.quality) { host.graphics(s.opt.quality) }
         // a multiplayer battle starts when the host says so, and everyone in the room goes to it from the lobby
@@ -176,6 +175,7 @@ interface UpdateView {
 }
 
 /** The main menu: the game's name and a button for everything, down the left over the turning board. A panel opens over it; a tap outside the panel closes it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun MainMenu(host: Host, nav: Nav, s: Hud, go: (Saved) -> Unit, start: () -> Unit, won: MutableState<Int>, play: (Mission) -> Unit, openEdit: (MapEdit) -> Unit) {
     val battles = s.battles; val cleared = won.value
     val close = { nav.panel = "" }
@@ -196,12 +196,14 @@ interface UpdateView {
         }
     }
     when (nav.panel) {
-        "bots" -> BotsPage(host, s.setup, close, start)
-        "campaign" -> Sheet(660, close, "Campaign", footer = { Campaign.MISSIONS.getOrNull(cleared)?.let { m -> TextBtn(if (cleared == 0) "Start: ${m.name}" else "Continue: ${m.name}", main = true, sound = "execute") { play(m) } } }) {
+        "bots", "here" -> BotsPage(host, s.setup, nav.panel == "here", close, start)
+        "campaign" -> Sheet(660, close, "Campaign") {
             // a mission opens when the one before it is won; won missions can be played again
             Campaign.MISSIONS.forEachIndexed { i, m -> val open = i <= cleared
                 if (i > 0) Rule()
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                // the one to play next is in view without scrolling to it
+                val here = remember { BringIntoViewRequester() }; if (i == cleared && i > 1) LaunchedEffect(Unit) { here.bringIntoView() }
+                Row(Modifier.fillMaxWidth().bringIntoViewRequester(here).padding(vertical = 3.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Txt("${i + 1}", 24f, if (open) LocalAccent.current else Color(0xFF55677A), bold = true, modifier = Modifier.width(24.dp))
                     Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Txt(m.name, Type.Head, if (open) Look.Ink else Look.Dim, bold = true, lines = 1); if (i < cleared) Txt("won", Type.Small, Look.Ok) }
@@ -210,7 +212,7 @@ interface UpdateView {
                 } }
         }
         "editor" -> EditorList(host, close, openEdit)
-        "multi" -> MultiPanel(host, s.net, s.found, battles, go, close) { nav.panel = "bots" }
+        "multi" -> MultiPanel(host, s.net, s.found, battles, go, close) { nav.panel = "here" }
         "settings" -> SettingsPage(host, s.opt, close, won = won)
         "help" -> HelpPage(close)
         "battles" -> BattlesPage(host, battles, close, go)
@@ -230,44 +232,50 @@ interface UpdateView {
 @Composable internal fun MapRow(now: String, pick: (String) -> Unit) =
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { for (m in Data.BATTLE_MAPS.values + Data.ownMaps()) MapCard(m, now == m.id) { pick(m.id) } }
 
-/** A battle on this device: the map, how good the bots are, who sits where, and the rules. With more than one person here the device is passed round. */
-@Composable private fun BotsPage(host: Host, room: NetHud?, close: () -> Unit, start: () -> Unit) {
-    var tab by remember { mutableStateOf("Battle") }
-    LaunchedEffect(Unit) { val n = host.playerName.ifEmpty { "You" }; host.game { it.setUp(n) } }
+/** A battle on this device: the map, who plays, and the rules. Against bots, or with [people] taking turns on the device. */
+@Composable private fun BotsPage(host: Host, room: NetHud?, people: Boolean, close: () -> Unit, start: () -> Unit) {
+    var tab by remember { mutableStateOf(if (people) "Players" else "Map") }
+    LaunchedEffect(Unit) { val n = host.playerName.ifEmpty { "You" }; host.game { it.setUp(n, people) } }
     val r = room ?: return; fun set(f: (Session) -> Unit) = host.game { it.setUp(f) }
-    val people = r.slots.count { it.kind == "human" }; val bots = r.slots.filter { it.kind == "ai" }
-    Sheet(700, close, "New battle", listOf("Battle", "Sides", "Rules"), tab, { tab = it },
+    val humans = r.slots.count { it.kind == "human" }; val bots = r.slots.filter { it.kind == "ai" }
+    Sheet(700, close, if (people) "Play on this device" else "Play against bots", ROOM_TABS, tab, { tab = it },
         note = when { r.canStart != "" -> r.canStart; tab == "Rules" -> "The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station, with no limit on planning."
-            tab == "Sides" -> if (people > 1) "Everyone plans in turn and hands the device on." else "Same team number, same side. A player here takes turns with you on this device."
-            else -> "${r.mapName}, ${if (r.rules == Rules()) "standard rules" else "your rules"}. " + (if (people > 1) "$people players here" else "You") + " against ${if (bots.size == 1) "a bot" else if (bots.isEmpty()) "each other" else "${bots.size} bots"}." },
+            tab == "Players" -> if (people) "Everyone plans in turn and hands the device on." else if (r.slots.size > 2) "Bases with the same team number fight together." else ""
+            else -> "${r.mapName}, ${if (r.rules == Rules()) "standard rules" else "your rules"}. " + (if (humans > 1) "$humans players here" else "You") + (if (bots.isEmpty()) "." else " against ${if (bots.size == 1) "a bot" else "${bots.size} bots"}.") },
         noteColor = if (r.canStart != "") Look.Energy else Look.Dim,
         footer = { TextBtn("Start battle", main = true, enabled = r.canStart == "", sound = "execute") { start() } }) {
         when (tab) {
             "Rules" -> RulesTab(r.rules) { x -> set { it.setRules(x) } }
-            "Sides" -> SideList(r, ::set)
+            "Players" -> SideList(r, ::set)
             else -> { MapRow(r.map) { m -> set { it.setMap(m) } }
-                Field("Bots", 48.dp) { Choice(Bot.BONUS.keys.map { it to it.replaceFirstChar { c -> c.uppercase() } }, bots.map { it.level }.distinct().singleOrNull() ?: "") { l -> set { it.level(l) } } } }
+                if (bots.isNotEmpty()) Field("Bots", 48.dp) { Choice(Bot.BONUS.keys.map { it to it.cap() }, bots.map { it.level }.distinct().singleOrNull() ?: "") { l -> set { it.level(l) } } } }
         }
     }
 }
+
+/** The pages of setting up a battle, in a room and on this device alike. */
+internal val ROOM_TABS = listOf("Map", "Players", "Rules")
+internal fun String.cap() = replaceFirstChar { it.uppercase() }
 
 /** One setting with its name over it, for laying settings out two to a row. */
 @Composable private fun RowScope.Over(label: String, content: @Composable () -> Unit) = Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) { Txt(label, Type.Small, Look.Dim, lines = 1, lineHeight = 1.2f); content() }
 
 /** The settings of a battle that can be changed: how long the action lasts, energy, orbital strikes, time to plan. Two to a row, so that all of them are in view at once on a phone. */
-@Composable internal fun RulesTab(rules: Rules, set: (Rules) -> Unit) {
+@Composable internal fun RulesTab(rules: Rules, change: ((Rules) -> Unit)?) {
+    // whoever may not change them is shown what they are
+    fun <T> on(f: (T) -> Rules): ((T) -> Unit)? = change?.let { c -> { x: T -> c(f(x)) } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
-        Over("Action each turn") { Choice(listOf(3.0 to "3 s", 5.0 to "5 s", 8.0 to "8 s", 10.0 to "10 s"), rules.len, height = 38.dp) { set(rules.copy(len = it)) } }
-        Over("Time to plan") { Choice(listOf(0 to "Unlimited", 30 to "30 s", 60 to "60 s", 90 to "90 s", 120 to "2 min"), rules.plan, height = 38.dp) { set(rules.copy(plan = it)) } } }
+        Over("Action each turn") { Choice(listOf(3.0 to "3 s", 5.0 to "5 s", 8.0 to "8 s", 10.0 to "10 s"), rules.len, height = 38.dp, set = on { rules.copy(len = it) }) }
+        Over("Time to plan") { Choice(listOf(0 to "Unlimited", 30 to "30 s", 60 to "60 s", 90 to "90 s", 120 to "2 min"), rules.plan, height = 38.dp, set = on { rules.copy(plan = it) }) } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
-        Over("Starting energy") { Choice(listOf(300 to "300", 500 to "500", 750 to "750", 1000 to "1000", 2000 to "2000"), rules.start, height = 38.dp) { set(rules.copy(start = it)) } }
+        Over("Starting energy") { Choice(listOf(300 to "300", 500 to "500", 750 to "750", 1000 to "1000", 2000 to "2000"), rules.start, height = 38.dp, set = on { rules.copy(start = it) }) }
         Row(Modifier.weight(1f), Arrangement.spacedBy(14.dp)) {
-            Over("Orbital strikes") { Choice(listOf(true to "On", false to "Off"), rules.orbital, height = 38.dp) { set(rules.copy(orbital = it)) } }
-            Over("Siege from turn 26") { Choice(listOf(true to "On", false to "Off"), rules.siege, height = 38.dp) { set(rules.copy(siege = it)) } } } }
+            Over("Orbital strikes") { Choice(listOf(true to "On", false to "Off"), rules.orbital, height = 38.dp, set = on { rules.copy(orbital = it) }) }
+            Over("Siege from turn 26") { Choice(listOf(true to "On", false to "Off"), rules.siege, height = 38.dp, set = on { rules.copy(siege = it) }) } } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
-        Over("Energy a turn") { Choice(listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.base, height = 38.dp) { set(rules.copy(base = it)) } }
-        Over("Energy a station") { Choice(listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.node, height = 38.dp) { set(rules.copy(node = it)) } } }
-    if (rules != Rules()) Row { QuietBtn("Back to the standard game") { set(Rules()) } }
+        Over("Energy a turn") { Choice(listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.base, height = 38.dp, set = on { rules.copy(base = it) }) }
+        Over("Energy a station") { Choice(listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.node, height = 38.dp, set = on { rules.copy(node = it) }) } }
+    if (change != null && rules != Rules()) Row { QuietBtn("Back to the standard game") { change(Rules()) } }
 }
 
 /** A newer version is out: what changed, and Update or Later. While it downloads, a bar. */

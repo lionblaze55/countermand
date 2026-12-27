@@ -30,6 +30,8 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     val host get() = room.host
     /** "lobby", "play" or "closed". */
     var phase = "lobby"; private set
+    /** Who has the room, for telling them apart in the list of players. */
+    var hostId = if (host) myId else ""; private set
     var map = "fords"; private set
     var rules = Rules(); private set
     val slots = ArrayList<Slot>()
@@ -113,7 +115,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         val used = HashSet<Int>(); for (s in slots) { if (!used.add(s.color)) { s.color = (0 until Data.COLORS.size).first { it !in used }; used.add(s.color) } }
     }
     private fun mapText(): String? { if (map in Data.MAPS) return null; return MapText.text(Data.map(map)) }
-    private fun lobbyMsg() = buildJsonObject { put("k", "lobby"); put("map", map); mapText()?.let { put("mt", it) }; put("rules", Wire.rules(rules))
+    private fun lobbyMsg() = buildJsonObject { put("k", "lobby"); put("h", myId); put("map", map); mapText()?.let { put("mt", it) }; put("rules", Wire.rules(rules))
         put("slots", JsonArray(slots.map { s -> buildJsonObject { put("k", s.kind); put("id", s.id); put("n", s.name); put("t", s.team); put("l", s.level); put("r", if (s.ready) 1 else 0); put("c", s.color) } })) }
     private fun changed() { if (host && phase == "lobby") room.send(null, lobbyMsg()) }
     /** The settings changed under the players who had said they were ready: they get to look again. */
@@ -122,11 +124,10 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     fun setRules(r: Rules) { if (!host || phase != "lobby" || r == rules) return; rules = r; unready(); changed() }
     /** A guest says whether they are ready for the host to start. */
     fun ready(on: Boolean) { if (host || phase != "lobby") return; slots.firstOrNull { it.id == myId }?.ready = on; room.send(null, buildJsonObject { put("k", "ready"); put("r", if (on) 1 else 0) }) }
-    /** Changes what an empty base is: open for a player, a bot of each level in turn, or closed. */
-    fun cycle(i: Int) { val s = slots.getOrNull(i) ?: return; if (!host || phase != "lobby" || (s.kind == "human" && !s.id.startsWith("here"))) return
-        val bots = Bot.BONUS.keys.map { "ai" to it }; val order = if (here) bots + listOf("local" to "", "closed" to "") else listOf("open" to "") + bots + listOf("closed" to "")
-        val was = if (s.id.startsWith("here")) "local" else s.kind; val at = order.indexOfFirst { it.first == was && (was != "ai" || it.second == s.level) }
-        val (k, l) = order[(at + 1) % order.size]; s.kind = if (k == "local") "human" else k; s.level = l.ifEmpty { "normal" }; s.name = if (k == "ai") "Bot $i" else if (k == "local") "Player ${i + 1}" else ""; s.id = if (k == "local") "here$i" else ""; s.ready = here; unready(); changed() }
+    /** Changes what a base is: "open" for a player from another device, "human" for one more at this device, "ai" for a bot of a [level], or "closed". A base another player has is theirs. */
+    fun seat(i: Int, kind: String, level: String? = null) { val s = slots.getOrNull(i) ?: return; if (!host || phase != "lobby" || s.id == myId || (s.kind == "human" && !here)) return
+        if (kind == "ai") s.level = level ?: if (s.kind == "ai") s.level else botLevel
+        s.kind = kind; s.name = when (kind) { "ai" -> "Bot $i"; "human" -> "Player ${i + 1}"; else -> "" }; s.id = if (kind == "human") "here$i" else ""; s.ready = here; unready(); changed() }
     /** Sets every bot to one level, and those still to come. */
     fun level(l: String) { botLevel = l; for (s in slots) if (s.kind == "ai") s.level = l; changed() }
     /** Gives a base the next colour nobody has. A guest may do so for their own. */
@@ -271,7 +272,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
             "keep" -> { asked.remove(ids.indexOf(f)); check() }
             "playon" -> if (ids.indexOf(f) >= 0) playOn()
         } else when (k) {
-            "lobby" -> { if (phase == "play" && over) { toLobby(); onAgain() }; if (phase != "lobby") return; useMap(m); rules = Wire.rules(m["rules"]!!.jsonObject)
+            "lobby" -> { if (phase == "play" && over) { toLobby(); onAgain() }; if (phase != "lobby") return; hostId = (m["h"] as? JsonPrimitive)?.content ?: ""; useMap(m); rules = Wire.rules(m["rules"]!!.jsonObject)
                 slots.clear(); for (e in m["slots"]!!.jsonArray.take(6)) { val s = e.jsonObject; slots.add(Slot(s["k"]!!.jsonPrimitive.content, s["id"]!!.jsonPrimitive.content, s["n"]!!.jsonPrimitive.content.take(16), s["t"]!!.jsonPrimitive.int, s["l"]!!.jsonPrimitive.content, (s["r"] as? JsonPrimitive)?.int == 1, ((s["c"] as? JsonPrimitive)?.int ?: 0).coerceIn(0, Data.COLORS.size - 1))) }
                 greeted = slots.any { it.id == myId } }   // a lobby without this player in it is not an answer to their hello: keep asking
             "full" -> { note = (m["x"] as? JsonPrimitive)?.content ?: "That room is full."; mismatch = m["v"] != null; phase = "closed" }

@@ -4,6 +4,8 @@ import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.ai.BotMemory
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.MapText
+import io.github.lionblaze55.countermand.core.data.Tile
+import io.github.lionblaze55.countermand.core.data.Upgrade
 import io.github.lionblaze55.countermand.core.gfx.Rgb
 import io.github.lionblaze55.countermand.core.gfx.Gl
 import io.github.lionblaze55.countermand.core.gfx.Renderer
@@ -42,9 +44,9 @@ data class Item(val id: String, val name: String, val cost: Int, val note: Strin
  * What the buttons and labels around the board should show. A new one is published every frame; two that say
  * the same are equal, so the screen only redraws its buttons when something changed.
  */
-data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Boolean, val clock: Float, val length: Float, val selected: String, val detail: String, val mine: Boolean,
+data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Boolean, val clock: Float, val length: Float, val mine: Boolean,
           val factory: Boolean, val canUpgrade: Boolean, val hasOrder: Boolean, val menuTitle: String, val menu: List<Item>, val hint: String, val canUndo: Boolean, val result: String,
-          val stations: Int, val map: String, val level: String, val orders: Int, val viewMoved: Boolean,
+          val stations: Int, val map: String, val level: String, val viewMoved: Boolean,
           val phase: String = "Planning", val sel: Sel? = null, val players: List<Who> = emptyList(), val menuKind: String = "", val color: Int = 0x2f9bff,
           val special: String = "", val canSpecial: Boolean = false, val specialOn: Boolean = false, val stats: List<Stat> = emptyList(),
           /** In a campaign mission: its name, what the guide says right now, and where in its steps that is ("3 of 8"). */
@@ -75,7 +77,13 @@ data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Bo
           /** What is chosen under Settings. */
           val opt: Options = Options(),
           /** The map being played, by id, and, while the overview map is switched on, everything this side can see on it: each a place and a colour packed into one number (see [Dot]). */
-          val mapId: String = "", val dots: List<Int> = emptyList())
+          val mapId: String = "", val dots: List<Int> = emptyList(),
+          /** More for the overview map: whose each power station is (a colour, or -1), the tiles this side can see (null: all of them), and the corners of what the screen shows, x and y in turn. */
+          val owners: List<Int> = emptyList(), val seen: java.util.BitSet? = null, val frame: List<Float> = emptyList(),
+          /** The hint is bad news, or says why something can't be done. */
+          val alert: Boolean = false,
+          /** This player's side is gone, and the others play on. */
+          val out: Boolean = false)
 
 /** What the player has chosen under Settings; kept between runs. [quality]: 0 low, 1 medium, 2 high. */
 data class Options(val quality: Int = 1, val auto: Boolean = true, val bars: Boolean = false, val mini: Boolean = false, val shake: Boolean = true, val haptic: Boolean = true,
@@ -98,7 +106,7 @@ object Dot {
 data class Tip(val x: Float, val y: Float, val text: String, val tone: String)
 
 /** A base in a multiplayer lobby. [kind]: "open", "human", "ai" or "closed". */
-data class NetSlot(val kind: String, val name: String, val team: Int, val level: String, val mine: Boolean, val ready: Boolean, val color: Int = 0, val here: Boolean = false)
+data class NetSlot(val kind: String, val name: String, val team: Int, val level: String, val mine: Boolean, val ready: Boolean, val color: Int = 0, val here: Boolean = false, val host: Boolean = false)
 /** A multiplayer room as the screens need it. [state]: "connecting", "online", "reconnecting" or "failed". [info]: the code or address to join by. */
 data class NetHud(val kind: String, val host: Boolean, val state: String, val info: String, val phase: String, val map: String, val mapName: String, val slots: List<NetSlot>, val canStart: String, val note: String, val rules: Rules,
                   /** Looking for the others in a battle that was left, with nobody found yet; and who is not here right now. */
@@ -205,7 +213,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private val allied = HashMap<Int, Orders>(); private val pings = ArrayList<FloatArray>(); private val said = ArrayList<Triple<String, String, Float>>()
     private var lastTold = ""; private var tellIn = 0f
     private var menu = ""                // "", "build", "vehicles" or "upgrades"
-    @Volatile var hud = Hud(1, 0, 0, true, 0f, 5f, "", "", false, false, false, false, "", emptyList(), "", false, "", 0, "", "", 0, false); private set
+    @Volatile var hud = Hud(1, 0, 0, true, 0f, 5f, false, false, false, false, "", emptyList(), "", false, "", 0, "", "", false); private set
 
 
     /** Android can take the graphics memory away while the app is in the background. This rebuilds it; the battle carries on. */
@@ -222,7 +230,10 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         if (o.quality != was.quality) rebuildView(true)
         if (save) runCatching { optFile?.writeText(buildJsonObject { put("quality", JsonPrimitive(o.quality)); put("auto", JsonPrimitive(o.auto)); put("bars", JsonPrimitive(o.bars)); put("mini", JsonPrimitive(o.mini)); put("shake", JsonPrimitive(o.shake)); put("haptic", JsonPrimitive(o.haptic)); put("speed", JsonPrimitive(o.speed)) }.toString()) } }
     /** How long frames have been taking too long, and a line to tell the player the graphics were lowered because of it. */
-    private var slow = 0f; private var told = ""; private var toldFor = 0f
+    private var slow = 0f; private var told = ""; private var toldFor = 0f; private var toldBad = false
+    private fun tell(text: String, seconds: Float, bad: Boolean = false) { told = text; toldFor = seconds; toldBad = bad }
+    /** Something can't be done: says why, so that nobody has to guess. */
+    private fun refuse(why: String) { tell(why, 2.8f, true); ui("deny") }
     /** Moves the view to a place on the map's plane: a tap on the overview map. */
     fun lookAt(x: Float, y: Float) { if (attract || edit != null) return; view.rig.tx = wx(x); view.rig.tz = wx(y); view.clampCam() }
 
@@ -302,7 +313,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private fun work(cfg: Cfg, turns: List<Map<Int, Orders>>): Sim { val g = Sim.create(cfg); mission?.setup?.invoke(g); g.refresh()
         for (b in turns) { if (g.s.over != null) break; g.begin(b); var k = 0; while (k++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end() }
         g.ev = ArrayList(); return g }
-    private fun replay(cfg: Cfg, turns: List<JsonObject>, room: Boolean) { begin(cfg, room); log.addAll(turns.map(Wire::bundle)); sim = work(cfg, log); view.fog(sim.vis[team], 0f, true); firstHere() }
+    private fun replay(cfg: Cfg, turns: List<JsonObject>, room: Boolean) { begin(cfg, room); log.addAll(turns.map(Wire::bundle)); sim = work(cfg, log); ways.clear(); view.fog(sim.vis[team], 0f, true); firstHere() }
 
     /** The battle as it really stands, while the last turn is being watched again. */
     private var live: Sim? = null
@@ -331,7 +342,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Starts or stops listening for hosts on the local network. */
     fun scanLan(on: Boolean) { if (on && scan == null) scan = LanScan() else if (!on) { scan?.close(); scan = null } }
     private fun roomHud(n: Session) = NetHud(n.room.kind, n.host, n.room.state, n.room.info, n.phase, n.map, runCatching { Data.map(n.map).name }.getOrDefault(""),
-        n.slots.map { NetSlot(it.kind, it.name, it.team, it.level, it.id == n.myId, it.ready || it.kind == "ai", it.color, it.id.startsWith("here")) }, if (n.host) n.canStart() else "", n.note.ifEmpty { if (n.room.state == "failed") n.room.error else "" }, n.rules,
+        n.slots.map { NetSlot(it.kind, it.name, it.team, it.level, it.id == n.myId, it.ready || it.kind == "ai", it.color, it.id.startsWith("here"), it.id != "" && it.id == n.hostId) }, if (n.host) n.canStart() else "", n.note.ifEmpty { if (n.room.state == "failed") n.room.error else "" }, n.rules,
         (n.goingBack && !n.mismatch) || dropped(n), n.missing(), n.notice?.what ?: "", n.notice?.by ?: "", n.mismatch)
 
     // --- the map editor ---
@@ -365,8 +376,6 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     }
     private fun paintAt(x: Float, y: Float) { val e = edit ?: return; val t = view.tileAt(x, y); val land = e.brush in MapText.LAND_CHARS
         if (e.paint(t[0], t[1])) { ui("tick"); for (p in listOf(t, e.opposite(t[0], t[1]))) if (p[0] in 0 until e.w && p[1] in 0 until e.h && (!land || e.at(p[0], p[1]) != ' ')) painted[p[1] * e.w + p[0]] = if (land) e.brush else e.at(p[0], p[1]) } }
-    /** The map in the editor as text, to keep in a file or send to someone; null outside the editor. */
-    fun editText(): String? = edit?.text()
     private fun tint(ch: Char) = when (ch) { '#' -> Rgb.of(0.35f, 0.33f, 0.36f); '~' -> Rgb.of(0.15f, 0.5f, 0.85f); 't' -> Rgb.of(0.2f, 0.6f, 0.25f); 'c' -> Rgb.of(0.6f, 0.45f, 0.3f); 'o' -> Rgb.of(0.75f, 0.75f, 0.78f)
         'H' -> Renderer.YELLOW; 'N' -> Rgb.of(1f, 0.55f, 0.15f); ' ' -> Rgb.of(0.02f, 0.02f, 0.03f); in '1'..'9' -> Rgb.of(0.35f, 0.88f, 1f)
         'j' -> Rgb.of(0.25f, 0.5f, 0.2f); 'd' -> Rgb.of(0.75f, 0.55f, 0.32f); 'i' -> Rgb.of(0.72f, 0.82f, 0.9f); 'l' -> Rgb.of(0.42f, 0.3f, 0.3f); else -> Rgb.of(0.6f, 0.62f, 0.5f) }
@@ -408,7 +417,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private fun keep(more: Map<String, String>) { firstHere(); head = head("bots", buildJsonObject { put("cfg", Wire.cfg(sim.s.cfg)); if (sim.map.id !in Data.MAPS) put("mt", JsonPrimitive(MapText.text(sim.map))) }, more) }
 
     private fun begin(cfg: Cfg, room: Boolean = net != null) {
-        edit = null; attract = false; file = ""; head = null; live = null; log.clear(); sim = work(cfg, emptyList()); planLeft = cfg.rules.plan.toFloat(); held.clear(); handTo = ""; allied.clear(); pings.clear(); boxing = false; box = null; marking = false; firing = false
+        edit = null; attract = false; file = ""; head = null; live = null; log.clear(); ways.clear(); told = ""; toldFor = 0f; sim = work(cfg, emptyList()); planLeft = cfg.rules.plan.toFloat(); held.clear(); handTo = ""; allied.clear(); pings.clear(); boxing = false; box = null; marking = false; firing = false
         // people at this device: everyone who is a person, where there is no room to be in
         here = if (!room) cfg.players.indices.filter { cfg.players[it].kind == "human" }.ifEmpty { listOf(0) } else listOf(me)
         memory = sim.s.players.map { BotMemory() }
@@ -432,12 +441,13 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private fun pending(id: Int) = plan.ups.filter { it.first == id }.map { it.second }
     private fun takenPads() = plan.builds.map { sim.key(it.second, it.third) }.toSet()
     private fun freePads() = sim.map.zone.keys.sorted().map { intArrayOf(it % sim.w, it / sim.w) }.filter { sim.canPlace(me, "laser", it[0], it[1], takenPads()) }
-    private fun change(f: () -> Unit) { undo.add(plan.copy()); if (undo.size > 60) undo.removeAt(0); f() }
+    private fun change(f: () -> Unit) { if (toldBad) told = ""; undo.add(plan.copy()); if (undo.size > 60) undo.removeAt(0); f() }
 
     // --- buttons ---
     /** Opens the list of structures, or of vehicles if a factory is selected. */
     fun build() { if (running || waiting()) return; placing = null; val e = sim.byId[selected]; menu = if (menu == "build" || menu == "vehicles") "" else if (e != null && mine(e) && e.t == "factory") "vehicles" else "build" }
-    fun upgrades() { if (running || waiting()) return; placing = null; val e = sim.byId[selected]; menu = if (menu == "upgrades" || e == null || !mine(e) || Data.UP[e.t] == null) "" else "upgrades" }
+    fun upgrades() { if (running || waiting()) return; placing = null; val e = sim.byId[selected]
+        if (e == null || !mine(e) || Data.UP[e.t] == null) { menu = ""; refuse("Tap the unit or building to upgrade first"); return }; menu = if (menu == "upgrades") "" else "upgrades" }
     fun closeMenu() { menu = ""; placing = null; aiming = false; firing = false; marking = false; boxing = false }
     fun deselect() { closeMenu(); selected = 0; group.clear(); adding = false }
     private fun select(id: Int) { if (id != selected) { adding = false; group.clear() }; selected = id }
@@ -448,7 +458,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Picks every vehicle of the selected one's kind. Double-tapping a vehicle does the same. */
     fun selectKind() { val e = sim.byId[selected] ?: return; if (!mobile(e)) return; group = LinkedHashSet(sim.s.ents.filter { mobile(it) && it.t == e.t }.map { it.id }); adding = false; ui("select") }
     /** Picks every vehicle that can fight. */
-    fun selectArmy() { val all = sim.s.ents.filter { mobile(it) && type(it).w != null }; if (all.isEmpty()) { ui("deny"); return }
+    fun selectArmy() { val all = sim.s.ents.filter { mobile(it) && type(it).w != null }; if (all.isEmpty()) { refuse("You have no vehicles that can fight yet"); return }
         if (sim.byId[selected]?.let { it in all } != true) selected = all[0].id; group = LinkedHashSet(all.map { it.id }); adding = false; menu = ""; ui("select") }
     /** Remembers the vehicles picked now as group 0, 1 or 2. */
     fun saveGroup(i: Int) { val now = crew().map { it.id }; if (i !in saved.indices || now.isEmpty()) { ui("deny"); return }; saved[i] = now; ui("buy") }
@@ -465,7 +475,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         val d = plan.units[e.id]; if (d?.g != null) { change { d.g = null }; ui("click"); return }; val on = !firing; closeMenu(); firing = on; ui("click") }
     private fun idlers() = sim.s.ents.filter { mobile(it) && it.path.isEmpty() && it.tgt == 0 && it.g == null && plan.units[it.id].let { d -> d == null || (d.p == null && d.t == null && d.g == null && !d.special && d.strike == null) } }
     /** Picks the next vehicle that has nothing to do and goes to it. */
-    fun nextIdle() { val l = idlers(); if (running || l.isEmpty()) { ui("deny"); return }; val e = l[(l.indexOfFirst { it.id == selected } + 1) % l.size]; deselect(); selected = e.id; view.look(e.x, e.y); ui("select") }
+    fun nextIdle() { val l = idlers(); if (running || l.isEmpty()) { refuse("Every vehicle has orders"); return }; val e = l[(l.indexOfFirst { it.id == selected } + 1) % l.size]; deselect(); selected = e.id; view.look(e.x, e.y); ui("select") }
     /** Goes to this player's headquarters. */
     fun home() { sim.s.ents.firstOrNull { mine(it) && it.t == "hq" }?.let { view.look(it.x, it.y) } }
     /** Switches the box on: the next drag picks every vehicle inside it. */
@@ -477,7 +487,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private fun heard(who: String, text: String) { said.add(Triple(who, text, time + 14f)); while (said.size > 5) said.removeAt(0) }
     private fun listen(seat: Int, kind: String, d: JsonObject) { fun n(k: String) = (d[k] as JsonPrimitive).content
         val who = sim.s.cfg.players.getOrNull(seat)?.name ?: return
-        when (kind) { "plan" -> allied[seat] = Wire.orders(d); "ping" -> { pings.add(floatArrayOf(n("x").toFloat(), n("y").toFloat(), 3f)); told = "$who marked a spot"; toldFor = 3f; ui("ready") }; "chat" -> { heard(who, n("x").take(80)); ui("click") } } }
+        when (kind) { "plan" -> allied[seat] = Wire.orders(d); "ping" -> { pings.add(floatArrayOf(n("x").toFloat(), n("y").toFloat(), 3f)); tell("$who marked a spot", 3f); ui("ready") }; "chat" -> { heard(who, n("x").take(80)); ui("click") } } }
     /** Turns play out at normal speed, twice as fast or half as fast. In a multiplayer battle not slower, so that nobody is waited for. */
     fun nextSpeed() { setOpt(opt.copy(speed = when { opt.speed == 1f -> 2f; opt.speed == 2f && net == null -> 0.5f; else -> 1f })); ui("click") }
     /** Takes back orders that were already given, to plan on, as long as the turn has not begun. */
@@ -489,39 +499,57 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
      */
     fun special() {
         if (running || waiting()) return
-        val e = sim.byId[selected] ?: return; val sp = Data.SPECIALS[e.t] ?: return
-        if (!mine(e) || !sim.specialReady(e, pending(e.id))) { ui("deny"); return }
+        val e = sim.byId[selected]; val sp = e?.let { Data.SPECIALS[it.t] }; if (e == null || sp == null || !mine(e)) { refuse("Tap a vehicle with a special ability first"); return }
+        whySpecial(e)?.let { refuse(it); return }
         menu = ""; placing = null
         val d = plan.units[e.id]
         if (sp.aim) {
             if (d?.strike != null) { change { d.strike = null }; aiming = false; ui("click") }
-            else if (energy() < sim.orbitalCost(e)) ui("deny") else { aiming = !aiming; ui("click") }
+            else if (energy() < sim.orbitalCost(e)) refuse(short(sim.orbitalCost(e))) else { aiming = !aiming; ui("click") }
         } else { change { val q = plan.units.getOrPut(e.id) { Draft() }; q.special = !q.special }; ui("click") }
     }
-    /** Takes back what the selected unit was told this turn. */
-    fun clearOrder() { val ids = crew().map { it.id }.ifEmpty { listOf(selected) }; if (!running && ids.any { plan.units.containsKey(it) }) change { for (id in ids) plan.units.remove(id) }; adding = false }
+    /** Why a unit's special ability can't be used now, or null if it can. */
+    private fun whySpecial(e: Ent): String? { val sp = Data.SPECIALS[e.t] ?: return null
+        return when { sp.id == "orbital" && !sim.s.cfg.rules.orbital -> "${sp.name} is off in this battle"
+            e.sc > 0 -> "${sp.name} is ready in ${e.sc} ${if (e.sc == 1) "turn" else "turns"}"
+            sp.need != null && sp.need !in e.up && sp.need !in pending(e.id) -> Data.up(e.t, sp.need)!!.name.let { n -> if (n == sp.name) "$n is an upgrade it doesn't have yet" else "${sp.name} needs the $n upgrade" }; else -> null } }
+    private fun short(cost: Int) = "Not enough energy: it costs $cost and you have ${energy()}"
+    /** Has a unit anything to do, whether told so now or on an earlier turn? */
+    private fun busy(e: Ent): Boolean { val d = plan.units[e.id]; val anew = d != null && (d.p != null || d.t != null || d.g != null)
+        return d?.p?.isNotEmpty() == true || d?.t != null || d?.g != null || d?.special == true || d?.strike != null || (!anew && (e.path.isNotEmpty() || e.tgt != 0 || e.g != null)) }
+    /** The picked units stop where they are and forget what they were told, on this turn or an earlier one. For a factory: its new vehicles stay beside it. */
+    fun stop() { val who = crew().filter { mine(it) && busy(it) }; if (running || waiting() || who.isEmpty()) return
+        change { for (e in who) plan.units.getOrPut(e.id) { Draft() }.let { it.p = emptyList(); it.t = null; it.g = null; it.special = false; it.strike = null } }; adding = false; ui("click") }
     /** The back button: puts away whatever is open. False if there was nothing to put away. */
     fun back(): Boolean { if (placing != null || aiming || firing || marking || boxing || menu != "") { closeMenu(); return true }; if (selected != 0) { deselect(); return true }; return false }
 
     /** A line of the open menu was picked. */
-    fun choose(id: String) {
-        if (running || waiting()) return
-        val was = spent() to placing; picked(id); ui(if (spent() != was.first || placing != was.second) "buy" else "deny")
-    }
+    fun choose(id: String) { if (running || waiting()) return; val why = whyNot(id); if (why != "") refuse(why) else { picked(id); ui("buy") } }
+    /** The units an upgrade is for: the selected one, or all of its kind that are picked with it. */
+    private fun kin(): List<Ent> { val e = sim.byId[selected] ?: return emptyList(); return crew().filter { it.t == e.t } }
+    /** Why one unit can't have an upgrade, energy aside, or "". */
+    private fun locked(e: Ent, u: Upgrade): String { val have = e.up + pending(e.id); fun name(id: String) = Data.up(e.t, id)!!.name
+        val other = Data.UP.getValue(e.t).firstOrNull { it.id in have && (it.ex == u.id || u.ex == it.id) }
+        return if (u.id in e.up) "It has this already" else if (other != null) "Not together with ${other.name}" else if (u.req != null && u.req !in have) "Needs ${name(u.req)} first" else "" }
+    /** Why a line of the open menu can't be had right now, or "" if it can (or can be taken back). */
+    private fun whyNot(id: String): String { val e = sim.byId[selected]
+        return when (menu) {
+            "build" -> Data.T.getValue(id).cost.let { if (energy() < it) short(it) else "" }
+            "vehicles" -> { val made = plan.units[selected]?.make; val was = made?.let { Data.T.getValue(it) }; val t = Data.T.getValue(id)
+                if (made == id) "" else sim.whyNot(me, e, id, pending(selected), heavyOrders() - (if (was?.arm == true) 1 else 0)).ifEmpty { if (energy() + (was?.cost ?: 0) < t.cost) short(t.cost) else "" } }
+            "upgrades" -> { val u = e?.let { Data.up(it.t, id) } ?: return ""; if (id in pending(e.id)) "" else kin().map { locked(it, u) }.let { l -> if ("" in l) (if (energy() < u.cost) short(u.cost) else "") else l.first() } }
+            else -> "" } }
     private fun picked(id: String) {
         val e = sim.byId[selected]
         when (menu) {
-            "build" -> if (energy() >= Data.T.getValue(id).cost) { placing = id; menu = "" }
-            "vehicles" -> if (e != null) change {
-                val d = plan.units.getOrPut(e.id) { Draft() }
-                if (d.make == id) d.make = null
-                else { val was = d.make; d.make = null; if (sim.whyNot(me, e, id, pending(e.id), heavyOrders()) == "" && energy() >= Data.T.getValue(id).cost) { d.make = id; menu = "" } else d.make = was }
-            }
-            "upgrades" -> if (e != null) change {
-                if (plan.ups.removeAll { it.first == e.id && it.second == id }) return@change
-                val u = Data.up(e.t, id) ?: return@change
-                if (sim.canUpgrade(e, id, pending(e.id)) && energy() >= u.cost) plan.ups.add(e.id to id)
-            }
+            "build" -> { placing = id; menu = "" }
+            "vehicles" -> if (e != null) change { val d = plan.units.getOrPut(e.id) { Draft() }; if (d.make == id) d.make = null else { d.make = id; menu = "" } }
+            "upgrades" -> if (e != null) change { val u = Data.up(e.t, id)!!
+                if (id in pending(e.id)) { // taken back, and with it whatever was ordered on the strength of it
+                    val gone = arrayListOf(id); for (o in Data.UP.getValue(e.t)) if (o.req in gone) gone.add(o.id)
+                    for (q in kin()) { plan.ups.removeAll { it.first == q.id && it.second in gone }
+                        plan.units[q.id]?.let { d -> if (d.make?.let { Data.VEHICLE_NEEDS[it] } in gone) d.make = null; if (Data.SPECIALS[q.t]?.need in gone) { d.special = false; d.strike = null } } } }
+                else for (q in kin()) if (locked(q, u) == "" && energy() >= u.cost) plan.ups.add(q.id to id) }
         }
     }
     private fun heavyOrders() = plan.units.values.count { d -> d.make?.let { Data.T.getValue(it).arm } == true }
@@ -554,24 +582,19 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun takeOver() { handTo = ""; view.fog(sim.vis[team], 0f, true); home() }
     /** A battle being set up on this device. */
     private var setup: Session? = null
-    /** Starts setting one up, as it was left last time. [name] is the player's own. */
-    fun setUp(name: String) { if (setup?.phase != "lobby") { val was = setup; setup = Session(HereRoom(), "me", name).also { n ->
+    /** Starts setting one up, as it was left last time. [name] is the player's own. [people]: for several players on this device, rather than one against bots. */
+    fun setUp(name: String, people: Boolean) { if (setup?.phase != "lobby") { val was = setup; setup = Session(HereRoom(), "me", name).also { n ->
             if (was != null) { n.setMap(was.map); n.setRules(was.rules); was.slots.forEachIndexed { i, o -> n.slots.getOrNull(i)?.let { if (i > 0) { it.kind = o.kind; it.id = o.id }; it.name = o.name; it.team = o.team; it.level = o.level; it.color = o.color; it.ready = true } } }
             n.onStart = { cfg, _ -> leaveNet(); mission = null; mapId = cfg.map; level = cfg.players.firstOrNull { it.kind == "ai" }?.diff ?: level; rules = cfg.rules; again = cfg; begin(cfg); if (draft == null) keep(mapOf("level" to level)) } } }
-        setup!!.slots.firstOrNull { it.id == "me" }?.name = name }
+        setup!!.let { n -> n.slots.firstOrNull { it.id == "me" }?.name = name
+            // to pass the device round there have to be two people at least; to play against bots, only the one
+            val others = n.slots.indices.filter { it > 0 && n.slots[it].kind == "human" }; if (people && others.isEmpty()) n.seat(1, "human") else if (!people) for (i in others) n.seat(i, "ai") } }
     /** Does something with the battle being set up. */
     fun setUp(f: (Session) -> Unit) { setup?.let(f) }
     /** The last battle set up here, to play it again with the same sides. */
     private var again: Cfg? = null
     /** This player's orders and the ones every bot gives for the same turn. */
     private fun withBots(mine: Map<Int, Orders>): Map<Int, Orders> = mine + sim.s.players.indices.filter { i -> i !in mine && sim.s.players[i].alive && sim.s.cfg.players[i].kind == "ai" }.associateWith { i -> bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i]) }
-    /** Gives up. This player's side shuts down: against bots that ends the battle, in multiplayer the others play on and this player may watch. */
-    fun resign() {
-        if (running || sim.s.over != null || edit != null || !sim.s.players[me].alive) { ui("deny"); return }
-        val quit = Orders(quit = true)
-        net?.let { n -> if (n.phase == "play") { if (n.locked) ui("deny") else { n.lock(quit); ui("lost") } } else ui("deny"); return }
-        lockHere(quit)
-    }
     /** Is a planning timer running right now? Not in the guided mission, which waits for the player, and not for someone who is out. */
     private fun timed() = sim.s.cfg.rules.plan > 0 && (!running || live != null) && !attract && edit == null && sim.s.over == null && !waiting() && handTo == "" && sim.s.players[me].alive && mission?.steps.isNullOrEmpty() && (net == null || (net!!.phase == "play" && net!!.missing().isEmpty()))
     /** Plays out a turn with everyone's orders. */
@@ -579,11 +602,11 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         // the turn is on file before any of it is seen: closing the game in the middle of it goes back to its end
         head?.takeIf { file == "" }?.let { file = Net.newId(); battles?.start(file, it) }; battles?.add(file, line(bundle))
         sim.begin(bundle); log.add(bundle); plan = Plan(); undo.clear(); allied.clear(); lastTold = ""; show()
-        if (sim.s.turn == Data.SIEGE_TURN + 1 && sim.s.cfg.rules.siege) { told = "From now on structures take more damage every turn"; toldFor = 6f }
+        if (sim.s.turn == Data.SIEGE_TURN + 1 && sim.s.cfg.rules.siege) { tell("From now on structures take more damage every turn", 6f) }
     }
     /** Starts drawing the turn that has begun. */
     private fun show() {
-        closeMenu(); adding = false; running = true; done = 0; acc = 0f; ui("execute")
+        closeMenu(); adding = false; hqWarned = false; running = true; done = 0; acc = 0f; ui("execute")
         for (e in sim.s.ents) before[e.id] = floatArrayOf(px(e), pz(e))
     }
 
@@ -601,11 +624,11 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         return pathOf(e).indexOfLast { w -> val p = view.project(wx(Hex.planeX(w[0], w[1])), 0.1f, wx(Hex.planeY(w[1]))); hypot(p[0] - x, p[1] - y) < slop * 2 } }
     /** The label for what letting go here does: the finger hides the spot, so it is said in words. */
     private fun tipAt(x: Float, y: Float): Tip? { val e = sim.byId[dragUnit] ?: return null; val at = tileAt(x, y); val who = if (dragStop >= 0) listOf(e) else crew()
-        val t = if (dragStop >= 0) null else targetAt(who, x, y); var tone = ""
+        val t = if (dragStop >= 0 || e.t == "factory") null else targetAt(who, x, y); var tone = ""
         val text = when { t != null && sim.teamOf(t) == team -> { tone = "pal"; "Follow ${type(t).name}" }
             t != null -> if (who.any { q -> sim.stats(q).w?.let { sim.canHit(it, t) } == true }) { tone = "hit"; "Attack ${type(t).name}" } else { tone = "bad"; "Can't hit ${type(t).name}" }
             at == null || !sim.walk(sim.key(at[0], at[1]), type(e).cls == "a") -> { tone = "bad"; "No way through" }
-            dragStop >= 0 -> "Move this stop"; else -> "Move here" }
+            e.t == "factory" -> "New vehicles go here"; dragStop >= 0 -> "Move this stop"; else -> "Move here" }
         return Tip(Math.round(x / view.vw * 500) / 500f, Math.round(y / view.vh * 500) / 500f, text, tone) }
     private var pinch = 0f; private var angle = 0f; private var twist = 0f; private var turning = false; private var midX = 0f; private var midY = 0f
     /** How far a finger may wander and still count as a tap, in pixels. Platforms set it from the screen density. */
@@ -622,7 +645,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             downX = x; downY = y; moved = false; dragUnit = 0; dragTo = null; dragStop = -1
             if (boxing || marking || handTo != "") return
             if (!running && !waiting() && !firing && !aiming && placing == null) stopAt(x, y).takeIf { it >= 0 }?.let { dragStop = it; dragUnit = selected; return }
-            if (!running && !waiting()) unitAt(x, y) { mine(it) && type(it).speed != 0.0 }?.let { dragUnit = it.id }
+            if (!running && !waiting()) unitAt(x, y) { mine(it) && (type(it).speed != 0.0 || it.t == "factory") }?.let { dragUnit = it.id }
         } else { dragUnit = 0; dragTo = null; dragStop = -1; tip = null; box = null; moved = true; pinch = 0f }
     }
 
@@ -642,7 +665,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             return
         }
         if (painting) { paintAt(x, y); return }
-        if (!moved && hypot(x - downX, y - downY) > slop) { moved = true; if (dragStop >= 0) { } else if (dragUnit != 0 && !(dragUnit in group && group.size > 1)) select(dragUnit) else if (dragUnit != 0) selected = dragUnit }
+        if (!moved && hypot(x - downX, y - downY) > slop) { moved = true; if (dragStop >= 0) { } else if (dragUnit != 0 && !(dragUnit in group && group.size > 1)) select(dragUnit) else if (dragUnit != 0) selected = dragUnit; if (dragUnit != 0) menu = "" }
         if (!moved) return
         if (boxing) { box = floatArrayOf(minOf(x, downX), minOf(y, downY), max(x, downX), max(y, downY)); return }
         if (dragUnit != 0) { dragTo = tileAt(x, y); tip = tipAt(x, y) } else view.pan(x - ox, y - oy)
@@ -667,7 +690,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun pointerCancel() { if (painting) { painting = false; if (painted.isNotEmpty()) rebuildEdit(true) }; fingers.clear(); dragUnit = 0; dragTo = null; dragStop = -1; tip = null; box = null; pinch = 0f }
     /** Picks every vehicle inside a box drawn on the screen, or, with none in it, whatever of this player's stands there. */
     private fun pickBox(b: FloatArray) { val all = sim.s.ents.filter { e -> mine(e) && view.screen(e.id)?.let { it[0] in b[0]..b[2] && it[1] in b[1]..b[3] } == true }; val l = all.filter { mobile(it) }.ifEmpty { all.take(1) }
-        deselect(); if (l.isEmpty()) { ui("deny"); return }; selected = l[0].id; if (l.size > 1) group = LinkedHashSet(l.map { it.id }); ui("select") }
+        deselect(); if (l.isEmpty()) { refuse("None of your units are in there"); return }; selected = l[0].id; if (l.size > 1) group = LinkedHashSet(l.map { it.id }); ui("select") }
 
     /** Turns the view back the way it started and puts the zoom back, staying over the same spot. */
     fun resetView() { view.rig.ty += turn(view.rig.ty, 0f); view.rig.td = HOME_DIST }
@@ -687,17 +710,17 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         val tile = tileAt(x, y)
         val kind = placing
         if (kind != null) { // a structure waiting for its pad
-            if (tile != null && sim.canPlace(me, kind, tile[0], tile[1], takenPads()) && energy() >= Data.T.getValue(kind).cost) { change { plan.builds.add(Triple(kind, tile[0], tile[1])); placing = null }; ui("buy") } else ui("deny")
+            if (tile != null && sim.canPlace(me, kind, tile[0], tile[1], takenPads()) && energy() >= Data.T.getValue(kind).cost) { change { plan.builds.add(Triple(kind, tile[0], tile[1])); placing = null }; ui("buy") } else refuse(if (energy() < Data.T.getValue(kind).cost) short(Data.T.getValue(kind).cost) else "Structures go on one of the marked pads")
             return
         }
         if (aiming) { // an orbital strike waiting for its tile
             val e = sim.byId[selected]
-            if (e != null && tile != null && Hex.dist(e.x, e.y, tile[0], tile[1]) <= Data.ORBITAL.range && energy() >= sim.orbitalCost(e)) { change { plan.units.getOrPut(e.id) { Draft() }.strike = tile }; aiming = false; ui("buy") } else ui("deny")
+            if (e != null && tile != null && Hex.dist(e.x, e.y, tile[0], tile[1]) <= Data.ORBITAL.range && energy() >= sim.orbitalCost(e)) { change { plan.units.getOrPut(e.id) { Draft() }.strike = tile }; aiming = false; ui("buy") } else refuse("Out of range: pick a tile inside the outline")
             return
         }
         if (firing) { // a tile for the selected unit to fire at
             val e = sim.byId[selected]; val w = e?.let { lobber(it) }; val far = if (e != null && tile != null) Hex.dist(e.x, e.y, tile[0], tile[1]) else 99
-            if (w != null && far <= w.range && far >= w.min) { change { plan.units.getOrPut(e!!.id) { Draft() }.let { it.g = tile; it.p = null; it.t = null } }; firing = false; ui("attack") } else ui("deny")
+            if (w != null && far <= w.range && far >= w.min) { change { plan.units.getOrPut(e!!.id) { Draft() }.let { it.g = tile; it.p = null; it.t = null } }; firing = false; ui("attack") } else refuse(if (w != null && far < w.min) "Too close: it can't fire that near" else "Out of range: pick a tile inside the outline")
             return
         }
         val under = unitsAt(x, y) { true }
@@ -719,14 +742,19 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Sends units to what is under the finger: an enemy to attack, a friend to follow, or a tile to walk to. */
     private fun order(who: List<Ent>, x: Float, y: Float) {
         if (who.isEmpty()) return
-        val target = targetAt(who, x, y)
+        val factory = who[0].t == "factory"   // dragged from a factory: where its new vehicles go
+        val target = if (factory) null else targetAt(who, x, y)
         val tile = tileAt(x, y); var sound = ""
+        // nobody is sent where none of them can go, or at something none of them can hit
+        if (target == null) { val k = tile?.let { sim.key(it[0], it[1]) } ?: return
+            if (who.none { type(it).speed != 0.0 && sim.walk(k, type(it).cls == "a") } && !(factory && sim.walk(k, false))) { refuse(if (sim.tile(tile!![0], tile[1]) == Tile.WATER) "Only flyers and hover tanks cross water" else "The cliff is in the way"); return } }
+        else if (sim.teamOf(target) != team && who.none { e -> sim.stats(e).w?.let { sim.canHit(it, target) } == true }) { refuse(if (who.all { type(it).w == null }) "It has no weapon" else "Its weapon can't hit a ${type(target).name}"); return }
         fun ui(name: String) { if (sound != "attack") sound = name }   // one sound for the whole group, not one each
         change {
             for (e in who) {
                 val d = plan.units.getOrPut(e.id) { Draft() }
-                if (target != null) { val w = sim.stats(e).w; if (sim.teamOf(target) == team || (w != null && sim.canHit(w, target))) { d.t = target.id; d.p = null; d.g = null; ui(if (sim.teamOf(target) == team) "order" else "attack") } else ui("deny") }
-                else if (tile != null && type(e).speed != 0.0) { // one more stop on the way if stops are being added, otherwise a new way
+                if (target != null) { val w = sim.stats(e).w; if (sim.teamOf(target) == team || (w != null && sim.canHit(w, target))) { d.t = target.id; d.p = null; d.g = null; ui(if (sim.teamOf(target) == team) "order" else "attack") } }
+                else if (tile != null && (type(e).speed != 0.0 || factory)) { // one more stop on the way if stops are being added, otherwise a new way
                     val old = d.p; d.p = if (adding && old != null && old.isNotEmpty() && old.size < 12) (if (old.last().contentEquals(tile)) old else old + tile) else listOf(tile); d.t = null; d.g = null; ui("order") }
             }
         }
@@ -760,14 +788,14 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             view.units(sim, 1f, dt, 0, true) { null }
             for ((k, ch) in painted) view.tile(k % e.w, k / e.w, tint(ch), 0.8f)
             view.effects(dt); view.frame(dt)
-            hud = Hud(0, 0, 0, true, 0f, 5f, "", "", false, false, false, false, "", emptyList(), "", false, "", 0, e.name, "", 0, false,
+            hud = Hud(0, 0, 0, true, 0f, 5f, false, false, false, false, "", emptyList(), "", false, "", 0, e.name, "", false,
                 edit = EditHud(e.name, e.theme, e.w, e.h, e.bases(), e.brush, e.canUndo, e.changed, e.problems(), e.mirror, e.canMix), opt = opt)
             return }
         // one picture for the build list per frame until they are all there
         (Data.STRUCTURES + Data.VEHICLES + "hq").firstOrNull { !portraits.containsKey(it) }?.let { portraits[it] = view.portrait(it, sim.s.cfg.players[me].color, 232, 192) }
         // a device that cannot keep up gets its graphics lowered a step, once frames have been slow for a few seconds on end
         if (opt.auto && opt.quality > 0 && !attract && dt < 0.5f) { slow = if (dt > 0.036f) slow + dt else (slow - dt * 2).coerceAtLeast(0f)
-            if (slow > 4f) { setOpt(opt.copy(quality = opt.quality - 1)); told = "Graphics lowered to keep things smooth. Settings can change it back"; toldFor = 6f } }
+            if (slow > 4f) { setOpt(opt.copy(quality = opt.quality - 1)); tell("Graphics lowered to keep things smooth. Settings can change it back", 6f) } }
         if (toldFor > 0f) { toldFor -= dt; if (toldFor <= 0f) told = "" }
         val pace = if (!running) 1f else if (net != null) max(1f, opt.speed) else opt.speed
         if (running) {
@@ -777,7 +805,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
                 acc -= step
                 for (e in sim.s.ents) before[e.id] = floatArrayOf(px(e), pz(e))
                 val happened = sim.step(); view.events(happened, sim, ::see, ::world)
-                if (happened.any { it.k == "capping" && it.o == me }) ui("alarm")   // someone has started taking one of this player's stations
+                if (live == null) news(happened)
                 done++
                 if (sim.s.over != null || done >= sim.ticks) if (live != null) stopReplay() else { if (sim.s.over == null) sim.end(); running = false; acc = 0f; before.clear(); planLeft = sim.s.cfg.rules.plan.toFloat()
                     net?.let { if (it.phase == "play") it.turnEnded(sim.s.turn, sim.hash(), sim.s.over != null) }
@@ -787,6 +815,10 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         // the planning timer, where the rules have one: when it runs out, what is planned so far is what happens
         if (timed()) { if (!(hold && net == null)) planLeft -= dt; if (planLeft <= 0f) { stopReplay(); planLeft = sim.s.cfg.rules.plan.toFloat(); ui("alarm"); execute() } }
         if (sim.byId[selected] == null) selected = 0
+        // an order dragged to the edge of the screen: the view follows
+        if (dragUnit != 0 && moved && fingers.size == 1) { val f = fingers.values.first(); val m = slop * 3.4f; val by = slop * 46f * dt
+            val dx = if (f.x < m) by else if (f.x > view.vw - m) -by else 0f; val dy = if (f.y < m) by else if (f.y > view.vh - m) -by else 0f
+            if (dx != 0f || dy != 0f) { view.pan(dx, dy); dragTo = tileAt(f.x, f.y); tip = tipAt(f.x, f.y) } }
         heat += ((if (running) 1f else 0f) - heat) * (1 - kotlin.math.exp(-dt * (if (running) 3f else 1.2f)))
         val planning = !running && sim.s.over == null && !waiting(); val alpha = if (running) acc * Data.TPS else 1f
         if (attract) view.rig.ty += dt * 0.045f
@@ -814,6 +846,17 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         publish()
     }
 
+    /** What matters to this player in the turn that is playing out, said in words; and a ring on the board where something of theirs is in danger. */
+    private var warnedAt = -9f; private var hqWarned = false
+    private fun news(l: List<Ev>) { fun who(o: Int) = if (here.size > 1) sim.s.cfg.players[o].name + ": " else ""
+        fun warn(text: String, x: Double, y: Double) { if (time - warnedAt < 1.5f) return; warnedAt = time; ui("alarm"); tell(text, 3f, true); pings.add(floatArrayOf(x.toFloat(), y.toFloat(), 3f)) }
+        for (q in l) when (q.k) {
+            "capping" -> if (q.o in here) warn(who(q.o) + "Power station under attack", q.x, q.y)
+            "capture" -> if (q.o in here) tell(who(q.o) + "Power station captured", 2.5f)
+            "dmg" -> sim.byId[q.id]?.let { e -> if (e.t == "hq" && e.o in here && !hqWarned) { hqWarned = true; warn(who(e.o) + "Your headquarters is under attack", sim.posX(e), sim.posY(e)) } }
+            "lost" -> if (q.o in here) { ui("lost"); tell(who(q.o) + "Orbital strike lost: the drone was destroyed", 3f, true) }
+            "out" -> if (q.o !in here) tell("${sim.s.cfg.players[q.o].name} is out", 3f) } }
+
     /** What the player has planned, drawn on the ground. */
     private fun marks() {
         val v = view; val yellow = Renderer.YELLOW
@@ -834,25 +877,52 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         // where the orbital strike being aimed may go
         if (aiming) sim.byId[selected]?.let { e -> v.reach(e.x, e.y, Data.ORBITAL.range, 0, Renderer.ORB, 0.9f, 0.1f) }
         if (firing) sim.byId[selected]?.let { e -> lobber(e)?.let { w -> v.reach(e.x, e.y, w.range, w.min, Renderer.RED, 0.9f, 0.1f) } }
-        // the path being drawn right now; or one of its stops, held between the stop before it and the one after
-        if (dragStop >= 0) sim.byId[dragUnit]?.let { e -> val p = pathOf(e); val to = dragTo ?: p.getOrNull(dragStop); if (to != null) { val x1 = Hex.planeX(to[0], to[1]).toFloat(); val y1 = Hex.planeY(to[1]).toFloat()
-            fun end(q: IntArray) = v.line(Hex.planeX(q[0], q[1]).toFloat(), Hex.planeY(q[1]).toFloat(), x1, y1, 0.22f, Renderer.ORB, 0.95f)
-            if (dragStop == 0) v.line(px(e), pz(e), x1, y1, 0.22f, Renderer.ORB, 0.95f) else end(p[dragStop - 1]); p.getOrNull(dragStop + 1)?.let(::end); v.circle(x1, y1, 0.34f, 0.1f, Renderer.ORB, 0.95f) } } else {
+        // the way being drawn right now, or a way with one of its stops held under the finger: as the unit would really go
         val from = sim.byId[dragUnit]; val to = dragTo
-        if (from != null && to != null) { val x1 = Hex.planeX(to[0], to[1]).toFloat(); val y1 = Hex.planeY(to[1]).toFloat(); v.line(px(from), pz(from), x1, y1, 0.22f, Renderer.ORB, 0.95f); v.circle(x1, y1, 0.34f, 0.1f, Renderer.ORB, 0.95f) } }
+        if (from != null && to != null && moved) { val old = plan.units[from.id]?.p; val f = fingers.values.firstOrNull()
+            val t = if (dragStop >= 0 || from.t == "factory" || f == null) null else targetAt(crew(), f.x, f.y)
+            val p = if (t != null) emptyList() else if (dragStop >= 0) pathOf(from).mapIndexed { i, w -> if (i == dragStop) to else w } else if (adding && !old.isNullOrEmpty()) old + to else listOf(to)
+            draw(from, way(from, p, t, 0), Renderer.ORB, 0.95f, 0.22f) }
     }
+
+    /** The way a unit would go: every tile of it, which of them are stops, and how many it gets along this turn. */
+    private class Way(val pts: List<IntArray>, val stops: Set<Int>, val reach: Int)
+    private val ways = HashMap<Int, Pair<String, Way>>()
+    /** Works out the way along these stops, or up to where it can fire at (or follow) a target. For a factory: the way its new vehicle takes. Kept in [slot] until something about it changes. */
+    private fun way(e: Ent, path: List<IntArray>, tg: Ent?, slot: Int = e.id): Way { val d = plan.units[e.id]; val factory = e.t == "factory"; val extra = if (mine(e)) pending(e.id) else emptyList()
+        val key = "${sim.s.turn} ${e.id} ${e.x},${e.y} ${path.joinToString { "${it[0]},${it[1]}" }} ${tg?.let { "${it.id} ${it.x},${it.y}" }} $extra ${d?.special} ${d?.make}"
+        ways[slot]?.let { if (it.first == key) return it.second }
+        val q = Ent(if (factory) 0 else e.id, if (factory) d?.make ?: "tank" else e.t, e.o, e.x, e.y); if (!factory) q.up.addAll(e.up + extra)
+        val pts = arrayListOf(intArrayOf(e.x, e.y)); val stops = HashSet<Int>()
+        fun go(x: Int, y: Int, near: Int) { for (k in sim.route(q, x, y, near, false)) pts.add(intArrayOf(k % sim.w, k / sim.w)); q.x = pts.last()[0]; q.y = pts.last()[1] }
+        if (factory) sim.exit(e, q.t, path.firstOrNull())?.let { pts.add(it); q.x = it[0]; q.y = it[1] }
+        if (tg != null) { go(tg.x, tg.y, 1); val w = sim.stats(q).w
+            if (w != null && sim.teamOf(tg) != sim.teamOf(e)) { val i = pts.indexOfFirst { q.x = it[0]; q.y = it[1]; sim.inReach(q, w, tg) }; if (i >= 0) while (pts.size > i + 1) pts.removeAt(pts.size - 1) } }
+        else for (p in path) { go(p[0], p[1], 0); stops.add(pts.size - 1) }
+        var left = sim.stats(q).speed * sim.ticks / (Data.ACTION * Data.TPS) * (if (q.t == "hover" && d?.special == true) 1.7 else 1.0) + 0.5 + (if (factory) 1 else 0); var reach = 0   // halfway into a tile counts as there
+        for (i in 1 until pts.size) { val far = if (Hex.dist(pts[i][0], pts[i][1], pts[i - 1][0], pts[i - 1][1]) > 1) 0 else 1; if (far > left) break; left -= far; reach = i }
+        return Way(pts, stops, if (factory && d?.make == null) 0 else reach).also { ways[slot] = key to it } }
+    /** Draws a way: a full line as far as this turn takes the unit, broken from there on, a ring where it is then, one at every stop and one at the end. */
+    private fun draw(e: Ent, w: Way, color: Rgb, bright: Float, wide: Float = 0.2f) { val v = view; if (w.pts.size < 2) return
+        fun x(i: Int) = if (i == 0) px(e) else Hex.planeX(w.pts[i][0], w.pts[i][1]).toFloat()
+        fun y(i: Int) = if (i == 0) pz(e) else Hex.planeY(w.pts[i][1]).toFloat()
+        var i = 0; while (i < w.pts.size - 1) { var j = i + 1; val dx = x(j) - x(i); val dy = y(j) - y(i)
+            if (Hex.dist(w.pts[i][0], w.pts[i][1], w.pts[j][0], w.pts[j][1]) > 1) { i = j; continue }   // through a teleporter: no line across the map
+            while (i > 0 && j < w.pts.size - 1 && j != w.reach && abs(x(j + 1) - x(j) - dx) < 0.01f && abs(y(j + 1) - y(j) - dy) < 0.01f) j++   // straight on: one line
+            val now = j <= w.reach; v.line(x(i), y(i), x(j), y(j), if (now) wide else wide * 0.8f, color, if (now) bright else bright * 0.8f, !now); i = j }
+        val end = w.pts.size - 1; if (w.reach in 1 until end) v.circle(x(w.reach), y(w.reach), 0.2f, 0.09f, color, bright)
+        for (k in w.stops) if (k in 1 until end) v.circle(x(k), y(k), 0.16f, 0.07f, color, bright)
+        v.circle(x(end), y(end), 0.3f, 0.09f, color, bright) }
 
     private fun allies() = net?.let { n -> sim.s.players.indices.any { n.ally(it) } } == true
 
     /** One unit's orders on the ground: where it goes with a ring at every stop, what it attacks or follows, or the tile it fires at. What is not ordered anew carries on from last turn. */
     private fun route(e: Ent, p: List<IntArray>?, t: Int?, g: IntArray?, color: Rgb, bright: Float) { val v = view
         val path = p ?: if (t == null && g == null) e.path else null; val tg = (t ?: if (p == null && g == null) e.tgt else 0).let { sim.byId[it] }; val spot = g ?: if (p == null && t == null) e.g else null
-        if (type(e).speed != 0.0 && path != null && path.isNotEmpty()) { var x0 = px(e); var y0 = pz(e)
-            for ((i, w) in path.withIndex()) { val x1 = Hex.planeX(w[0], w[1]).toFloat(); val y1 = Hex.planeY(w[1]).toFloat(); v.line(x0, y0, x1, y1, 0.2f, color, bright, true); x0 = x1; y0 = y1
-                if (i < path.size - 1) v.circle(x1, y1, 0.16f, 0.07f, color, bright) }
-            v.circle(x0, y0, 0.3f, 0.09f, color, bright) }
+        if ((type(e).speed != 0.0 || e.t == "factory") && path != null && path.isNotEmpty()) draw(e, way(e, path, null), color, bright)
         if (tg != null && (sim.teamOf(tg) == team || sim.shown(team, tg))) { val c = if (sim.teamOf(tg) == team) Renderer.GREEN else Renderer.RED
-            v.line(px(e), pz(e), px(tg), pz(tg), 0.16f, c, bright, true); v.reticle(wx(px(tg)), 0.2f, wx(pz(tg)), 1.25f, c, bright) }
+            if (type(e).speed != 0.0) draw(e, way(e, emptyList(), tg), color, bright)
+            v.line(px(e), pz(e), px(tg), pz(tg), 0.1f, c, bright * 0.7f, true); v.reticle(wx(px(tg)), 0.2f, wx(pz(tg)), 1.25f, c, bright) }
         if (spot != null) { val x = Hex.planeX(spot[0], spot[1]).toFloat(); val y = Hex.planeY(spot[1]).toFloat(); v.line(px(e), pz(e), x, y, 0.12f, Renderer.RED, bright, true); v.reticle(wx(x), 0.2f, wx(y), 1.2f, Renderer.RED, bright) } }
 
     private fun publish() {
@@ -861,12 +931,13 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             "build" -> Data.STRUCTURES.map { val t = Data.T.getValue(it); Item(it, t.name, t.cost, t.desc, energy() >= t.cost, false) }
             "vehicles" -> if (e == null) emptyList() else Data.VEHICLES.map { val t = Data.T.getValue(it); val made = plan.units[e.id]?.make
                 val why = if (made == it) "" else sim.whyNot(me, e, it, pending(e.id), heavyOrders() - (if (made != null && Data.T.getValue(made).arm) 1 else 0))
-                Item(it, t.name, t.cost, if (made == it) "Ordered. Tap to cancel" else why.ifEmpty { t.desc }, made == it || (why == "" && energy() + (made?.let { m -> Data.T.getValue(m).cost } ?: 0) >= t.cost), made == it) }
-            "upgrades" -> if (e == null) emptyList() else (Data.UP[e.t] ?: emptyList()).map { u -> val own = u.id in e.up; val pend = u.id in pending(e.id)
-                Item(u.id, u.name, u.cost, if (own) "Owned" else if (pend) "Ordered. Tap to cancel" else u.desc, !own && (pend || (sim.canUpgrade(e, u.id, pending(e.id)) && energy() >= u.cost)), own || pend) }
+                Item(it, t.name, t.cost, if (made == it) "Ordered. Tap to take it back" else why.ifEmpty { t.desc }, made == it || (why == "" && energy() + (made?.let { m -> Data.T.getValue(m).cost } ?: 0) >= t.cost), made == it) }
+            "upgrades" -> if (e == null) emptyList() else kin().let { all -> (Data.UP[e.t] ?: emptyList()).map { u -> val own = all.all { u.id in it.up }; val pend = all.count { u.id in pending(it.id) }
+                val open = all.count { locked(it, u) == "" && u.id !in pending(it.id) }; val can = if (pend > 0) pend else minOf(open, energy() / max(1, u.cost)); val why = all.map { locked(it, u) }.let { l -> if ("" in l) "" else l.first() }
+                Item(u.id, u.name, u.cost * max(1, can), if (own) "Owned" else if (pend > 0) "Ordered. Tap to take it back" else why.ifEmpty { u.desc + (u.ex?.let { ". Rules out ${Data.up(e.t, it)!!.name}" } ?: "") + if (open > 1 && can < open) ". Energy for $can of $open" else "" }, !own && (pend > 0 || can > 0), own || pend > 0) } }
             else -> emptyList()
         }
-        val title = when { !planning -> ""; menu == "build" -> "Build a structure"; menu == "vehicles" -> "Build a vehicle"; menu == "upgrades" && e != null -> "Upgrade ${type(e).name}"; else -> "" }
+        val title = when { !planning -> ""; menu == "build" -> "Build a structure"; menu == "vehicles" -> "Build a vehicle"; menu == "upgrades" && e != null -> kin().size.let { if (it > 1) "Upgrade $it ${type(e).name}s" else "Upgrade ${type(e).name}" }; else -> "" }
         val own = e != null && mine(e)
         val spec = if (planning && own) Data.SPECIALS[e!!.t] else null; val draft = plan.units[selected]; val specOn = spec != null && (aiming || draft?.special == true || draft?.strike != null)
         group.retainAll { sim.byId.containsKey(it) }; if (group.size == 1 && selected !in group) group.clear()
@@ -878,7 +949,6 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             draft?.strike != null -> "Orbital strike set. The drone must survive until it lands"
             draft?.special == true && spec != null -> "${spec.name}: ${spec.desc}"; else -> "" }
         if (s.over != null && !announced) { announced = true; ui(if (s.over == team) "win" else "lose") }
-        val detail = e?.let { val st = sim.stats(it); "${it.hp.toInt()}/${st.hp.toInt()} health" + (if (st.shield > 0) ", ${it.sh.toInt()} shield" else "") + (st.w?.let { w -> ", damage ${w.dmg.toInt()}, range ${w.range}" } ?: "") } ?: ""
         // a guided mission moves on as soon as the player has done what the step asked
         val steps = mission?.steps ?: emptyList()
         if (steps.isNotEmpty() && s.over == null) { val seen = Seen(sim, me, plan.builds.map { it.first } + plan.units.values.mapNotNull { it.make }, plan.units.keys); val was = step
@@ -893,10 +963,10 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             chips.add("HP" to (Math.ceil(it.hp).toInt().toString() + if (st.shield > 0 || it.sh > 0) " +${Math.ceil(it.sh).toInt()}" else "")); chips.add("ARM" to n(st.armor))
             if (w != null) { chips.add("DMG" to n(w.dmg)); chips.add("RNG" to w.range.toString()) } else if (st.heal > 0) chips.add("REPAIR" to n(st.heal))
             if (st.speed > 0) chips.add("SPD" to n(st.speed))
-            Sel(it.t, type(it).name, if (mine(it)) "" else s.cfg.players[it.o].name, (it.hp / st.hp).toFloat().coerceIn(0f, 1f), if (st.shield > 0 || it.sh > 0) (it.sh / max(1.0, max(st.shield, it.sh))).toFloat() else -1f, chips, mine(it), Data.COLORS[s.cfg.players[it.o].color % Data.COLORS.size]) }
+            Sel(it.t, type(it).name, if (mine(it)) (if (planning) whySpecial(it) ?: "" else "") else s.cfg.players[it.o].name, (it.hp / st.hp).toFloat().coerceIn(0f, 1f), if (st.shield > 0 || it.sh > 0) (it.sh / max(1.0, max(st.shield, it.sh))).toFloat() else -1f, chips, mine(it), Data.COLORS[s.cfg.players[it.o].color % Data.COLORS.size]) }
         hud = Hud(s.turn, if (planning) energy() else s.players[me].energy, sim.income(me), planning, if (running) (sim.ticks - done) / Data.TPS.toFloat() else sim.ticks / Data.TPS.toFloat(), sim.ticks / Data.TPS.toFloat(),
-            e?.let { type(it).name } ?: "", detail, own, own && e!!.t == "factory", planning && own && Data.UP[e!!.t] != null, planning && plan.units.containsKey(selected), title, items, hint.ifEmpty { told }, undo.isNotEmpty(), result,
-            s.nodes.count { it.owner == me }, sim.map.name, level, plan.units.size + plan.builds.size + plan.ups.size, abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f,
+            own, own && e!!.t == "factory", planning && own && Data.UP[e!!.t] != null, planning && own && crew().any(::busy), title, items, told.ifEmpty { hint }, undo.isNotEmpty(), result,
+            s.nodes.count { it.owner == me }, sim.map.name, level, abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f,
             if (s.over != null) "Battle over" else if (live != null) "Replay" else if (running) "Combat" else if (waiting()) "Waiting" else "Planning", sel, s.players.mapIndexed { i, p -> Who(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.alive) }, if (planning) menu else "", Data.COLORS[s.cfg.players[me].color % Data.COLORS.size],
             spec?.name ?: "", spec != null && sim.specialReady(e!!, pending(e.id)), specOn,
             if (result != "" || hold) s.players.mapIndexed { i, p -> Stat(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.alive, s.nodes.count { it.owner == i }, p.built, p.kills, p.lost, p.dmg.toInt()) } else emptyList(),
@@ -909,7 +979,11 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             tip = tip, box = box?.let { b -> listOf(b[0] / view.vw, b[1] / view.vh, b[2] / view.vw, b[3] / view.vh) }, boxing = boxing, allies = allies(), marking = marking, chat = said.map { it.first to it.second },
             canReplay = log.isNotEmpty() && !running, battles = battles?.list() ?: emptyList(), planLeft = if (timed()) kotlin.math.ceil(planLeft).toInt().coerceAtLeast(0) else -1, opt = opt, mapId = sim.map.id,
             dots = if (!opt.mini || attract) emptyList() else { val all = net != null && !s.players[me].alive
-                s.ents.filter { all || it.o == me || s.players.getOrNull(it.o)?.team == team || sim.shown(team, it) }.map { Dot.pack(px(it).toDouble(), pz(it).toDouble(), if (it.o < 0) 15 else s.cfg.players[it.o].color % Data.COLORS.size, type(it).cls == "s" || it.t == "hq") } })
+                s.ents.filter { all || it.o == me || s.players.getOrNull(it.o)?.team == team || sim.shown(team, it) }.map { Dot.pack(px(it).toDouble(), pz(it).toDouble(), if (it.o < 0) 15 else s.cfg.players[it.o].color % Data.COLORS.size, type(it).cls == "s" || it.t == "hq") } },
+            owners = if (!opt.mini || attract) emptyList() else s.nodes.map { if (it.owner < 0) -1 else s.cfg.players[it.owner].color % Data.COLORS.size },
+            seen = if (!opt.mini || attract || (net != null && !s.players[me].alive)) null else sim.vis[team]?.let { v -> java.util.BitSet(v.size).also { b -> for (k in v.indices) if (v[k].toInt() != 0) b.set(k) } },
+            frame = if (!opt.mini || attract) emptyList() else listOf(0 to 0, 1 to 0, 1 to 1, 0 to 1).flatMap { (x, y) -> val p = view.ground(x * view.vw.toFloat(), y * view.vh.toFloat()); listOf(p[0], p[2]).map { Math.round((it / 2.5f - 0.5f) * 10) / 10f } },
+            alert = told != "" && toldBad, out = net?.phase == "play" && !s.players[me].alive)
     }
 
     // last, so that everything above exists before the first battle is set up

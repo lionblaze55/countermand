@@ -41,7 +41,7 @@ class NetTest {
         host.setMap(map)
         val seated = until(8000, all) { host.slots.count { it.kind == "human" } == 1 + guests.size && guests.all { g -> g.slots.any { it.id == g.myId } } }
         assertTrue("guests did not get a seat: host ${host.slots.map { it.kind }} '${host.note}', guests ${guests.map { it.phase + " " + it.room.state + " '" + it.note + "' " + it.slots.map { s -> s.kind } }}", seated)
-        val empty = host.slots.indexOfFirst { it.kind == "open" }; if (empty >= 0) { host.cycle(empty); host.cycle(empty) }   // open -> easy bot -> normal bot
+        val empty = host.slots.indexOfFirst { it.kind == "open" }; if (empty >= 0) { host.seat(empty, "ai", "normal") }
         host.teams(true); host.setRules(Rules(len = 3.0, start = 700))
         assertTrue("the host must wait until the guests are ready: '${host.canStart()}'", host.canStart().startsWith("Waiting for"))
         assertTrue(until(3000, all) { guests.all { it.rules.start == 700 } }); guests.forEach { it.ready(true) }
@@ -92,7 +92,7 @@ class NetTest {
         val all = (listOf(host) + ids.mapIndexed { i, id -> Session(LanGuest(at, id), id, "Guest $i") }).mapIndexed { i, s -> Device(s, 20 + i) }.toMutableList()
         host.setMap("keep"); assertTrue(until(8000, all) { host.slots.count { it.kind == "human" } == 3 })
         // uneven sides are the host's to choose: three players against one bot
-        val bot = host.slots.indexOfFirst { it.kind == "open" }; host.cycle(bot); host.cycle(bot)
+        val bot = host.slots.indexOfFirst { it.kind == "open" }; host.seat(bot, "ai", "normal")
         host.slots.forEachIndexed { i, s -> while (s.team != (if (i == bot) 1 else 0)) host.team(i) }; host.setRules(Rules(len = 2.0))
         assertTrue(until(3000, all) { all.drop(1).all { it.s.rules.len == 2.0 } }); all.drop(1).forEach { it.s.ready(true) }
         assertTrue("three against one should be allowed: '${host.canStart()}'", until(3000, all) { host.canStart() == "" }); assertEquals(listOf(3, 1), host.slots.groupBy { it.team }.values.map { it.size })
@@ -148,7 +148,7 @@ class NetTest {
         // one after the other, so that Ben has the second base and Cy the third
         val all = arrayListOf(Device(host, 60)); host.setMap("keep")
         ids.forEachIndexed { i, id -> all += Device(Session(LanGuest("127.0.0.1:${h.port}", id), id, "Guest $i"), 61 + i); assertTrue(until(8000, all) { host.slots[i + 1].id == id && all.drop(1).all { d -> d.s.slots.getOrNull(i + 1)?.id == id } }) }
-        val (ann, ben, cy) = all; host.cycle(3)
+        val (ann, ben, cy) = all; host.seat(3, "ai", "easy")
         // a colour is the next one nobody has; a guest may change their own and nobody else's
         val was = host.slots[1].color; ben.s.color(1); assertTrue(until(3000, all) { host.slots[1].color != was && ben.s.slots[1].color == host.slots[1].color }); assertEquals(4, host.slots.map { it.color }.distinct().size)
         val annWas = host.slots[0].color; ben.s.color(0); until(400, all) { false }; assertEquals("a guest changed the host's colour", annWas, host.slots[0].color)

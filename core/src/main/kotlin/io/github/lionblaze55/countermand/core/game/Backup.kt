@@ -14,6 +14,9 @@ object Backup {
         put("files", buildJsonObject { for (f in listOf(File(dir, "options.json")) + File(dir, "battles").listFiles().orEmpty()) { val n = f.relativeTo(dir).path.replace(File.separatorChar, '/'); if (f.isFile && kept(n)) put(n, f.readText()) } })
     }.toString()
 
+    /** Whether a text is a backup at all. */
+    fun isOne(text: String) = runCatching { "countermand" in (Json.parseToJsonElement(text) as JsonObject) }.getOrDefault(false)
+
     /** What was in a backup besides the files, which are put in their place. */
     class Found(val name: String, val cleared: Int, val maps: Int)
     /** Puts a backup back: battles and maps are added to what is there, settings are replaced. Null if the text is not a backup, and then nothing is touched. */

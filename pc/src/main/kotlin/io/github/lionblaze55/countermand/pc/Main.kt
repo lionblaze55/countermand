@@ -99,13 +99,13 @@ fun main() {
         override val quit: (() -> Unit) = { quitting = true }
         // maps go out to a folder in the home directory, and the newest file there is the one brought in: there is no file chooser here to ask with
         val shared = java.io.File(System.getProperty("user.home"), "Countermand maps")
-        override val mapsHint = "Exports go to ${shared.path}. To import a map, put its file there: Import takes the newest."
+        override val mapsHint = "Exports go to ${shared.path}. To import a file, put it there: the newest one of the right kind is taken."
         override val fullscreen get() = glfwGetWindowMonitor(win) != NULL
         override fun fullscreen(on: Boolean) { if (on != fullscreen) toggleFullscreen(win) }
         override val saveFile: ((String, String, (String) -> Unit) -> Unit) = { name, text, done ->
             done(runCatching { shared.mkdirs(); val f = java.io.File(shared, name.filter { it.isLetterOrDigit() || it in " _-" }.trim().ifEmpty { "map" } + ".countermand.txt"); f.writeText(text); "Exported to ${f.path}" }.getOrElse { "The file could not be written to ${shared.path}" }) }
-        override val openFile: (((String?) -> Unit) -> Unit) = { done ->
-            done(runCatching { shared.listFiles { f -> f.isFile && f.length() < 8_000_000 }?.maxByOrNull { it.lastModified() }?.readText() }.getOrNull()) }
+        override val openFile: (((String) -> Boolean, (String?) -> Unit) -> Unit) = { right, done ->
+            done(runCatching { shared.listFiles { f -> f.isFile && f.length() < 8_000_000 }?.sortedByDescending { it.lastModified() }?.firstNotNullOfOrNull { f -> f.readText().takeIf(right) } }.getOrNull()) }
     }
     host.volumes.changed(); game.sound = sound::play
     var scale = 1f // game picture pixels per window pixel
@@ -139,7 +139,7 @@ fun main() {
             GLFW_KEY_ESCAPE -> if (!nav.back()) { if (nav.screen == "edit") nav.backs++ else if (nav.screen == "play" && !game.back()) nav.paused = true }
             else -> if (nav.screen == "play" && !nav.paused) when (key) {
                 GLFW_KEY_SPACE, GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> if (game.hud.handTo != "") game.takeOver() else if (game.hud.phase == "Waiting") game.changeOrders() else if (game.hud.phase == "Replay") game.stopReplay() else game.execute()
-                GLFW_KEY_TAB -> game.nextIdle(); GLFW_KEY_H -> game.home(); GLFW_KEY_G -> game.fireAtTile(); GLFW_KEY_A -> game.selectArmy(); GLFW_KEY_V -> game.nextSpeed(); GLFW_KEY_L -> game.replayTurn(); GLFW_KEY_X -> game.boxSelect(); GLFW_KEY_M -> if (game.hud.allies) game.mark()
+                GLFW_KEY_TAB -> game.nextIdle(); GLFW_KEY_DELETE -> game.stop(); GLFW_KEY_H -> game.home(); GLFW_KEY_G -> game.fireAtTile(); GLFW_KEY_A -> game.selectArmy(); GLFW_KEY_V -> game.nextSpeed(); GLFW_KEY_L -> game.replayTurn(); GLFW_KEY_X -> game.boxSelect(); GLFW_KEY_M -> if (game.hud.allies) game.mark()
                 // a number picks a saved group; with Ctrl held it saves what is picked as that group
                 in GLFW_KEY_1..GLFW_KEY_3 -> if (GLFW_KEY_LEFT_CONTROL in held || GLFW_KEY_RIGHT_CONTROL in held) game.saveGroup(key - GLFW_KEY_1) else game.pickGroup(key - GLFW_KEY_1)
                 GLFW_KEY_B -> game.build(); GLFW_KEY_U -> game.upgrades(); GLFW_KEY_S -> game.special()

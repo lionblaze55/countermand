@@ -7,7 +7,10 @@
 3. **Action.** Everything moves and fires for 5 seconds. You can look around but not change anything.
 
 Units keep their orders from turn to turn. A unit told to attack keeps after its target, and a unit on a long
-path keeps walking, until you tell it something else.
+path keeps walking, until you tell it something else or tap **Stop** on its card.
+
+The line of an order is the way the unit really takes. The full part is how far it gets this turn; the broken part
+is for the turns after.
 
 You win when every other headquarters is destroyed. You are out when yours is.
 
@@ -38,6 +41,9 @@ tap the planned structure to take it back.
 
 Tap a factory and pick a vehicle. A factory builds one a turn, and the vehicle appears beside it when you press Execute.
 
+To choose where new vehicles go, drag from the factory to a tile. They head there by themselves until you drag
+again; **Stop** on the factory's card takes it back.
+
 | Vehicle | Cost | What it does |
 |---|---|---|
 | Walker Tank | 100 | Solid all-rounder. |
@@ -51,7 +57,10 @@ Tap a factory and pick a vehicle. A factory builds one a turn, and the vehicle a
 ## Upgrades
 
 Select a structure or a vehicle and tap **Upgrade**. An upgrade belongs to that one unit and works from the
-moment you press Execute.
+moment you press Execute. With several units of one kind picked, the price shown is for all of them and one tap
+upgrades every one you can pay for. Tap a new upgrade again to take it back.
+
+When something can't be done, tap it anyway: a line on the screen says why.
 
 ## Special abilities
 
@@ -94,13 +103,13 @@ everyone.
 - **Graphics**: Low, Medium or High. Low draws fewer pixels and no shadows; High draws the sharpest picture.
   With **Lower them if the device struggles** on, the game drops a level by itself when frames stay slow.
 - **Always show health bars**: over every unit, not only damaged or selected ones.
-- **Overview map in a corner**: the whole map at the bottom left with everything you can see marked on it. Tap
-  it to move the view there.
+- **Overview map in a corner**: the whole map at the bottom left with everything you can see marked on it, stations in
+  the colour of whoever holds them, and an outline of what the screen shows. Tap it, or drag on it, to move the view.
 - **Shake the view on explosions** and, on phones, **Vibrate on orders**.
 - **Full screen**, on Linux.
 - **Sound**: master, music and effects.
 - **Data**: writes your settings, saved battles, maps and campaign progress to one file, and brings them back from
-  one.
+  one. On Linux that is the newest such file in the folder `Countermand maps`.
 
 A tap outside any menu closes it. The one exception is a multiplayer room, which you leave with its own
 button.
@@ -122,12 +131,14 @@ be found and picked even when the building hides it.
 | Find vehicles with nothing to do | Tap **without orders** at the top left. Tap again for the next one |
 | Watch the last turn again | The round arrow beside Undo. **Skip replay** ends it |
 | Play turns faster or slower | **1x** beside the clock, while a turn runs |
-| Take back a unit's order | Select it and tap the square button on its card |
+| Stop a unit | Select it and tap the square button on its card. This also halts one still following an order from an earlier turn |
+| Send something further than the screen shows | Drag the order to the edge of the screen: the view moves along |
+| Choose where a factory's vehicles go | Drag from the factory |
 | Move the view | Drag the ground with one finger |
 | Zoom | Pinch |
 | Turn the view | Twist with two fingers. Small twists are ignored |
 | Put the view back | Tap the round compass button at the top right, which appears once the view is turned or zoomed |
-| Close what is open | The Back button, or **Close** |
+| Close what is open | The Back button, **Close**, or a tap beside it |
 
 The red outline around a selected unit shows how far its weapon reaches. Tiles you can't see right now are
 dimmed, and enemy units on them are hidden.
@@ -147,6 +158,7 @@ it, drag the ground to move the view. The wheel zooms and dragging with the righ
 | Tab | Next vehicle without orders |
 | A, X | Pick the whole army, pick with a box |
 | G | Fire at a tile |
+| Delete | Stop what is selected |
 | 1 to 3 | Pick a saved group. With Ctrl: save what is picked as that group |
 | L, V | Watch the last turn again, change the speed |
 | M | Mark a spot for allies |
@@ -157,8 +169,8 @@ it, drag the ground to move the view. The wheel zooms and dragging with the righ
 
 **Play against bots** on the main menu sets up a battle. Each map is shown from above with the bases in their
 colours and the power stations in yellow, and says how many sides it has: you take one base and a bot takes
-each of the others. On the **Sides** tab you can change that: teams, colours, a level for each bot, or a second
-player on the same device. Bots come in four levels. Easy and Normal
+each of the others. On the **Players** tab you can change that: a bot of any level or nobody at each
+base, the colours, and with more than two bases the teams. Bots come in four levels. Easy and Normal
 earn less energy than you do, Hard earns the same, and Insane earns more.
 
 ## Campaign
@@ -182,7 +194,10 @@ away a device on another.
 
 In the room, the host picks the map and the rules, puts bots on empty bases or closes them, and sets the
 teams: bases with the same team number fight together. Everyone else taps **Ready**. When all are ready the
-host taps **Play**. If the host changes something, Ready has to be given again.
+host taps **Start battle**. If the host changes something, Ready has to be given again.
+Everyone can look at the map and the rules on their tabs; only the host can change them.
+
+To leave a room, tap **Leave the room** or press Back twice. If the host leaves, the room closes.
 
 Teams need not be even: the host can set three against one.
 
@@ -197,8 +212,9 @@ In the battle, **Execute turn** sends your orders. The turn starts when everyone
   until they are back.
 - **After a battle** the host can tap **Back to the room** and everyone is in the lobby again.
 
-**On this device** sets up a battle for several people on one device. On the **Sides** tab, tap the button on a
-base until it says **Player**. Everyone plans in turn; the board is covered while the device changes hands.
+**On this device** sets up a battle for several people on one device. It starts with two players; on
+the **Players** tab each base can be a player, a bot or nobody. Everyone plans in turn; the board is covered while the
+device changes hands.
 
 ## Stopping and going on later
 
@@ -211,9 +227,10 @@ game at any time.
   stop as well, or keep playing with a bot in your place until you are back.
 - **Abandon** gives a battle up for good. Against bots it is deleted. In multiplayer the others can end it too,
   or keep playing with a bot in your place.
+- **If you are knocked out** and others play on, you can keep watching or leave the battle.
 - **To go on with a battle with other people,** everyone taps **Continue**. It does not matter who is first or who
   was the host: every device has the whole battle. A line at the top says who is still missing, and
-  **Play on with a bot** goes on without them; they can still join later. On a local network everyone has to
+  **Keep playing with a bot** goes on without them; they can still join later. On a local network everyone has to
   be on the same network again.
 - If one of you has played further than the others, that is the battle that goes on.
 - A battle saved by a version of the game with other rules can't be continued.
@@ -223,12 +240,12 @@ game at any time.
 **Map editor** on the main menu. Start a new map (three sizes, five landscapes), a copy of a built-in one, or
 open one of your own.
 
-- **Land**, at the bottom left, changes what a tile looks like without changing what it is: paint a patch of
-  ice or jungle onto a desert map and its ground and trees follow. Light, sky and water stay the map's own. A
-  space station cannot be mixed.
-- **Export** in the list of your maps writes a map to a file you can send to someone. **Import a map file**
+- **Map:** at the top changes the landscape of the whole map. **Paint**, at the bottom left, changes what a tile looks like without changing what it is: paint a patch of
+  ice or jungle onto a desert map and its ground and trees follow. Light, sky and water stay the map's own. **Space**
+  cannot be mixed with the others.
+- **Export** in the list of your maps writes a map to a file you can send to someone. **Import**
   takes one in. On Android both go through the system's file chooser. On Linux, files go to and come from
-  the folder `Countermand maps` in your home directory.
+  the folder `Countermand maps` in your home directory; Import takes the newest map in it.
 
 - Pick what to paint on the left, then tap or drag over tiles with one finger. Two fingers move, zoom and turn
   the view. With **Look** picked, one finger moves the view too.

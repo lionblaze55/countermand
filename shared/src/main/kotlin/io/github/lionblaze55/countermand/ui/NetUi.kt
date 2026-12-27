@@ -10,8 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.data.Data
-import io.github.lionblaze55.countermand.core.game.Hud
+import kotlinx.coroutines.delay
 import io.github.lionblaze55.countermand.core.game.NetHud
 import io.github.lionblaze55.countermand.core.game.Saved
 import io.github.lionblaze55.countermand.core.net.Session
@@ -50,7 +51,7 @@ import io.github.lionblaze55.countermand.core.net.Session
             Rule()
             way("On this network", "Same Wi-Fi or cable network. No internet needed.", { val n = name; host.game { it.hostRoom("lan", n) } }) { host.game { it.scanLan(true) }; view = "lan" }
             Rule()
-            Line("On this device", "Everyone plans in turn and hands it on.") { TextBtn("Set up", minHeight = 42.dp) { here() } }
+            Line("On this device", "Everyone plans in turn and hands the device on.") { TextBtn("Set up", minHeight = 42.dp) { here() } }
         }
     }
 }
@@ -58,54 +59,59 @@ import io.github.lionblaze55.countermand.core.net.Session
 /** The room before the battle: who sits where and on which team. The host picks the map and the rules, fills empty bases with bots, and starts.
  *  A tap outside this panel does nothing: leaving a room takes its own button, because it drops this device out of the battle. */
 @Composable private fun Lobby(host: Host, room: NetHud, leave: () -> Unit) {
-    var tab by remember { mutableStateOf("Players") }
+    var tab by remember { mutableStateOf("Players") }; var asked by remember { mutableStateOf(false) }
     fun set(f: (Session) -> Unit) = host.game { g -> g.net(f) }
     val closed = room.phase == "closed" || room.state == "failed"; val mine = room.slots.firstOrNull { it.mine }
     val state = when (room.state) { "online" -> if (room.host) "Others can join now" else "Connected"; "connecting" -> "Connecting"; "reconnecting" -> "Connection lost, trying again"; else -> "Not connected" }
-    Sheet(700, onDismiss = null,
+    // Back has to be pressed twice: once could be an accident, and would drop this device (or, for the host, everyone) out
+    if (asked) LaunchedEffect(Unit) { delay(4000); asked = false }
+    Sheet(700, onDismiss = null, backKey = { if (closed || asked) leave() else asked = true },
         // the room's code or address, its tabs and how the connection is stay in view while the list under them scrolls
         head = { Column { Txt(if (room.kind == "code") "Room code" else if (room.host) "Your address" else "Host", Type.Tiny, Look.Dim, lineHeight = 1.1f)
             Txt(if (room.kind == "code") room.info.chunked(3).joinToString(" ") else room.info, if (room.kind == "code") 26f else 18f, LocalAccent.current, bold = true, spacing = if (room.kind == "code") 3f else 0f, lineHeight = 1.1f) } },
-        tabs = if (room.host && !closed) listOf("Players", "Map", "Rules") else emptyList(), tab = tab, onTab = { tab = it },
+        tabs = if (!closed && room.slots.isNotEmpty()) ROOM_TABS else emptyList(), tab = tab, onTab = { tab = it },
         top = { Txt(state, Type.Small + 0.5f, if (room.state == "online") Look.Ok else Look.Energy, lines = 1) },
-        note = when { room.note != "" -> room.note; closed -> ""; room.slots.isEmpty() -> "Waiting for the host to answer."; room.host && room.canStart != "" -> room.canStart
+        note = when { asked -> if (room.host) "Press Back again to leave. That closes the room for everyone." else "Press Back again to leave the room."; room.note != "" -> room.note; closed -> ""; room.slots.isEmpty() -> "Waiting for the host to answer."; room.host && room.canStart != "" -> room.canStart
             else -> "${room.mapName}, ${room.rules.len.toInt()} s turns, ${room.rules.start} energy to start${if (room.rules.siege) ", siege from turn 26" else ""}, ${if (room.rules.plan == 0) "no limit on planning" else "${room.rules.plan} s to plan"}." + if (room.host) "" else " Tap Ready when it looks right." },
-        noteColor = if (room.note != "" || (room.host && room.canStart != "" && !closed)) Look.Energy else Look.Dim,
+        noteColor = if (asked || room.note != "" || (room.host && room.canStart != "" && !closed)) Look.Energy else Look.Dim,
         footer = { QuietBtn(if (closed) "Back" else "Leave the room") { leave() }
-            if (room.host && !closed) TextBtn("Play", main = true, enabled = room.canStart == "" && room.state == "online", sound = "execute") { host.game { g -> g.net { it.start() } } }
+            if (room.host && !closed) TextBtn("Start battle", main = true, enabled = room.canStart == "" && room.state == "online", sound = "execute") { host.game { g -> g.net { it.start() } } }
             // a guest says when they are ready; the host can only start once everyone has
-            if (!room.host && !closed && mine != null) TextBtn(if (mine.ready) "Not ready after all" else "Ready", main = !mine.ready, sound = if (mine.ready) "click" else "buy") { val on = !mine.ready; host.game { g -> g.net { it.ready(on) } } } }) {
+            if (!room.host && !closed && mine != null) TextBtn(if (mine.ready) "Cancel ready" else "Ready", main = !mine.ready, sound = if (mine.ready) "click" else "buy") { val on = !mine.ready; host.game { g -> g.net { it.ready(on) } } } }) {
         if (closed) return@Sheet
-        when (if (room.host) tab else "Players") {
-            "Map" -> MapRow(room.map) { id -> host.game { g -> g.net { it.setMap(id) } } }
-            "Rules" -> RulesTab(room.rules) { r -> set { it.setRules(r) } }
+        when (if (room.slots.isEmpty()) "Players" else tab) {
+            "Map" -> if (room.host) MapRow(room.map) { id -> set { it.setMap(id) } } else Data.map(room.map).let { m -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                MapPicture(m, Modifier.size(260.dp, 150.dp).clip(Look.small).background(Color(0xFF0B1118)).padding(4.dp)); Column { Txt(m.name, Type.Title, bold = true); Txt("${m.w} by ${m.h}, ${m.starts.size} sides", Type.Body, Look.Dim); Txt("The host picks the map.", Type.Small, Look.Dim, modifier = Modifier.padding(top = 6.dp)) } } }
+            "Rules" -> RulesTab(room.rules, if (room.host) ({ r -> set { it.setRules(r) } }) else null)
             else -> SideList(room, ::set)
         }
     }
 }
 
-/** Who sits at every base and on which team, and for whoever may change that, how: used in a room and for a battle on this device. A tap on a colour changes it. */
-@Composable internal fun SideList(room: NetHud, set: ((Session) -> Unit) -> Unit) { val here = room.kind == "here"
+/** Who plays at every base: a person, a bot of some level, or nobody; in which colour, and with more than two bases on which team. Used in a room and for a battle on this device. */
+@Composable internal fun SideList(room: NetHud, set: ((Session) -> Unit) -> Unit) { val here = room.kind == "here"; val teams = room.slots.size > 2; val levels = Bot.BONUS.keys.toList()
     room.slots.forEachIndexed { i, s -> if (i > 0) Rule(); val taken = s.kind == "human" || s.kind == "ai"
-        Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             val may = s.mine || here || (room.host && s.kind != "human")
             // the colour; with a light edge where a tap changes it
             Box(Modifier.size(34.dp).clip(Look.small).then(if (may && taken) Modifier.clickable { set { it.color(i) } } else Modifier), Alignment.Center) {
                 Box(Modifier.size(18.dp).clip(Look.small).background(Color(0xFF000000 or Data.COLORS[s.color % Data.COLORS.size].toLong()).copy(alpha = if (taken) 1f else 0.2f)).then(if (may && taken) Modifier.border(1.5.dp, Color(0xB3FFFFFF), Look.small) else Modifier)) }
-            Txt(when (s.kind) { "human" -> s.name + if (s.mine) " (you)" else ""; "ai" -> "Bot, ${s.level}"; "open" -> "Open for a player"; else -> "Closed" }, Type.Head, if (taken) Look.Ink else Look.Dim, bold = s.kind == "human", lines = 1, modifier = Modifier.weight(1f))
-            if (s.kind == "human" && !here) Txt(if (s.ready) "Ready" else "Not ready", Type.Small + 0.5f, if (s.ready) Look.Ok else Look.Energy, bold = true)
+            Txt(when (s.kind) { "human" -> s.name + if (s.mine) " (you)" else ""; "ai" -> s.name; "open" -> "Waiting for a player"; else -> "Nobody" }, Type.Head, if (taken) Look.Ink else Look.Dim, bold = s.kind == "human", lines = 1, modifier = Modifier.weight(1f))
+            if (s.kind == "human" && !here) Txt(if (s.host) "Host" else if (s.ready) "Ready" else "Not ready", Type.Small + 0.5f, if (s.host) Look.Dim else if (s.ready) Look.Ok else Look.Energy, bold = true)
             if (room.host && !here && s.kind == "human" && !s.mine) QuietBtn("Remove") { set { it.remove(i) } }
-            // round and round: every kind of bot, then a person, closed, and from the start
-            if (room.host && (s.kind != "human" || s.here)) TextBtn(when { s.kind == "open" || (here && s.kind == "closed") -> "Add a bot"; s.kind == "closed" -> "Open"; s.kind == "human" -> "Close"; s.level != "insane" -> "Harder"; here -> "Player here"; else -> "Close" }, size = 13.5f, minHeight = 36.dp) { set { it.cycle(i) } }
-            if (taken) { if (room.host) TextBtn("Team ${s.team + 1}", size = 13.5f, minHeight = 36.dp) { set { it.team(i) } } else Txt("Team ${s.team + 1}", Type.Small + 0.5f, Look.Dim, modifier = Modifier.padding(end = 8.dp)) }
+            // a bot's level goes round with every tap; everything else is picked outright
+            if (s.kind == "ai") { if (room.host) TextBtn(s.level.cap(), size = 13.5f, minHeight = 36.dp) { set { it.seat(i, "ai", levels[(levels.indexOf(s.level) + 1) % levels.size]) } } else Txt(s.level.cap(), Type.Small + 0.5f, Look.Dim) }
+            if (room.host && !s.mine && (here || s.kind != "human")) Choice(listOf((if (here) "human" else "open") to "Player", "ai" to "Bot", "closed" to "Nobody"), s.kind, height = 36.dp) { k -> set { it.seat(i, k) } }
+            // with only two sides there are no teams to make
+            if (taken && teams) { if (room.host) TextBtn("Team ${s.team + 1}", size = 13.5f, minHeight = 36.dp) { set { it.team(i) } } else Txt("Team ${s.team + 1}", Type.Small + 0.5f, Look.Dim, modifier = Modifier.padding(end = 8.dp)) }
         }
     }
-    if (room.host && room.slots.size > 2) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    if (room.host && teams) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Txt("Teams", Type.Small + 0.5f, Look.Dim); QuietBtn("Every base for itself") { set { it.teams(false) } }; QuietBtn("Two teams") { set { it.teams(true) } } }
 }
 
 /** Asked once, the first time the game is opened: the name other players will see. It can be changed later under Multiplayer. */
 @Composable internal fun NamePrompt(host: Host, done: (String) -> Unit) {
     var typed by remember { mutableStateOf("") }
-    Prompt(host, "Your name tag", "Other players see it in multiplayer. It can be changed later under Multiplayer.", typed, 12, "That is me", { typed = it }, "Skip", { done("Player") }) { done(typed.trim()) }
+    Prompt(host, "Your name tag", "Other players see it in multiplayer. It can be changed later under Multiplayer.", typed, 12, "Use this name", { typed = it }, "Skip", { done("Player") }) { done(typed.trim()) }
 }

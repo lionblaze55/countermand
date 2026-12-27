@@ -25,14 +25,15 @@ import java.util.Date
 /** The menu of a battle: go on, stop for now, or stop for good. Settings and the rules are pages of their own. */
 @Composable internal fun PauseMenu(s: Hud, testing: Boolean, close: () -> Unit, open: (String) -> Unit, startOver: () -> Unit, leave: (Boolean) -> Unit) {
     var warn by remember { mutableStateOf("") }; val over = testing || s.result != ""
-    Sheet(690, close, if (s.net == null) "Paused" else "Menu", top = { Txt("${s.mission.ifEmpty { s.map }}, turn ${s.turn}", Type.Small, Look.Dim, lines = 1) }, note = warn, noteColor = Look.Energy,
-        footer = if (over) null else ({
+    Sheet(690, close, if (s.net == null) "Paused" else "Menu", top = { Txt("${s.mission.ifEmpty { s.map }}, turn ${s.turn}", Type.Small, Look.Dim, lines = 1) }, note = if (s.out) "You are out of this battle. Leaving does not change it for the others." else warn, noteColor = if (s.out) Look.Dim else Look.Energy,
+        footer = if (over || s.out) null else ({
             if (s.net == null) SureBtn("Start over", "Tap again", { warn = "This battle starts again from turn 1." }) { startOver() }
             SureBtn("Abandon", "Tap again", { warn = if (s.net == null) "This battle is deleted." else "You give up. The others can end the battle or play on with a bot." }) { leave(true) } })) {
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) {
-                MenuBtn("Resume", "", main = true, modifier = Modifier.fillMaxWidth(), onClick = close)
+                MenuBtn(if (s.out) "Keep watching" else "Resume", "", main = true, modifier = Modifier.fillMaxWidth(), onClick = close)
                 if (over) MenuBtn(if (testing) "Back to the editor" else "Main menu", "", modifier = Modifier.fillMaxWidth()) { leave(false) }
+                else if (s.out) MenuBtn("Leave the battle", "", modifier = Modifier.fillMaxWidth()) { leave(true) }
                 else MenuBtn("Save and exit", if (s.net == null) "Continue picks up from here" else "The others are asked what they want to do", modifier = Modifier.fillMaxWidth()) { leave(false) }
                 MenuRow { MenuBtn("How to play", "", modifier = Modifier.weight(1f)) { open("help") }; MenuBtn("Settings", "", modifier = Modifier.weight(1f)) { open("settings") } }
             }
@@ -73,10 +74,12 @@ import java.util.Date
     listOf(
         "The turn" to "Everyone plans at the same time. When you press Execute turn, every side's orders play out together for a few seconds and nobody can change anything. Then you plan again. Destroy every other headquarters to win.",
         "Energy" to "Your headquarters makes energy every turn and each power station you hold adds more. Keep a vehicle next to a station for two seconds of action to take it.",
-        "Building" to "Tap Build, pick a structure, then tap one of the marked pads around your headquarters or a station you hold. Tap a factory to order a vehicle; it builds one a turn.",
-        "Orders" to "Tap a unit, then a tile to send it there or an enemy to attack it. Or drag from the unit. A unit keeps its order from turn to turn.",
-        "Upgrades and specials" to "Select a unit and tap Upgrade to improve that one unit. Special switches on its ability for the turn; a drone's is an orbital strike, which you aim at a tile.",
+        "Building" to "Tap Build, pick a structure, then tap one of the marked pads around your headquarters or a station you hold. Tap a factory to order a vehicle; it builds one a turn. Drag from the factory to where its vehicles should go.",
+        "Orders" to "Tap a unit, then a tile to send it there or an enemy to attack it. Or drag from the unit. The full part of its line is how far it gets this turn. It carries on next turn until it is there; the square button on its card stops it.",
+        "Several units" to "Tap a vehicle twice for all of its kind, Army for all that can fight, or the dashed box to draw round some. Save them as group 1, 2 or 3 on their card.",
+        "Upgrades and specials" to "Select a unit and tap Upgrade. With several of a kind picked it is for all of them. Special switches on its ability for the turn; a drone's is an orbital strike, which you aim at a tile.",
         "The view" to "Drag the ground to move, pinch to zoom, twist with two fingers to turn. With a mouse: the wheel zooms and the right button turns. The compass button puts the view back.",
+        "Stopping" to "Every battle is saved after each turn. Save and exit leaves it, and Continue on the main menu goes on with it. With other people, everyone picks Continue to meet again.",
     ).forEachIndexed { i, (head, body) -> if (i > 0) Rule(); Row(Modifier.padding(vertical = 2.dp), Arrangement.spacedBy(12.dp)) { Txt(head, Type.Body, bold = true, modifier = Modifier.width(126.dp)); Txt(body, 13.5f, Color(0xFFC3D0DB), lineHeight = 1.35f, modifier = Modifier.weight(1f)) } }
 }
 
@@ -114,10 +117,10 @@ import java.util.Date
 
 /** Everything kept on this device in one file, to move to another device or keep safe. */
 @Composable private fun DataTab(host: Host, won: MutableState<Int>) { var note by remember { mutableStateOf("Settings, saved battles, your maps and the campaign, in one file.") }; val dir = host.saveDir ?: return
-    Line("Save to a file", "Writes everything to a file") { TextBtn("Export", minHeight = 42.dp) { host.saveFile?.invoke("Countermand data", Backup.pack(dir, host.playerName, host.cleared)) { note = it } } }
+    Line("Everything on this device", "Writes one file with all of it") { TextBtn("Export", minHeight = 42.dp) { host.saveFile?.invoke("Countermand data", Backup.pack(dir, host.playerName, host.cleared)) { note = it } } }
     Rule()
-    Line("Load from a file", "Adds what is in such a file to what is here") { TextBtn("Import", minHeight = 42.dp) { host.openFile?.invoke { t -> if (t != null) { val f = Backup.unpack(t, dir, host.maps)
-        if (f == null) note = "That is not a file with Countermand data." else { if (host.playerName == "") host.playerName = f.name; if (f.cleared > won.value) { won.value = f.cleared; host.cleared = f.cleared }; host.game { it.store(dir) }; note = "Imported." } } } } }
+    Line("Data from another device", "Adds what is in such a file to what is here") { TextBtn("Import", minHeight = 42.dp) { host.openFile?.invoke(Backup::isOne) { t -> if (t != null) { val f = Backup.unpack(t, dir, host.maps)
+        if (f == null) note = "That is not a file with Countermand data." else { if (host.playerName == "") host.playerName = f.name; if (f.cleared > won.value) { won.value = f.cleared; host.cleared = f.cleared }; host.game { it.store(dir) }; note = "Imported." } } else note = "No file with Countermand data was picked." } } }
     Txt(listOf(note, host.mapsHint).filter { it != "" }.joinToString(" "), Type.Small, Look.Dim, lineHeight = 1.35f) }
 
 /** Looking for a newer version. */

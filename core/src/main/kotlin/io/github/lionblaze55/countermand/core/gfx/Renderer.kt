@@ -12,7 +12,6 @@ import io.github.lionblaze55.countermand.core.sim.Hex
 import io.github.lionblaze55.countermand.core.sim.Sim
 import java.nio.FloatBuffer
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp

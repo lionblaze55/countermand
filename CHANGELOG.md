@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.2.1
+
+New in a battle
+- **Stop** halts a unit that is still following an order from an earlier turn.
+- **Choose where a factory's new vehicles go** by dragging from the factory.
+- **The line of an order is the way the unit really takes**, full as far as it gets this turn and broken after that.
+- **Messages while a turn plays**: your headquarters or a power station is under attack, an orbital strike was lost,
+  a side is out.
+- **When something can't be done, the game says why**: what an upgrade needs, why an order was refused, when a special
+  is ready again.
+- **Upgrade every picked unit of a kind at once**, with the price for all of them.
+- The view follows when an order is dragged to the edge of the screen.
+- The overview map shows who holds each station, what you can't see, and the part that is on the screen. Drag on it to
+  look around.
+
+Clearer menus
+- **On this device** opens a page of its own that starts with two players.
+- Each base is set to Player, Bot or Nobody directly, with the bot's level beside it. Team buttons are only there with
+  more than two bases.
+- Setting up a battle has the same three tabs everywhere: Map, Players and Rules. **Start battle** starts it.
+- Guests in a room can look at the map and the rules.
+- If you are knocked out while others play on, the menu offers to keep watching or to leave.
+- In the map editor the landscape of the whole map and the ground you paint no longer share a name.
+
+Fixed
+- Back in a multiplayer room hid the room while you were still in it. It now asks, and a second press leaves.
+- Back on the end screen opened the pause menu behind it.
+- On Linux, Import took the newest file even if it was of the wrong kind.
+
 ## 3.2.0
 
 Saved battles

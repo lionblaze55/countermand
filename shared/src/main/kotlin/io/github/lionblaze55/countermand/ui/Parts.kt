@@ -14,7 +14,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,6 +41,7 @@ import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.GameMap
 import io.github.lionblaze55.countermand.core.data.Tile
 import io.github.lionblaze55.countermand.core.game.Dot
+import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.gfx.Terrain
 import io.github.lionblaze55.countermand.core.sim.Hex
 import kotlin.math.min
@@ -51,11 +56,13 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
  * whatever [top] adds on the right, and a close button. [pinned] stays in view under it. The bottom row holds
  * [note] on the left and [footer]'s buttons on the right. [onDismiss] is what closing does: the close button
  * and a tap anywhere outside the panel both call it. Give null for a panel that must be answered. A panel that
- * was opened from another one has [onBack], which goes back to that one.
+ * was opened from another one has [onBack], which goes back to that one. The device's Back does the same as those;
+ * [backKey] is for a panel where it means something else. In one that must be answered it does nothing.
  */
 @Composable internal fun Sheet(width: Int = 700, onDismiss: (() -> Unit)?, title: String = "", tabs: List<String> = emptyList(), tab: String = "", onTab: (String) -> Unit = {},
                                head: (@Composable RowScope.() -> Unit)? = null, top: (@Composable RowScope.() -> Unit)? = null, pinned: (@Composable ColumnScope.() -> Unit)? = null,
-                               note: String = "", noteColor: Color = Look.Dim, footer: (@Composable RowScope.() -> Unit)? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
+                               note: String = "", noteColor: Color = Look.Dim, footer: (@Composable RowScope.() -> Unit)? = null, onBack: (() -> Unit)? = null, backKey: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    OnBack(backKey ?: onBack ?: onDismiss ?: {})
     Box(Modifier.fillMaxSize().background(Color(0xB305080C)).clickable(remember { MutableInteractionSource() }, null) { onDismiss?.invoke() }.windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp, vertical = 10.dp), Alignment.Center) {
         // the panel takes its own taps, so only one that misses it closes it
         Column(Modifier.widthIn(max = width.dp).panel(Look.shape, Look.Sheet).clickable(remember { MutableInteractionSource() }, null) { }.padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 12.dp), Arrangement.spacedBy(10.dp)) {
@@ -74,6 +81,7 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
             }
         }
     }
+}
 
 /** One line of a list or of a choice between things to do: what it is, a note under it, and its buttons on the right. */
 @Composable internal fun Line(title: String, note: String, lead: (@Composable () -> Unit)? = null, buttons: @Composable RowScope.() -> Unit) =
@@ -86,8 +94,9 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
 @Composable internal fun SureBtn(text: String, again: String, asked: (Boolean) -> Unit = {}, act: () -> Unit) { var sure by remember { mutableStateOf(false) }
     QuietBtn(if (sure) again else text, if (sure) Look.Bad else Look.Dim) { if (sure) act() else { sure = true; asked(true) } } }
 
-/** One choice out of a few, side by side in one strip: the chosen one is lit. Tabs are this too. */
-@Composable fun <T> Choice(options: List<Pair<T, String>>, now: T, modifier: Modifier = Modifier, height: Dp = 40.dp, set: (T) -> Unit) {
+/** One choice out of a few, side by side in one strip: the chosen one is lit. Tabs are this too. Without [set] it can only be read. */
+@Composable fun <T> Choice(options: List<Pair<T, String>>, now: T, modifier: Modifier = Modifier, height: Dp = 40.dp, set: ((T) -> Unit)?) {
+    if (set == null) { Box(modifier.height(height), Alignment.CenterStart) { Txt(options.firstOrNull { it.first == now }?.second ?: "$now", Type.Head, bold = true, lines = 1) }; return }
     val c = LocalAccent.current; val play = LocalSound.current
     Row(modifier.height(height).clip(Look.small).border(1.dp, Look.Line, Look.small)) {
         options.forEachIndexed { i, (v, name) -> val on = v == now
@@ -125,12 +134,15 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
  * A map seen from straight above, drawn from its tiles: ground in its land's colour, cliffs, water, trees, pads,
  * every base in its side's colour and every power station. It needs nothing from the 3D view, so it is there at
  * once for any map, the player's own included. [dots] are things to mark on it (see [Dot]); [onTap] is told
- * where on the map's plane a tap landed.
+ * where on the map's plane a finger is, from touching down until it lifts. [over] makes it the overview of a battle:
+ * stations in the colour of whoever holds them, dark where nothing can be seen, and an outline of what the screen shows.
  */
-@Composable fun MapPicture(m: GameMap, modifier: Modifier = Modifier, dots: List<Int> = emptyList(), onTap: ((Float, Float) -> Unit)? = null) {
+@Composable fun MapPicture(m: GameMap, modifier: Modifier = Modifier, dots: List<Int> = emptyList(), over: Hud? = null, onTap: ((Float, Float) -> Unit)? = null) {
     val wide = m.w + 0.5f; val high = ((m.h - 1) * Hex.ROW + 1).toFloat()
     fun fit(w: Float, h: Float): FloatArray { val k = min(w / wide, h / high); return floatArrayOf(k, (w - wide * k) / 2 + 0.5f * k, (h - high * k) / 2 + 0.5f * k) }
-    val tap = if (onTap == null) Modifier else Modifier.pointerInput(m.id) { detectTapGestures { p -> val (k, ox, oy) = fit(size.width.toFloat(), size.height.toFloat()); onTap((p.x - ox) / k, (p.y - oy) / k) } }
+    val tapped = rememberUpdatedState(onTap ?: { _, _ -> })
+    val tap = if (onTap == null) Modifier else Modifier.pointerInput(m.id) { val (k, ox, oy) = fit(size.width.toFloat(), size.height.toFloat()); fun go(p: Offset) = tapped.value((p.x - ox) / k, (p.y - oy) / k)
+        awaitEachGesture { val d = awaitFirstDown(); d.consume(); go(d.position); drag(d.id) { it.consume(); go(it.position) } } }
     Canvas(modifier.then(tap)) {
         val (k, ox, oy) = fit(size.width, size.height)
         fun ink(hex: Int, dim: Float = 1f) = Color(0xFF000000 or hex.toLong()).let { if (dim == 1f) it else Color(it.red * dim, it.green * dim, it.blue * dim) }
@@ -139,11 +151,13 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
             val th = Terrain.THEMES[m.land(r * m.w + c)] ?: own
             val col = when (t) { Tile.ROCK -> ink(th.rock, 0.8f); Tile.WATER -> ink(if (own.hard) 0x0A111C else own.water); Tile.TREES -> ink(th.b, 0.7f); Tile.COVER -> ink(th.rock); Tile.PAD -> ink(0xA9A796); Tile.TELE -> ink(0x59E0FF); else -> ink(th.a) }
             drawCircle(col, k * 0.6f, Offset(ox + Hex.planeX(c, r).toFloat() * k, oy + Hex.planeY(r).toFloat() * k)) }
-        for (n in m.nodes) { val x = ox + Hex.planeX(n[0], n[1]).toFloat() * k; val y = oy + Hex.planeY(n[1]).toFloat() * k; val s = k * 0.75f
-            drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(Look.Energy, Offset(x - s * 0.6f, y - s * 0.6f), Size(s * 1.2f, s * 1.2f)) }
-        m.starts.forEachIndexed { i, p -> val x = ox + Hex.planeX(p[0], p[1]).toFloat() * k; val y = oy + Hex.planeY(p[1]).toFloat() * k; val s = k * 1.05f
+        over?.seen?.let { seen -> for (r in 0 until m.h) for (c in 0 until m.w) if (!seen[r * m.w + c] && m.t[r * m.w + c] != Tile.OUT) drawCircle(Color(0x8C050A10), k * 0.6f, Offset(ox + Hex.planeX(c, r).toFloat() * k, oy + Hex.planeY(r).toFloat() * k)) }
+        m.nodes.forEachIndexed { i, n -> val x = ox + Hex.planeX(n[0], n[1]).toFloat() * k; val y = oy + Hex.planeY(n[1]).toFloat() * k; val s = k * 0.75f
+            drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(over?.owners?.getOrNull(i)?.let { if (it < 0) Color(0xFFC9D4DE) else ink(Data.COLORS[it]) } ?: Look.Energy, Offset(x - s * 0.6f, y - s * 0.6f), Size(s * 1.2f, s * 1.2f)) }
+        if (over == null) m.starts.forEachIndexed { i, p -> val x = ox + Hex.planeX(p[0], p[1]).toFloat() * k; val y = oy + Hex.planeY(p[1]).toFloat() * k; val s = k * 1.05f
             drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(ink(Data.COLORS[i % Data.COLORS.size]), Offset(x - s * 0.72f, y - s * 0.72f), Size(s * 1.44f, s * 1.44f)) }
         for (d in dots) { val x = ox + Dot.x(d) * k; val y = oy + Dot.y(d) * k; val s = k * (if (Dot.big(d)) 0.62f else 0.42f); val col = Dot.color(d).let { if (it == 15) Look.Energy else ink(Data.COLORS[it % Data.COLORS.size]) }
             drawRect(Color(0xFF0B1118), Offset(x - s - 1, y - s - 1), Size(s * 2 + 2, s * 2 + 2)); drawRect(col, Offset(x - s, y - s), Size(s * 2, s * 2)) }
+        over?.frame?.let { f -> if (f.size == 8) clipRect { for (i in 0 until 4) { val a = i * 2; val b = (i * 2 + 2) % 8; drawLine(Color(0xD9FFFFFF), Offset(ox + f[a] * k, oy + f[a + 1] * k), Offset(ox + f[b] * k, oy + f[b + 1] * k), 1.5f * density) } } }
     }
 }

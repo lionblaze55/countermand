@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity(), Host {
         done?.invoke(if (uri == null) null else runCatching { contentResolver.openInputStream(uri)!!.use { s -> val b = ByteArray(8_000_001); var n = 0; while (n < b.size) { val k = s.read(b, n, b.size - n); if (k < 0) break; n += k }; if (n > 8_000_000) "" else String(b, 0, n) } }.getOrElse { "" }) }
     override val saveFile: ((String, String, (String) -> Unit) -> Unit) = { name, text, done -> outName = name; outText = text; outDone = done
         runCatching { saveMap.launch(name.filter { it.isLetterOrDigit() || it in " _-" }.trim().ifEmpty { "map" } + ".countermand.txt") }.onFailure { outDone = null; done("This device has no way to save a file.") } }
-    override val openFile: (((String?) -> Unit) -> Unit) = { done -> inDone = done; runCatching { openMap.launch(arrayOf("*/*")) }.onFailure { inDone = null; done(null) } }
+    override val openFile: (((String) -> Boolean, (String?) -> Unit) -> Unit) = { _, done -> inDone = done; runCatching { openMap.launch(arrayOf("*/*")) }.onFailure { inDone = null; done(null) } }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
