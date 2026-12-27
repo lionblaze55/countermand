@@ -54,6 +54,15 @@ class UpdatesTest {
         to.delete(); Unit
     }
 
+    /** Against GitHub itself: only when COUNTERMAND_LIVE is set, since it needs the internet and a published release. */
+    @Test fun findsAndDownloadsTheRealLatestRelease() = runBlocking {
+        org.junit.Assume.assumeTrue(System.getenv("COUNTERMAND_LIVE") != null)
+        Updates.latest = was
+        val r = Updates.newer("3.0.0", ".apk")!!; val to = File.createTempFile("update", ".apk")
+        Updates.download(r, to) { }
+        println("live: version ${r.version}, ${to.length()} bytes, checksum matches"); assertEquals(r.size, to.length()); to.delete(); Unit
+    }
+
     @Test fun refusesAFileThatDoesNotMatchItsChecksum() = runBlocking {
         checksum = "0".repeat(64)
         val to = File.createTempFile("update", ".apk")
