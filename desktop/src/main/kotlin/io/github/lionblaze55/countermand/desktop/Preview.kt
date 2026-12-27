@@ -43,6 +43,7 @@ private class FakeUpdates(override var release: Release? = null) : UpdateView {
 }
 
 fun main(args: Array<String>) {
+    if (args.firstOrNull() == "look") { look(args.drop(1)); return }
     // a phone held sideways: 800 x 360 dp at 2 pixels per dp. SHOT_W / SHOT_H (in dp) try other screens.
     val density = 2f; val wDp = (System.getenv("SHOT_W") ?: "800").toInt(); val hDp = (System.getenv("SHOT_H") ?: "360").toInt()
     val w = (wDp * density).toInt(); val h = (hDp * density).toInt()

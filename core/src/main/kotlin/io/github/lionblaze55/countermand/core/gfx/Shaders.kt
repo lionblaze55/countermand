@@ -89,21 +89,21 @@ in vec3 vW, vN, vC; uniform float uGround, uHard, uRough, uMetal, uGrid; uniform
 $LIGHT
 $NOISE
 void main() {
-  vec3 alb = vC; vec2 q = vW.xz;
+  vec3 alb = vC; vec2 q = vW.xz; vec3 n = normalize(vN);
+  // where this is on its tile: he is 0 in the middle and .5 all along the edge
+  vec2 hp = q / 2.5 - .5, hr = vec2(1., 1.7320508), hh = hr * .5, ha = mod(hp + hh, hr) - hh, hb = mod(hp, hr) - hh, gv = abs(dot(ha, ha) < dot(hb, hb) ? ha : hb);
+  float he = max(gv.x, gv.x * .5 + gv.y * .8660254), fw = fwidth(hp.x) + fwidth(hp.y), up = smoothstep(.5, .8, n.y);
   if (uGround > .5) {
     float g = nz(q * 3.1) * .5 + nz(q * 8.7) * .3 + nz(q * 23.) * .2; alb *= .86 + g * .28;
-    if (uHard > .5) { vec2 pn = abs(fract(q / 4.) - .5) * 4.; float ln = smoothstep(1.94, 1.985, max(pn.x, pn.y));
-      vec2 p2 = abs(fract(q / 2. + .25) - .5) * 2.; float l2 = smoothstep(.965, .985, max(p2.x, p2.y));
-      alb *= 1. - ln * .5 - l2 * .13; alb *= .93 + .1 * hsh(floor(q / 4.)); }
+    // a station's deck is plates the shape of the tiles: a dark seam between them and a faint line set in from it
+    if (uHard > .5) alb *= 1. - up * (smoothstep(.462 - fw, .488, he) * .4 + (smoothstep(.385 - fw, .395, he) - smoothstep(.405, .415 + fw, he)) * .1);
   }
-  vec3 n = normalize(vN); vec3 c = lit(alb, n, vW, uRough, uMetal, uEnv * .5, shadow(vW, n));
-  // fog of war, the tile grid, and a faint line where the map ends
-  vec2 hp = q / 2.5 - .5; vec4 fg = texture(uFog, clamp((hp - uFO.xy) / uFS.xy, .001, .999)); float inside = smoothstep(.42, .58, fg.g);
+  vec3 c = lit(alb, n, vW, uRough, uMetal, uEnv * .5, shadow(vW, n));
+  // fog of war, the tile grid, and a faint line where the map ends. The lines are for level ground: on a cliff face they would only be streaks.
+  vec4 fg = texture(uFog, clamp((hp - uFO.xy) / uFS.xy, .001, .999)); float inside = smoothstep(.42, .58, fg.g);
   if (uGround > .5) {
-    vec2 hr = vec2(1., 1.7320508), hh = hr * .5, ha = mod(hp + hh, hr) - hh, hb = mod(hp, hr) - hh, gv = abs(dot(ha, ha) < dot(hb, hb) ? ha : hb);
-    float he = max(gv.x, gv.x * .5 + gv.y * .8660254), fw = fwidth(hp.x) + fwidth(hp.y);
-    float gl = smoothstep(.5 - .012 - fw * .9, .5 - fw * .2, he) * uGrid * inside; c = mix(c, c * 1.55 + vec3(.02, .05, .07), gl * .6);
-    c = mix(c, vec3(.3, .7, 1.), (1. - smoothstep(.0, .16, abs(fg.g - .5))) * .3);
+    float gl = smoothstep(.5 - .012 - fw * .9, .5 - fw * .2, he) * uGrid * inside * up; c = mix(c, c * 1.55 + vec3(.02, .05, .07), gl * .6);
+    c = mix(c, vec3(.3, .7, 1.), (1. - smoothstep(.0, .16, abs(fg.g - .5))) * .3 * up);
   }
   float v = mix(.34, fg.r, inside), lum = dot(c, vec3(.3, .59, .11));
   c = mix(vec3(.55, .78, 1.) * lum * .2 + c * .14 + uFowC * .35, c, v);
