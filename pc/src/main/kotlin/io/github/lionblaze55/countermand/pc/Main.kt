@@ -90,6 +90,7 @@ fun main() {
             override fun changed() { prefs.putFloat("volMaster", master); prefs.putFloat("volMusic", music); prefs.putFloat("volEffects", effects); sound.effectsVolume = master * effects; sound.musicVolume = master * music }
         }
         override fun sound(name: String) = sound.play(name, 0f, 1f)
+        override var cleared: Int get() = prefs.getInt("cleared", 0); set(v) { prefs.putInt("cleared", v) }
         override val quit: (() -> Unit) = { quitting = true }
     }
     host.volumes.changed(); game.sound = sound::play

@@ -31,7 +31,9 @@ data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Bo
           val factory: Boolean, val canUpgrade: Boolean, val hasOrder: Boolean, val menuTitle: String, val menu: List<Item>, val hint: String, val canUndo: Boolean, val result: String,
           val stations: Int, val map: String, val level: String, val orders: Int, val viewMoved: Boolean,
           val phase: String = "Planning", val sel: Sel? = null, val players: List<Who> = emptyList(), val menuKind: String = "", val color: Int = 0x2f9bff,
-          val special: String = "", val canSpecial: Boolean = false, val specialOn: Boolean = false, val stats: List<Stat> = emptyList())
+          val special: String = "", val canSpecial: Boolean = false, val specialOn: Boolean = false, val stats: List<Stat> = emptyList(),
+          /** In a campaign mission: its name, what the guide says right now, and where in its steps that is ("3 of 8"). */
+          val mission: String = "", val guide: String = "", val guideAt: String = "")
 
 /** The selected unit, for its card: what it is, how hurt it is, and its numbers as label and value. */
 data class Sel(val kind: String, val name: String, val tag: String, val health: Float, val shield: Float, val chips: List<Pair<String, String>>, val mine: Boolean, val color: Int)
@@ -108,12 +110,27 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Android can take the graphics memory away while the app is in the background. This rebuilds it; the battle carries on. */
     fun reload(gl: Gl) { val old = view; view = Renderer(gl, quality); view.screenFbo = old.screenFbo; view.resize(old.vw, old.vh); view.load(sim); view.rig.tx = old.rig.tx; view.rig.tz = old.rig.tz; view.rig.td = old.rig.td; view.rig.ty = old.rig.ty; view.jump(); view.fog(sim.vis[team], 0f, true) }
 
+    /** The campaign mission being played, or null in an ordinary battle; and which of its guided steps the player is on. */
+    var mission: Mission? = null; private set
+    private var step = 0
+
     /** Starts a fresh battle against bots. */
     fun newMatch(map: String = mapId, botLevel: String = level, with: Rules = rules) {
-        mapId = map; level = botLevel; rules = with; attract = false
+        mapId = map; level = botLevel; rules = with; mission = null
         // the player takes the first base; every other base on the map gets a bot of its own, each for itself
         val seats = Data.MAPS.getValue(map).starts.size
-        sim = Sim.create(Cfg(map, seed ?: System.nanoTime(), null, false, List(seats) { i -> if (i == 0) PlayerCfg("You", "human", 0, 0, 0) else PlayerCfg("Bot $i", "ai", i, i, i, Bot.BONUS[botLevel] ?: 0.0, botLevel) }, rules))
+        begin(Cfg(map, seed ?: System.nanoTime(), null, false, List(seats) { i -> if (i == 0) PlayerCfg("You", "human", 0, 0, 0) else PlayerCfg("Bot $i", "ai", i, i, i, Bot.BONUS[botLevel] ?: 0.0, botLevel) }, rules))
+    }
+
+    /** Starts a campaign mission. The map and rules chosen for ordinary battles are left as they were. */
+    fun newMission(m: Mission) {
+        mission = m; step = 0
+        begin(Campaign.cfg(m, seed ?: System.nanoTime()))
+        m.setup(sim); sim.refresh(); view.fog(sim.vis[team], 0f, true)
+    }
+
+    private fun begin(cfg: Cfg) {
+        attract = false; sim = Sim.create(cfg)
         memory = sim.s.players.map { BotMemory() }
         view.load(sim); portraits.clear(); plan = Plan(); undo.clear(); selected = 0; placing = null; aiming = false; menu = ""; running = false; before.clear(); announced = false
         view.onArrive = { x, z -> world("ready", x, z) }; view.onStep = { kind, x, z -> if (kind == "mech") world("step", x, z) }
@@ -194,7 +211,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         if (running || sim.s.over != null) return
         val mineOrders = Orders(plan.ups, plan.builds, plan.units.mapValues { (_, d) -> UnitOrder(d.p, d.t, special = d.special, strike = d.strike, make = d.make) })
         val bundle = HashMap<Int, Orders>(); bundle[me] = mineOrders
-        sim.s.players.forEachIndexed { i, p -> if (i != me && p.alive) bundle[i] = bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i]) }
+        sim.s.players.forEachIndexed { i, p -> if (i != me && p.alive && sim.s.cfg.players[i].kind == "ai") bundle[i] = bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i]) }
         sim.begin(bundle)
         plan = Plan(); undo.clear(); placing = null; aiming = false; menu = ""; running = true; done = 0; acc = 0f; ui("execute")
         for (e in sim.s.ents) before[e.id] = floatArrayOf(px(e), pz(e))
@@ -398,6 +415,12 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             draft?.special == true && spec != null -> "${spec.name}: ${spec.desc}"; else -> "" }
         if (s.over != null && !announced) { announced = true; ui(if (s.over == team) "win" else "lose") }
         val detail = e?.let { val st = sim.stats(it); "${it.hp.toInt()}/${st.hp.toInt()} health" + (if (st.shield > 0) ", ${it.sh.toInt()} shield" else "") + (st.w?.let { w -> ", damage ${w.dmg.toInt()}, range ${w.range}" } ?: "") } ?: ""
+        // a guided mission moves on as soon as the player has done what the step asked
+        val steps = mission?.steps ?: emptyList()
+        if (steps.isNotEmpty() && s.over == null) { val seen = Seen(sim, me, plan.builds.map { it.first } + plan.units.values.mapNotNull { it.make }, plan.units.keys); val was = step
+            while (step < steps.size - 1 && steps[step].done(seen)) step++
+            if (step != was) ui("ready") }
+        val guide = if (steps.isNotEmpty() && s.over == null && !running) steps[step].text else ""
         val result = when (s.over) { null -> ""; team -> "You won"; -1 -> "Nobody is left standing"; else -> "You lost" }
         fun n(v: Double) = if (v == Math.floor(v)) v.toInt().toString() else "%.1f".format(v)
         val sel = e?.let { val st = sim.stats(it); val w = st.w; val chips = ArrayList<Pair<String, String>>()
@@ -410,6 +433,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             s.nodes.count { it.owner == me }, sim.map.name, level, plan.units.size + plan.builds.size + plan.ups.size, abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f,
             if (s.over != null) "Battle over" else if (running) "Combat" else "Planning", sel, s.players.mapIndexed { i, p -> Who(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.alive) }, if (planning) menu else "", Data.COLORS[s.cfg.players[me].color % Data.COLORS.size],
             spec?.name ?: "", spec != null && sim.specialReady(e!!, pending(e.id)), specOn,
-            if (s.over != null) s.players.mapIndexed { i, p -> Stat(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.built, p.kills, p.lost, p.dmg.toInt()) } else emptyList())
+            if (s.over != null) s.players.mapIndexed { i, p -> Stat(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.built, p.kills, p.lost, p.dmg.toInt()) } else emptyList(),
+            mission?.name ?: "", guide, if (guide != "") "${step + 1} of ${mission!!.steps.size}" else "")
     }
 }

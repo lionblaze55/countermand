@@ -62,12 +62,15 @@ object Data {
         }
     }
     val SPECIALS: Map<String, Special> = root["SPECIALS"]!!.jsonObject.mapValues { (_, v) -> v.jsonObject.let { Special(it.s("id")!!, it.s("name")!!, it.i("cd"), it.s("need"), it.i("aim") != 0, it.s("desc")!!) } }
-    val MAPS: Map<String, GameMap> = root["maps"]!!.jsonObject.mapValues { (id, v) ->
+    /** The maps for ordinary battles. */
+    val BATTLE_MAPS: Map<String, GameMap> = root["maps"]!!.jsonObject.mapValues { (id, v) ->
         val o = v.jsonObject
         GameMap(id, o.s("name")!!, o.s("theme")!!, o.i("w"), o.i("h"), o["t"]!!.jsonArray.map { it.jsonPrimitive.int }.toIntArray(), o["starts"]!!.jsonArray.map(::pair), o["nodes"]!!.jsonArray.map(::pair),
             o["zone"]!!.jsonObject.entries.associate { (k, z) -> k.toInt() to (z.jsonArray[0].jsonPrimitive.content to z.jsonArray[1].jsonPrimitive.int) },
             o["tele"]!!.jsonObject.entries.associate { (k, z) -> k.toInt() to z.jsonPrimitive.int })
     }
+    /** Every map there is: the ones for ordinary battles and the campaign's own. */
+    val MAPS: Map<String, GameMap> = BATTLE_MAPS + MapText.CAMPAIGN.associateBy { it.id }
     /** Player colours as 0xRRGGBB. */
     val COLORS: List<Int> = root["COLORS"]!!.jsonArray.map { it.jsonObject["hex"]!!.jsonPrimitive.int }
     fun up(type: String, id: String): Upgrade? = UP[type]?.firstOrNull { it.id == id }

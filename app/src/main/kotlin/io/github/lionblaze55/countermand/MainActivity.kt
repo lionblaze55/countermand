@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity(), Host {
         override fun changed() { prefs.edit().putFloat("volMaster", master).putFloat("volMusic", music).putFloat("volEffects", effects).apply(); sfx.volume = master * effects }
     }
     override fun sound(name: String) = sfx.play(name, 0f, 1f)
+    override var cleared: Int get() = prefs.getInt("cleared", 0); set(v) { prefs.edit().putInt("cleared", v).apply() }
     override val updates: UpdateView get() = updater
     override val version: String get() = BuildConfig.VERSION_NAME
     override val font by lazy { FontFamily(Font("fonts/Saira-Medium.ttf", assets, FontWeight.Medium), Font("fonts/Saira-Bold.ttf", assets, FontWeight.Bold)) }

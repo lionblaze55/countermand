@@ -62,6 +62,7 @@ fun main(args: Array<String>) {
         override fun hud(): Hud? = game.hud
         override val volumes = object : io.github.lionblaze55.countermand.ui.Volumes { override var master = 1f; override var music = 0.6f; override var effects = 0.8f; override fun changed() {} }
         override fun sound(name: String) {}
+        override var cleared = 0
         override fun picture(kind: String): ImageBitmap? = pictures[kind] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures[kind] = it } }
     }
     fun overlay(paused: Boolean, menu: String? = null): BufferedImage {
@@ -90,7 +91,7 @@ fun main(args: Array<String>) {
         for (i in 0 until n) { val t = i.toFloat() / rate; val h = ((t - 10f) / 2f).coerceIn(0f, 1f) * ((34f - t) / 4f).coerceIn(0f, 1f); val end = ((44f - t) / 2f).coerceIn(0f, 1f)
             out.putShort(((calm[i % calm.size] * (1 - 0.3f * h) + heat[i % heat.size] * h * 0.9f) * 0.8f * end).toInt().coerceIn(-32767, 32767).toShort()) }
         File("desktop/out").mkdirs(); File("desktop/out/score-demo.wav").writeBytes(out.array()) }
-    game.attract = true; frames(40); shot("0-main-menu", menu = ""); shot("0b-play-against-bots", menu = "bots"); shot("0c-settings", menu = "settings"); game.attract = false; game.resetView(); frames(60)
+    game.attract = true; frames(40); shot("0-main-menu", menu = ""); shot("0b-play-against-bots", menu = "bots"); shot("0c-settings", menu = "settings"); shot("0d-campaign", menu = "campaign"); game.attract = false; game.resetView(); frames(60)
     frames(30); shot("1-start")
     // two fingers: twist a quarter turn and pinch out, then Reset view must bring both back
     fun twist(deg: Float, spread: Float) { val cx = w / 2f; val cy = h / 2f
@@ -134,4 +135,10 @@ fun main(args: Array<String>) {
     shot("8-later"); game.zoom(2.2f); frames(60); shot("9-zoomed-out"); game.zoom(0.45f); frames(60)
     game.build(); shot("10-build-list"); game.closeMenu(); shot("11-menu", paused = true)
     fake.release = Release("9.9.9", "• An example of release notes.\n• Shown when a newer version is out.", "", 5_400_000); shot("12-update"); fake.release = null
+    // the campaign's first mission: the guide says what to do, and moves on when it has been done
+    game.newMission(io.github.lionblaze55.countermand.core.game.Campaign.MISSIONS[0]); frames(30)
+    check(game.hud.guideAt.startsWith("1 of")) { "the guide did not start at its first step: '${game.hud.guideAt}'" }; shot("13-mission")
+    game.build(); game.choose("factory"); val spot = game.sim.map.zone.entries.first { it.value == ("hq" to 0) }.key; tapTile(spot % game.sim.w, spot / game.sim.w)
+    check(game.hud.guideAt.startsWith("2 of")) { "planning a factory did not move the guide on: '${game.hud.guideAt}' ${game.hud.hint}" }; shot("14-mission-step-2")
+    println("mission guide: ok")
 }
