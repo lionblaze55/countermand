@@ -36,6 +36,11 @@ class MapEditTest {
         e.brush = '#'; e.stroke(); for (y in 0 until e.h) e.paint(7, y)
         assertTrue("a wall right across cuts the bases off", e.problems().any { "cannot get" in it })
         e.brush = '?'; assertTrue(!e.paint(1, 1))
+        // Mirror: the opposite tile is painted too, and the two bases of a blank map are each other's opposites
+        val m = MapEdit.blank("Fair", "ice", 21, 15); assertEquals(listOf(18, 7), m.opposite(2, 7).toList()); assertEquals(listOf(10, 7), m.opposite(10, 7).toList())
+        m.mirror = true; m.brush = 't'; m.stroke(); assertTrue(m.paint(3, 2)); val o = m.opposite(3, 2); assertEquals('t', m.at(o[0], o[1])); assertEquals(2, m.count('t'))
+        assertEquals("the opposite of the opposite is the tile itself", listOf(3, 2), m.opposite(o[0], o[1]).toList())
+        for (y in 0 until m.h) for (x in 0 until m.w) { val q = m.opposite(x, y); if (q[0] in 0 until m.w && q[1] in 0 until m.h) assertEquals("$x,$y", listOf(x, y), m.opposite(q[0], q[1]).toList()) }
     }
 
     @Test fun aSavedMapComesBackAndBotsCanPlayOnIt() {

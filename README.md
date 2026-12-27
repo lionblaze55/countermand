@@ -10,9 +10,9 @@ The game is moving from a browser version to a native one on the same Kotlin bas
 
 - `core/` holds the rules and the bots in plain Kotlin. The rules are checked against 117 recorded turns from the browser version and match it exactly. The bots finish matches on every map and their four levels rank in order.
 - `reference/web/` is the complete, playable browser version (version 2.0.0). It is the reference the Kotlin code is checked against, and it goes away when the native game can do everything it can.
-- `app/` is the Android app. It plays a battle against bots on any of the seven maps, with the browser version's models, terrain, lighting and buttons: tap or drag to give orders, build structures on marked pads, order vehicles and upgrades, then Execute. It updates itself from the releases here.
+- `app/` is the Android app: battles against bots, a campaign, multiplayer by room code or on the local network, and a map editor, with the browser version's models, terrain, lighting and buttons. It updates itself from the releases here.
 - `pc/` is the Linux version: the same game and screens in a window, with mouse, keyboard, sound and its own updater.
-- Still to come in the native game: unit groups and paths with several stops in the interface, the campaign, the map editor and multiplayer. [docs/Porting.md](docs/Porting.md) has the order of work.
+- [docs/Porting.md](docs/Porting.md) has how the pieces fit together and what was checked.
 
 Downloads and a guide are on the [website](https://lionblaze55.github.io/countermand/).
 
@@ -27,9 +27,10 @@ Downloads and a guide are on the [website](https://lionblaze55.github.io/counter
 - Plan, then watch: everyone gives orders at the same time, and a short action phase resolves them together.
 - Hex maps with power stations to capture and concrete pads to build on.
 - Six structures and seven vehicles with upgrades. Vehicles come from factories.
-- Teams, free for all and co-op against bots, on maps for two to six players.
-
-Planned for the native game: a campaign whose first mission teaches the game, a map editor, and room-code and local-network play.
+- A campaign of seven missions. The first one teaches the game step by step.
+- Multiplayer for two to six players, in teams or every base for itself: by room code over the internet, or on the local network. Bots fill empty bases.
+- A map editor made for touch, with your maps playable against bots and in multiplayer.
+- Groups of vehicles and paths with several stops.
 
 ## Building
 

@@ -50,12 +50,12 @@ data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Bo
           val net: NetHud? = null, val found: List<Pair<String, String>> = emptyList())
 
 /** A base in a multiplayer lobby. [kind]: "open", "human", "ai" or "closed". */
-data class NetSlot(val kind: String, val name: String, val team: Int, val level: String, val mine: Boolean)
+data class NetSlot(val kind: String, val name: String, val team: Int, val level: String, val mine: Boolean, val ready: Boolean)
 /** A multiplayer room as the screens need it. [state]: "connecting", "online", "reconnecting" or "failed". [info]: the code or address to join by. */
 data class NetHud(val kind: String, val host: Boolean, val state: String, val info: String, val phase: String, val map: String, val mapName: String, val slots: List<NetSlot>, val canStart: String, val note: String, val rules: Rules)
 
 /** The map editor's state, for its buttons. */
-data class EditHud(val name: String, val theme: String, val w: Int, val h: Int, val bases: Int, val brush: Char, val canUndo: Boolean, val changed: Boolean, val problems: List<String>)
+data class EditHud(val name: String, val theme: String, val w: Int, val h: Int, val bases: Int, val brush: Char, val canUndo: Boolean, val changed: Boolean, val problems: List<String>, val mirror: Boolean = false)
 
 /** The selected unit, for its card: what it is, how hurt it is, and its numbers as label and value. */
 data class Sel(val kind: String, val name: String, val tag: String, val health: Float, val shield: Float, val chips: List<Pair<String, String>>, val mine: Boolean, val color: Int)
@@ -143,6 +143,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** The multiplayer battle this device is in, from making or joining its room until leaving it. */
     var net: Session? = null; private set
     private var scan: LanScan? = null
+    private var seated = 0
     private val netTurns = ArrayDeque<Map<Int, Orders>>()   // turns the host has sent that are waiting for the one before to finish playing
     /** This player's orders are in and the turn has not started: nothing more can be planned. */
     private fun waiting() = net?.let { it.phase == "play" && it.locked } == true
@@ -165,7 +166,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Starts or stops listening for hosts on the local network. */
     fun scanLan(on: Boolean) { if (on && scan == null) scan = LanScan() else if (!on) { scan?.close(); scan = null } }
     private fun netHud(): NetHud? = net?.let { n -> NetHud(n.room.kind, n.host, n.room.state, n.room.info, n.phase, n.map, runCatching { Data.map(n.map).name }.getOrDefault(""),
-        n.slots.map { NetSlot(it.kind, it.name, it.team, it.level, it.id == n.myId) }, if (n.host) n.canStart() else "", n.note.ifEmpty { if (n.room.state == "failed") n.room.error else "" }, n.rules) }
+        n.slots.map { NetSlot(it.kind, it.name, it.team, it.level, it.id == n.myId, it.ready || it.kind == "ai") }, if (n.host) n.canStart() else "", n.note.ifEmpty { if (n.room.state == "failed") n.room.error else "" }, n.rules) }
 
     // --- the map editor ---
     /** The map being made, while the editor is on screen. */
@@ -182,6 +183,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Leaves the editor. The main menu's backdrop goes back to an ordinary map. */
     fun closeEdit() { edit = null; draft = null; newMatch(if (mapId.startsWith("u_")) "fords" else mapId) }
     fun editBrush(ch: Char) { edit?.brush = ch }
+    fun editMirror() { edit?.let { it.mirror = !it.mirror } }
     fun editUndo() { if (edit?.undo() == true) { ui("click"); rebuildEdit(true) } else ui("deny") }
     fun editTheme(theme: String) { edit?.let { it.theme = theme; rebuildEdit(true) } }
     fun editName(name: String) { edit?.let { if (name.isNotBlank()) it.name = name.trim() } }
@@ -195,7 +197,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         if (keepView) { r.tx = cam[0]; r.tz = cam[1]; r.td = cam[2]; r.ty = cam[3] } else { view.look(m.w / 2, m.h / 2, 52f); r.ty = 0f }
         view.clampCam(); view.jump(); view.fog(null, 0f, true)
     }
-    private fun paintAt(x: Float, y: Float) { val e = edit ?: return; val t = view.tileAt(x, y); if (e.paint(t[0], t[1])) { if (painted.isEmpty()) ui("select"); painted[t[1] * e.w + t[0]] = e.at(t[0], t[1]) } }
+    private fun paintAt(x: Float, y: Float) { val e = edit ?: return; val t = view.tileAt(x, y); if (e.paint(t[0], t[1])) { ui("tick"); for (p in listOf(t, e.opposite(t[0], t[1]))) if (p[0] in 0 until e.w && p[1] in 0 until e.h) painted[p[1] * e.w + p[0]] = e.at(p[0], p[1]) } }
     private fun tint(ch: Char) = when (ch) { '#' -> Rgb.of(0.35f, 0.33f, 0.36f); '~' -> Rgb.of(0.15f, 0.5f, 0.85f); 't' -> Rgb.of(0.2f, 0.6f, 0.25f); 'c' -> Rgb.of(0.6f, 0.45f, 0.3f); 'o' -> Rgb.of(0.75f, 0.75f, 0.78f)
         'H' -> Renderer.YELLOW; 'N' -> Rgb.of(1f, 0.55f, 0.15f); ' ' -> Rgb.of(0.02f, 0.02f, 0.03f); in '1'..'9' -> Rgb.of(0.35f, 0.88f, 1f); else -> Rgb.of(0.6f, 0.62f, 0.5f) }
 
@@ -462,6 +464,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun frame(dt: Float) {
         time += dt
         net?.pump()
+        net?.let { n -> if (n.phase == "lobby") { val c = n.slots.count { it.kind == "human" }; if (c > seated) ui("ready") else if (c < seated) ui("deny"); seated = c } else seated = 0 }   // someone joined the room, or left it
         if (!running && edit == null && netTurns.isNotEmpty() && net?.phase == "play") run(netTurns.removeFirst())
         edit?.let { e -> // the editor: the whole map in view with no fog, and the stroke in progress as flat colour
             heat += (0f - heat) * (1 - kotlin.math.exp(-dt * 1.2f))
@@ -470,7 +473,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             for ((k, ch) in painted) view.tile(k % e.w, k / e.w, tint(ch), 0.8f)
             view.effects(dt); view.frame(dt)
             hud = Hud(0, 0, 0, true, 0f, 5f, "", "", false, false, false, false, "", emptyList(), "", false, "", 0, e.name, "", 0, false,
-                edit = EditHud(e.name, e.theme, e.w, e.h, e.bases(), e.brush, e.canUndo, e.changed, e.problems()))
+                edit = EditHud(e.name, e.theme, e.w, e.h, e.bases(), e.brush, e.canUndo, e.changed, e.problems(), e.mirror))
             return }
         // one picture for the build list per frame until they are all there
         (Data.STRUCTURES + Data.VEHICLES + "hq").firstOrNull { !portraits.containsKey(it) }?.let { portraits[it] = view.portrait(it, sim.s.cfg.players[me].color, 232, 192) }
@@ -480,7 +483,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             while (acc >= step && running) {
                 acc -= step
                 for (e in sim.s.ents) before[e.id] = floatArrayOf(px(e), pz(e))
-                view.events(sim.step(), sim, ::see, ::world)
+                val happened = sim.step(); view.events(happened, sim, ::see, ::world)
+                if (happened.any { it.k == "capping" && it.o == me }) ui("alarm")   // someone has started taking one of this player's stations
                 done++
                 if (sim.s.over != null || done >= sim.ticks) { if (sim.s.over == null) sim.end(); running = false; acc = 0f; before.clear()
                     net?.let { if (it.phase == "play") it.turnEnded(sim.s.turn, sim.hash(), sim.s.over != null) } }

@@ -13,10 +13,6 @@ import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.NetHud
 import io.github.lionblaze55.countermand.core.sim.Rules
 
-/** A line of text being typed with [Keys], shown in a box. */
-@Composable private fun Typed(text: String, size: Float = 22f, spacing: Float = 0f) =
-    Txt(text.ifEmpty { " " }, size, spacing = spacing, center = true, modifier = Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(horizontal = 14.dp, vertical = 9.dp))
-
 /**
  * Multiplayer, over the main menu: make a room or join one, by a code over the internet or on the local network.
  * Once this device is in a room, the room's lobby takes the panel over until the battle starts.
@@ -25,15 +21,14 @@ import io.github.lionblaze55.countermand.core.sim.Rules
 @Composable internal fun MultiPanel(host: Host, hud: Hud?, rules: MutableState<Rules>, close: () -> Unit) {
     val room = hud?.net
     var view by remember { mutableStateOf("") }   // "", "name", "code", "lan", "address"
-    var name by remember { mutableStateOf(host.playerName) }; var typed by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(host.playerName.ifEmpty { "Player" }) }; var typed by remember { mutableStateOf("") }
     DisposableEffect(Unit) { onDispose { host.game { it.scanLan(false) } } }
     if (room != null) { Lobby(host, room, rules) { host.game { it.leaveNet() }; view = "" }; return }
     when (view) {
         "name" -> Dialog(560, footer = { TextBtn("Cancel") { view = "" }; TextBtn("Use this name", main = true, enabled = typed.isNotBlank()) { name = typed.trim(); host.playerName = name; view = "" } }) {
-            Txt("Your name", 20f, bold = true); Typed(typed); Keys(typed, 12, KeyRows.LETTERS) { typed = it } }
+            Typing("Your name tag", typed); Keys(typed, 12, KeyRows.LETTERS) { typed = it } }
         "code" -> Dialog(560, footer = { TextBtn("Back") { view = "" }; TextBtn("Join", main = true, enabled = typed.length == 6, sound = "execute") { val c = typed; val n = name; host.game { it.joinRoom("code", n, c) } } }) {
-            Txt("Join with a room code", 20f, bold = true); Txt("The host sees the code on their screen. Six characters.", 13.5f, Look.Dim)
-            Typed(typed.chunked(3).joinToString(" "), 26f, 3f); Keys(typed, 6, KeyRows.CODE) { typed = it } }
+            Typing("Room code", typed.chunked(3).joinToString(" "), 24f, 3f); Txt("Six characters. The host sees them at the top of their room.", 13f, Look.Dim); Keys(typed, 6, KeyRows.CODE) { typed = it } }
         "lan" -> Dialog(560, footer = { TextBtn("Back") { host.game { it.scanLan(false) }; view = "" }; TextBtn("Type an address") { typed = ""; view = "address" } }) {
             Txt("Join on this network", 20f, bold = true)
             val found = hud?.found ?: emptyList()
@@ -42,8 +37,8 @@ import io.github.lionblaze55.countermand.core.sim.Rules
                 Column(Modifier.weight(1f)) { Txt(who, 15.5f, bold = true, lines = 1); Txt(address, 12.5f, Look.Dim) }
                 TextBtn("Join", main = true, minHeight = 42.dp, sound = "execute") { val n = name; host.game { it.joinRoom("lan", n, address) } } }
         }
-        "address" -> Dialog(420, footer = { TextBtn("Back") { view = "lan" }; TextBtn("Join", main = true, enabled = typed.count { it == '.' } == 3 && typed.last() != '.', sound = "execute") { val a = typed; val n = name; host.game { it.joinRoom("lan", n, a) } } }) {
-            Txt("The host\'s address", 20f, bold = true); Txt("It is on the host\'s screen, like 192.168.1.20", 13.5f, Look.Dim); Typed(typed); Keys(typed, 15, KeyRows.ADDRESS) { typed = it } }
+        "address" -> Dialog(480, footer = { TextBtn("Back") { view = "lan" }; TextBtn("Join", main = true, enabled = typed.count { it == '.' } == 3 && typed.last() != '.', sound = "execute") { val a = typed; val n = name; host.game { it.joinRoom("lan", n, a) } } }) {
+            Typing("Address", typed); Txt("It is at the top of the host\'s room, like 192.168.1.20", 13f, Look.Dim); Keys(typed, 15, KeyRows.ADDRESS) { typed = it } }
         else -> Dialog(600, footer = { TextBtn("Back") { close() } }) {
             Txt("Multiplayer", 22f, bold = true)
             Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -66,30 +61,34 @@ import io.github.lionblaze55.countermand.core.sim.Rules
     if (room.host) LaunchedEffect(rules.value) { val r = rules.value; host.game { g -> g.net { it.setRules(r) } } }
     val closed = room.phase == "closed" || room.state == "failed"
     Dialog(700, footer = { TextBtn(if (closed) "Back" else "Leave the room") { leave() }
-        if (room.host && !closed) TextBtn("Start the battle", main = true, enabled = room.canStart == "" && room.state == "online", sound = "execute") { host.game { g -> g.net { it.start() } } } }) {
+        val mine = room.slots.firstOrNull { it.mine }
+        if (room.host && !closed) TextBtn("Play", main = true, enabled = room.canStart == "" && room.state == "online", sound = "execute") { host.game { g -> g.net { it.start() } } }
+        // a guest says when they are ready; the host can only start once everyone has
+        if (!room.host && !closed && mine != null) TextBtn(if (mine.ready) "Not ready after all" else "Ready", main = !mine.ready, sound = if (mine.ready) "click" else "buy") { val on = !mine.ready; host.game { g -> g.net { it.ready(on) } } } }) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Txt(if (room.kind == "code") "Room code" else if (room.host) "Hosting on this network" else "Joined on this network", 12.5f, Look.Dim)
-                Txt(if (room.kind == "code") room.info.chunked(3).joinToString(" ") else room.info, if (room.kind == "code") 30f else 20f, LocalAccent.current, bold = true, spacing = if (room.kind == "code") 3f else 0f, lineHeight = 1.15f) }
+            Column {
+                Txt(if (room.kind == "code") "Room code" else if (room.host) "Your address" else "Host", 12f, Look.Dim, lineHeight = 1.1f)
+                Txt(if (room.kind == "code") room.info.chunked(3).joinToString(" ") else room.info, if (room.kind == "code") 26f else 18f, LocalAccent.current, bold = true, spacing = if (room.kind == "code") 3f else 0f, lineHeight = 1.1f) }
+            if (room.host && !closed) Row(Modifier.padding(start = 8.dp), Arrangement.spacedBy(6.dp)) { for (t in listOf("Players", "Map", "Rules")) TextBtn(t, on = tab == t, size = 14f, minHeight = 40.dp) { tab = t } }
+            Spacer(Modifier.weight(1f))
             Txt(when (room.state) { "online" -> if (room.host) "Others can join now" else "Connected"; "connecting" -> "Connecting"; "reconnecting" -> "Connection lost, trying again"; else -> "Not connected" }, 13.5f, if (room.state == "online") Look.Ok else Look.Energy)
         }
         if (room.note != "") Txt(room.note, 14f, Look.Energy)
         if (closed) return@Dialog
-        if (room.host) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in listOf("Players", "Map", "Rules")) TextBtn(t, on = tab == t, minHeight = 44.dp) { tab = t } }
         when (if (room.host) tab else "Players") {
             "Map" -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (m in Data.BATTLE_MAPS.values + Data.ownMaps()) Pick(m.name, "${m.starts.size} sides", room.map == m.id) { host.game { g -> g.net { it.setMap(m.id) } } } }
             "Rules" -> RulesTab(rules)
             else -> {
                 if (room.slots.isEmpty()) Txt("Waiting for the host to answer.", 14f, Look.Dim)
-                else Txt("${room.mapName}. " + (if (room.host) "Tap an empty base to put a bot there or close it. Bases with the same team number fight together." else "The host picks the map and the teams, and starts the battle.") + " Action each turn: ${room.rules.len.toInt()} s.", 13.5f, Look.Dim)
+                else Txt("${room.mapName}, ${room.rules.len.toInt()} s turns, ${room.rules.start} energy to start. " + (if (room.host) "Bases with the same team number fight together." else "Tap Ready when it looks right: the host can start once everyone is ready."), 13f, Look.Dim)
                 room.slots.forEachIndexed { i, s ->
-                    Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 12.dp, end = 8.dp, top = 5.dp, bottom = 5.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).clip(Look.small).background(Color(0xFF000000 or Data.COLORS[i % Data.COLORS.size].toLong()).copy(alpha = if (s.kind == "human" || s.kind == "ai") 1f else 0.25f)))
-                        Column(Modifier.weight(1f)) {
-                            Txt(when (s.kind) { "human" -> s.name + if (s.mine) " (you)" else ""; "ai" -> "Bot, ${s.level}"; "open" -> "Open for a player"; else -> "Closed" }, 15.5f, if (s.kind == "human" || s.kind == "ai") Look.Ink else Look.Dim, bold = s.kind == "human", lines = 1)
-                            Txt("Base ${i + 1}", 12f, Look.Dim) }
-                        if (room.host && s.kind != "human") TextBtn(when (s.kind) { "open" -> "Add a bot"; "ai" -> if (s.level == "hard") "Close" else "Harder"; else -> "Open" }, size = 13.5f, minHeight = 42.dp) { host.game { g -> g.net { it.cycle(i) } } }
-                        if (s.kind == "human" || s.kind == "ai") { if (room.host) TextBtn("Team ${s.team + 1}", size = 13.5f, minHeight = 42.dp) { host.game { g -> g.net { it.team(i) } } } else Txt("Team ${s.team + 1}", 13.5f, Look.Dim, modifier = Modifier.padding(end = 8.dp)) }
+                        Txt("${i + 1}", 13f, Look.Dim)
+                        Txt(when (s.kind) { "human" -> s.name + if (s.mine) " (you)" else ""; "ai" -> "Bot, ${s.level}"; "open" -> "Open for a player"; else -> "Closed" }, 15.5f, if (s.kind == "human" || s.kind == "ai") Look.Ink else Look.Dim, bold = s.kind == "human", lines = 1, modifier = Modifier.weight(1f))
+                        if (s.kind == "human") Txt(if (s.ready) "Ready" else "Not ready", 13.5f, if (s.ready) Look.Ok else Look.Energy, bold = true)
+                        if (room.host && s.kind != "human") TextBtn(when (s.kind) { "open" -> "Add a bot"; "ai" -> if (s.level == "hard") "Close" else "Harder"; else -> "Open" }, size = 13.5f, minHeight = 38.dp) { host.game { g -> g.net { it.cycle(i) } } }
+                        if (s.kind == "human" || s.kind == "ai") { if (room.host) TextBtn("Team ${s.team + 1}", size = 13.5f, minHeight = 38.dp) { host.game { g -> g.net { it.team(i) } } } else Txt("Team ${s.team + 1}", 13.5f, Look.Dim, modifier = Modifier.padding(end = 8.dp)) }
                     }
                 }
                 if (room.host) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,5 +96,13 @@ import io.github.lionblaze55.countermand.core.sim.Rules
                     if (room.canStart != "") Txt(room.canStart, 13.5f, Look.Energy) }
             }
         }
+    }
+}
+
+/** Asked once, the first time the game is opened: the name other players will see. It can be changed later under Multiplayer. */
+@Composable internal fun NamePrompt(done: (String) -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    Dialog(560, footer = { TextBtn("Skip") { done("Player") }; TextBtn("That is me", main = true, enabled = typed.isNotBlank(), sound = "buy") { done(typed.trim()) } }) {
+        Typing("Your name tag", typed); Txt("Other players see it in multiplayer. It can be changed later under Multiplayer.", 13f, Look.Dim); Keys(typed, 12, KeyRows.LETTERS) { typed = it }
     }
 }

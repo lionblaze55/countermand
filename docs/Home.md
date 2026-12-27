@@ -7,8 +7,8 @@ It is free software (GPL-3.0), has no ads and collects nothing.
 
 ## Where things stand
 
-Version 3.0.1 is the first version of the native game. It plays battles against bots on seven maps. The
-campaign, the map editor, multiplayer, sound and the Linux build are still to come.
+Version 3.1.0 has everything that was planned: battles against bots, a campaign, multiplayer by room code or
+on the local network, a map editor, sound and music, for Android and Linux.
 [What is built and what is next](Porting.md) has the details.
 
 ## Pages

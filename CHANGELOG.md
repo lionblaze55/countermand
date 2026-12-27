@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.1.0
+
+The rest of the game: a campaign, a map editor, multiplayer, and groups of vehicles.
+
+- **Campaign.** Seven missions, opened one after another, with progress kept. The first, First orders, is a
+  guided walk through the game on a small map of its own: a panel down the left says what to do and moves on
+  when it has been done. The other six are battles with a briefing and a twist each.
+- **Multiplayer.** Host a room and read out its six-character code, or host on the local network where the
+  others find you by themselves. In the room everyone sees who sits where; the host picks the map, the rules
+  and the teams and fills empty bases with bots; each player says Ready; then the host presses Play. Two to
+  six players, in teams or every base for itself. If someone drops out a bot plays on for them. Only orders
+  travel between devices, and each device checks after every turn that it sees the same battle as the host.
+  See the privacy page for how room codes reach the other players.
+- **Map editor.** Start from an empty map in three sizes and five landscapes, or from a copy of a built-in
+  one. One finger paints ground, cliffs, water, trees, cover, pads, bases, stations, teleporters and the
+  map's edge; two fingers move the view. Mirror paints the opposite side too, to keep a map fair. The editor
+  says what still stops a map from being playable, lets you try it against bots, and saves it. Saved maps are
+  in the list for battles against bots and for multiplayer, where they are sent to the other players.
+- **Groups.** Tap a vehicle twice, or All on its card, to pick every vehicle of its kind; Army picks every
+  vehicle that can fight. An order then goes to all of them. Up to three groups can be saved and picked again
+  with one tap.
+- **Paths with several stops.** With Stops on, each tapped tile is added to the path.
+- **A name tag.** The game asks for it once, the first time it is opened.
+- New sounds: an alarm when one of your stations is being taken, and a signal when someone joins your room.
+- Maps can now be written as text (`core/data/MapText.kt`), which is how the editor keeps them.
+
 ## 3.0.4
 
 A pass over every tile, plant and prop on every map, looked at from four sides close up and from far away.

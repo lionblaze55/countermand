@@ -91,7 +91,7 @@ fun main() {
         }
         override fun sound(name: String) = sound.play(name, 0f, 1f)
         override val maps = io.github.lionblaze55.countermand.core.game.MapStore(java.io.File(System.getProperty("user.home"), ".local/share/countermand/maps"))
-        override var playerName: String get() = prefs.get("name", System.getProperty("user.name")?.take(12)?.replaceFirstChar { it.uppercase() } ?: "Player"); set(v) { prefs.put("name", v) }
+        override var playerName: String get() = prefs.get("name", ""); set(v) { prefs.put("name", v) }
         override var cleared: Int get() = prefs.getInt("cleared", 0); set(v) { prefs.putInt("cleared", v) }
         override val quit: (() -> Unit) = { quitting = true }
     }
@@ -121,7 +121,7 @@ fun main() {
         if (action == GLFW_RELEASE) held.remove(key) else held.add(key)
         if (action == GLFW_PRESS) when (key) {
             GLFW_KEY_F11 -> toggleFullscreen(win)
-            GLFW_KEY_ESCAPE -> if (!nav.back() && nav.screen == "play" && !game.back()) nav.paused = true
+            GLFW_KEY_ESCAPE -> if (!nav.back()) { if (nav.screen == "edit") nav.backs++ else if (nav.screen == "play" && !game.back()) nav.paused = true }
             else -> if (nav.screen == "play" && !nav.paused) when (key) {
                 GLFW_KEY_SPACE, GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> game.execute()
                 GLFW_KEY_B -> game.build(); GLFW_KEY_U -> game.upgrades(); GLFW_KEY_S -> game.special()
@@ -140,7 +140,7 @@ fun main() {
         glfwGetFramebufferSize(win, w, h)
         if (w[0] == 0 || h[0] == 0) { glfwWaitEventsTimeout(0.1); continue }   // minimised
         val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceAtMost(0.1f); last = now
-        if (nav.screen == "play" && !nav.paused) { // the keys that are held: move, zoom and turn the view
+        if ((nav.screen == "play" || nav.screen == "edit") && !nav.paused) { // the keys that are held: move, zoom and turn the view
             val pan = 900f * dt * scale; if (GLFW_KEY_LEFT in held) game.panView(pan, 0f); if (GLFW_KEY_RIGHT in held) game.panView(-pan, 0f); if (GLFW_KEY_UP in held) game.panView(0f, pan); if (GLFW_KEY_DOWN in held) game.panView(0f, -pan)
             if (GLFW_KEY_EQUAL in held || GLFW_KEY_KP_ADD in held) game.zoom(1 - dt); if (GLFW_KEY_MINUS in held || GLFW_KEY_KP_SUBTRACT in held) game.zoom(1 + dt)
             if (GLFW_KEY_Q in held) game.turnView(dt * 1.6f); if (GLFW_KEY_E in held) game.turnView(-dt * 1.6f)

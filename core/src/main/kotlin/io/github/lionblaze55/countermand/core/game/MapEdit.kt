@@ -19,6 +19,8 @@ class MapEdit(var name: String, var theme: String, rows: List<String>) {
     private val history = ArrayList<CharArray>()
     /** What a tap paints. '?' is the hand: it paints nothing, so one finger moves the view. */
     var brush = '?'
+    /** While on, whatever is painted is painted on the opposite side of the map too, so both sides get the same ground. */
+    var mirror = false
     var changed = false; private set
 
     companion object {
@@ -49,8 +51,12 @@ class MapEdit(var name: String, var theme: String, rows: List<String>) {
     fun stroke() { history.add(cells.copyOf()); if (history.size > 80) history.removeAt(0) }
     fun undo(): Boolean { if (history.isEmpty()) return false; history.removeAt(history.size - 1).copyInto(cells); changed = true; return true }
 
-    /** Paints one tile with the brush. False if nothing changed (same as before, off the board, or not allowed). */
-    fun paint(x: Int, y: Int): Boolean {
+    /** The tile straight across the middle of the map from this one. */
+    fun opposite(x: Int, y: Int): IntArray { val mx = Hex.planeX((w - 1) / 2, (h - 1) / 2); val my = Hex.planeY((h - 1) / 2); return Hex.fromPlane(2 * mx - Hex.planeX(x, y), 2 * my - Hex.planeY(y)) }
+
+    /** Paints one tile with the brush, and the one opposite it if [mirror] is on. False if nothing changed (same as before, off the board, or not allowed). */
+    fun paint(x: Int, y: Int): Boolean { val a = paintOne(x, y); if (!mirror) return a; val o = opposite(x, y); return (if (o[0] != x || o[1] != y) paintOne(o[0], o[1]) else false) || a }
+    private fun paintOne(x: Int, y: Int): Boolean {
         if (x !in 0 until w || y !in 0 until h || brush == '?') return false
         val k = y * w + x; val was = cells[k]
         val put = when (brush) {

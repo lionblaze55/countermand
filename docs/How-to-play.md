@@ -69,6 +69,17 @@ The **Rules** tab, when you set up a battle, changes the next battle you start: 
 starts with, the energy a headquarters and a power station make each turn, and whether orbital strikes are
 allowed.
 
+## Groups and stops
+
+- **Every vehicle of a kind:** tap a vehicle twice, or tap **All** on its card.
+- **The whole army:** **Army**, at the bottom left, picks every vehicle that can fight.
+- An order given while several vehicles are picked goes to all of them. They sort out for themselves who
+  stands where when they arrive.
+- **Saved groups:** with vehicles picked, tap 1, 2 or 3 after **Save as group**. The group then has a button at
+  the bottom left that picks it again.
+- **Several stops:** select a vehicle, tap **Stops**, then tap the tiles in the order it should visit them.
+  Tap **Stops** again when done. With Stops off, a tap replaces the path.
+
 ## Touch controls
 
 | To | Do this |
@@ -107,3 +118,40 @@ it, drag the ground to move the view. The wheel zooms and dragging with the righ
 **Play against bots** on the main menu sets up a battle. Each map says how many sides it has: you take one
 base and a bot takes each of the others, every bot for itself. Bots come in four levels. Easy and Normal
 earn less energy than you do, Hard earns the same, and Insane earns more.
+
+## Campaign
+
+Seven missions, opened one after another. **First orders** teaches the game: a panel on the left says what to
+do next and moves on when you have done it. The others are battles with a briefing and one changed rule
+each. A mission you have won can be played again.
+
+## Multiplayer
+
+For two to six players. Bots can fill empty bases.
+
+- **Over the internet:** one player chooses **Host with a room code** and tells the others the six characters.
+  They choose **Join with a code** and type it.
+- **On the same network:** one player chooses **Host on this network**. The others choose **Join on this
+  network** and see the battle listed. If it does not show up, type the address on the host's screen.
+
+In the room, the host picks the map and the rules, puts bots on empty bases or closes them, and sets the
+teams: bases with the same team number fight together. Everyone else taps **Ready**. When all are ready the
+host taps **Play**. If the host changes something, Ready has to be given again.
+
+In the battle, **Execute turn** sends your orders. The turn starts when everyone's are in. A player who
+drops out is played by a bot. If the host leaves, the battle ends.
+
+## Map editor
+
+**Map editor** on the main menu. Start a new map (three sizes, five landscapes), a copy of a built-in one, or
+open one of your own.
+
+- Pick what to paint on the left, then tap or drag over tiles with one finger. Two fingers move, zoom and turn
+  the view. With **Look** picked, one finger moves the view too.
+- **Base** places a headquarters (two to six). **Station** places a power station. Both get building pads on
+  the open tiles around them. **Pad** adds a loose one.
+- **Gate** places one end of a teleporter; the next Gate tap places its other end.
+- **Off map** removes a tile from the map, for maps that are not rectangles.
+- **Mirror** paints the opposite side of the map at the same time, which keeps a map fair for both sides.
+- The line at the bottom says what still stops the map from being playable. **Try it** starts a battle
+  against bots on it. **Save** puts it in the list of maps for battles and for multiplayer.

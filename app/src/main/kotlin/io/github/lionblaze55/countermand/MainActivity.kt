@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity(), Host {
     }
     override fun sound(name: String) = sfx.play(name, 0f, 1f)
     override val maps by lazy { io.github.lionblaze55.countermand.core.game.MapStore(java.io.File(filesDir, "maps")) }
-    override var playerName: String get() = prefs.getString("name", null) ?: "Player"; set(v) { prefs.edit().putString("name", v).apply() }
+    override var playerName: String get() = prefs.getString("name", null) ?: ""; set(v) { prefs.edit().putString("name", v).apply() }
     override var cleared: Int get() = prefs.getInt("cleared", 0); set(v) { prefs.edit().putInt("cleared", v).apply() }
     override val updates: UpdateView get() = updater
     override val version: String get() = BuildConfig.VERSION_NAME
@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity(), Host {
             // Back closes whatever is open; in a battle with nothing open it pauses, and on the main menu it leaves the app
             override fun handleOnBackPressed() {
                 if (nav.back()) return
+                if (nav.screen == "edit") { nav.backs++; return }
                 if (nav.screen == "play") surface.queueEvent { if (game?.back() != true) runOnUiThread { nav.paused = true } } else finish()
             }
         })

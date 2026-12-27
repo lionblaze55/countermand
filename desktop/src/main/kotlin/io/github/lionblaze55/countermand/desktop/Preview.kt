@@ -63,6 +63,7 @@ fun main(args: Array<String>) {
         override val volumes = object : io.github.lionblaze55.countermand.ui.Volumes { override var master = 1f; override var music = 0.6f; override var effects = 0.8f; override fun changed() {} }
         override fun sound(name: String) {}
         override var cleared = 0
+        override var playerName = ""
         override val maps = io.github.lionblaze55.countermand.core.game.MapStore(java.nio.file.Files.createTempDirectory("countermand-maps").toFile())
         override fun picture(kind: String): ImageBitmap? = pictures[kind] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures[kind] = it } }
     }
@@ -92,7 +93,14 @@ fun main(args: Array<String>) {
         for (i in 0 until n) { val t = i.toFloat() / rate; val h = ((t - 10f) / 2f).coerceIn(0f, 1f) * ((34f - t) / 4f).coerceIn(0f, 1f); val end = ((44f - t) / 2f).coerceIn(0f, 1f)
             out.putShort(((calm[i % calm.size] * (1 - 0.3f * h) + heat[i % heat.size] * h * 0.9f) * 0.8f * end).toInt().coerceIn(-32767, 32767).toShort()) }
         File("desktop/out").mkdirs(); File("desktop/out/score-demo.wav").writeBytes(out.array()) }
-    game.attract = true; frames(40); shot("0-main-menu", menu = ""); shot("0b-play-against-bots", menu = "bots"); shot("0c-settings", menu = "settings"); shot("0d-campaign", menu = "campaign"); game.attract = false; game.resetView(); frames(60)
+    run { // every sound effect once, a third of a second apart, to listen through
+        val names = listOf("click", "select", "order", "attack", "buy", "deny", "execute", "tick", "ready", "capture", "alarm", "lost", "win", "lose", "laser", "shell", "bolt", "arty", "missile", "rocket", "flame", "fist", "fire", "plasma", "punch", "burst", "shock", "charge", "orbital", "step", "boom1")
+        val all = names.map { io.github.lionblaze55.countermand.core.audio.Sounds.render(it) }; val gap = io.github.lionblaze55.countermand.core.audio.Sounds.RATE / 3; val n = all.sumOf { it.size + gap }
+        val out = java.nio.ByteBuffer.allocate(44 + n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN); val rate = io.github.lionblaze55.countermand.core.audio.Sounds.RATE
+        out.put("RIFF".toByteArray()).putInt(36 + n * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(n * 2)
+        for (a in all) { for (v in a) out.putShort(v); repeat(gap) { out.putShort(0) } }
+        File("desktop/out/effects-demo.wav").writeBytes(out.array()); println("effects demo: ${names.size} effects, ${n / rate} s") }
+    game.attract = true; frames(40); shot("0a-name-tag", menu = ""); host.playerName = "Ann"; shot("0-main-menu", menu = ""); shot("0b-play-against-bots", menu = "bots"); shot("0c-settings", menu = "settings"); shot("0d-campaign", menu = "campaign"); game.attract = false; game.resetView(); frames(60)
     frames(30); shot("1-start")
     // two fingers: twist a quarter turn and pinch out, then Reset view must bring both back
     fun twist(deg: Float, spread: Float) { val cx = w / 2f; val cy = h / 2f
@@ -158,6 +166,7 @@ fun main(args: Array<String>) {
     check(game.hud.edit!!.problems.any { "cannot get" in it }) { "a wall across the map should cut the bases off: ${game.hud.edit!!.problems} ${draft.count('#')}" }; shot("17-editor-wall", menu = "edit")
     game.editUndo(); frames(2); check(game.hud.edit!!.problems.isEmpty() && draft.count('#') == 0) { "undo did not take the wall back" }
     game.editBrush('t'); tapTile(8, 5); frames(2); check(draft.at(8, 5) == 't') { "a tap did not paint trees" }
+    game.editMirror(); game.editBrush('~'); tapTile(4, 3); frames(2); val far = draft.opposite(4, 3); check(draft.at(4, 3) == '~' && draft.at(far[0], far[1]) == '~') { "Mirror did not paint the opposite tile" }; game.editMirror(); shot("17b-editor-mirror", menu = "edit")
     io.github.lionblaze55.countermand.core.data.Data.register(host.maps.save(draft)); shot("18-editor-list", menu = "editor")
     game.newMatch("u_edit", "easy"); frames(10); check(game.hud.edit == null && game.hud.energy > 0) { "trying the map out did not start a battle" }; turn(); game.backToEdit(); frames(2); check(game.hud.edit != null) { "did not get back to the editor" }
     game.closeEdit(); frames(2); println("map editor: ok")
@@ -170,6 +179,11 @@ fun main(args: Array<String>) {
     guest.onTurn = { b -> val g = gsim!!; g.begin(b); repeat(g.ticks) { g.step() }; g.end(); gturns++; guest.turnEnded(g.s.turn, g.hash()) }
     fun both(n: Int) = repeat(n) { guest.pump(); frames(1); Thread.sleep(4) }
     both(150); check(game.hud.net!!.slots.count { it.kind == "human" } == 2) { "the second player did not get a base: ${game.hud.net!!.slots}" }; shot("20-lobby", menu = "multi")
+    check(game.hud.net!!.canStart.startsWith("Waiting for Ben")) { "the host should have to wait for the other player to be ready: '${game.hud.net!!.canStart}'" }
+    game.net { it.start() }; both(10); check(game.hud.net!!.phase == "lobby") { "the battle started before everyone was ready" }
+    guest.ready(true); both(20); check(game.hud.net!!.canStart == "") { "Ready did not reach the host: '${game.hud.net!!.canStart}'" }
+    game.net { it.teams(true) }; both(20); check(game.hud.net!!.canStart != "") { "changing the teams should ask the players to say Ready again" }
+    guest.ready(true); both(20); check(game.hud.net!!.canStart == "") { "the second Ready did not reach the host" }; shot("20b-lobby-ready", menu = "multi")
     game.net { it.start() }; both(30); check(gsim != null && game.hud.net!!.phase == "play") { "the battle did not start on both sides" }; game.attract = false
     repeat(2) { game.execute(); both(3); check(game.hud.phase == "Waiting") { "after Execute the host should wait for the other player: ${game.hud.phase}" }; if (it == 0) shot("21-waiting")
         guest.lock(io.github.lionblaze55.countermand.core.sim.Orders()); both(20); frames((5.2f * 60).toInt()); both(30) }

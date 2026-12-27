@@ -59,7 +59,7 @@ interface Host {
     fun sound(name: String)
     /** How many campaign missions have been won, counted from the first: the next one is the one to play. Kept between runs. */
     var cleared: Int get() = 0; set(_) {}
-    /** The name other players see in a multiplayer battle. Kept between runs. */
+    /** The name other players see in a multiplayer battle. Kept between runs. Empty until the player has been asked for it. */
     var playerName: String get() = "Player"; set(_) {}
     /** Where the player's own maps are kept; null where they cannot be kept. */
     val maps: MapStore? get() = null
@@ -77,6 +77,8 @@ class Nav(start: String = "menu") {
     var paused by mutableStateOf(false)
     /** The battle on screen is a try-out of the map in the editor: leaving it goes back there. */
     var testing by mutableStateOf(false)
+    /** How often Back was pressed in the map editor, which asks before it throws changes away. */
+    var backs by mutableStateOf(0)
     /** Closes whatever is open. False if nothing was. */
     fun back(): Boolean = when { panel != "" -> { panel = ""; true }; paused -> { paused = false; true }; else -> false }
 }
@@ -112,11 +114,15 @@ interface UpdateView {
     val up = host.updates
     CompositionLocalProvider(LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound) {
         val c = LocalAccent.current; val tap = LocalTap.current
-        if (nav.screen == "menu") { MainMenu(host, nav, map, level, rules, start, cleared.value, play, openEdit); UpdateDialog(host); return@CompositionLocalProvider }
-        // a multiplayer battle starts when the host says so, wherever this player is at that moment; and a room that closes takes its lobby with it
+        // a multiplayer battle starts when the host says so, and everyone in the room goes to it from the lobby
         val room = s.net
         LaunchedEffect(room?.phase) { if (room?.phase == "play" && nav.screen != "play") { nav.panel = ""; nav.paused = false; nav.testing = false; nav.screen = "play" } }
-        if (nav.screen == "edit") { Box(Modifier.fillMaxSize()) { board?.invoke(); EditorHud(host, s, leave = { host.game { it.closeEdit() }; nav.screen = "menu" },
+        if (nav.screen == "menu") { MainMenu(host, nav, map, level, rules, start, cleared.value, play, openEdit)
+            // the first time the game is opened it asks for a name tag
+            var named by remember { mutableStateOf(host.playerName != "") }
+            if (!named && nav.panel == "") NamePrompt { host.playerName = it; named = true } else UpdateDialog(host)
+            return@CompositionLocalProvider }
+        if (nav.screen == "edit") { Box(Modifier.fillMaxSize()) { board?.invoke(); EditorHud(host, s, nav.backs, leave = { host.game { it.closeEdit() }; nav.screen = "menu" },
             test = { val l = level.value; val r = rules.value; host.game { it.newMatch("u_edit", l, r) }; nav.testing = true; nav.screen = "play" }) }; return@CompositionLocalProvider }
         // a mission won opens the next one
         val won = s.result == "You won"; val at = if (s.mission != "") Campaign.MISSIONS.indexOfFirst { it.name == s.mission } else -1
