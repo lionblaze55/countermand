@@ -29,7 +29,7 @@ class PcSound {
         // working the sounds out takes a moment, so it happens off to the side while the game starts
         thread(name = "sounds", isDaemon = true) { for (n in Sounds.names) effects[n] = Sounds.render(n); calm = Music.calm(); heatLoop = Music.heat() }
         thread(name = "mixer", isDaemon = true) {
-            val line: SourceDataLine = runCatching { AudioSystem.getSourceDataLine(AudioFormat(Sounds.RATE.toFloat(), 16, 2, true, false)).also { it.open(it.format, 2048 * 4); it.start() } }.getOrNull() ?: return@thread
+            val line: SourceDataLine = runCatching { AudioSystem.getSourceDataLine(AudioFormat(Sounds.RATE.toFloat(), 16, 2, true, false)).also { it.open(it.format, 4096 * 4); it.start() } }.getOrNull() ?: return@thread
             val n = 512; val mix = FloatArray(n * 2); val out = ByteArray(n * 4); var at = 0
             while (running) {
                 mix.fill(0f)
@@ -37,7 +37,7 @@ class PcSound {
                 if (a != null && b != null && mv > 0f) for (i in 0 until n) { val v = (a[(at + i) % a.size] * (1 - 0.3f * h) + b[(at + i) % b.size] * h * 0.9f) * mv; mix[i * 2] += v; mix[i * 2 + 1] += v }
                 at = (at + n) % Music.LENGTH
                 val it = voices.iterator()
-                while (it.hasNext()) { val v = it.next(); val m = minOf(n, v.pcm.size - v.pos); for (i in 0 until m) { val s = v.pcm[v.pos + i]; mix[i * 2] += s * v.l; mix[i * 2 + 1] += s * v.r }; v.pos += m; if (v.pos >= v.pcm.size) it.remove() }
+                while (it.hasNext()) { val v = it.next(); val m = minOf(n, v.pcm.size - v.pos); for (i in 0 until m) { val s = v.pcm[v.pos + i]; mix[i * 2] += s * v.l * 0.8f; mix[i * 2 + 1] += s * v.r * 0.8f }; v.pos += m; if (v.pos >= v.pcm.size) it.remove() }
                 for (i in 0 until n * 2) { val s = (kotlin.math.tanh(mix[i] / 32768f) * 32767f).toInt(); out[i * 2] = s.toByte(); out[i * 2 + 1] = (s shr 8).toByte() }
                 line.write(out, 0, out.size)
             }

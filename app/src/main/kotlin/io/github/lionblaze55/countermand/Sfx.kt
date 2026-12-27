@@ -14,7 +14,7 @@ import java.nio.ByteOrder
 import kotlin.concurrent.thread
 
 class Sfx(ctx: Context) {
-    private val pool = SoundPool.Builder().setMaxStreams(12)
+    private val pool = SoundPool.Builder().setMaxStreams(20)   // enough that a volley does not cut older sounds off in the middle, which is heard as a click
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
     private val ids = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val ready = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
@@ -37,7 +37,8 @@ class Sfx(ctx: Context) {
     /** [pan] -1 (left) to 1 (right), [gain] 0 to 1. Sounds that aren't loaded yet are skipped. */
     fun play(name: String, pan: Float, gain: Float) {
         val id = ids[name] ?: return; if (id !in ready || volume <= 0f) return
-        val g = gain * volume; pool.play(id, g * (1 - pan.coerceAtLeast(0f)), g * (1 + pan.coerceAtMost(0f)), 1, 0, 0.94f + kotlin.random.Random.nextFloat() * 0.12f)   // a little higher or lower every time, as real things are
+        val g = gain * volume * 0.8f   // room to spare, so several effects at once with the music do not add up past full scale
+        pool.play(id, g * (1 - pan.coerceAtLeast(0f)), g * (1 + pan.coerceAtMost(0f)), 1, 0, 0.94f + kotlin.random.Random.nextFloat() * 0.12f)   // a little higher or lower every time, as real things are
     }
     fun pause() = pool.autoPause()
     fun resume() = pool.autoResume()

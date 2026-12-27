@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.1
+
+- **Crackle taken out of the sound effects.** Shots and blasts began with noise that leapt from one sample to
+  the next, which is heard as a click, and blasts had clicks added on purpose as falling debris. The loudest
+  effects were also pushed past full volume, which flattened their peaks. Now every effect starts with a short
+  rise, has nothing above about 7 kHz, and is turned down to fit instead of squeezed. A test measures each
+  effect for these things.
+- On Android more effects can play at once before an older one is cut off, and effects leave room for the
+  music so the two together do not overload. On Linux the sound buffer is larger, against drop-outs.
+
 ## 3.1.0
 
 The rest of the game: a campaign, a map editor, multiplayer, and groups of vehicles.

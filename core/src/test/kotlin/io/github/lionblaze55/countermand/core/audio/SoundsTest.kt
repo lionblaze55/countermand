@@ -16,6 +16,12 @@ class SoundsTest {
             assertTrue("$name is too quiet (peak $peak)", peak > 0.03); assertTrue("$name is flat out (rms $rms)", rms < 0.6)
             assertTrue("$name ends with a click (tail $tail)", tail < 0.02)
         }
+        // what makes sound crackle: being driven past full scale so its peaks are flattened, and leaps from one sample to the next
+        for (name in Sounds.names) { val x = Sounds.render(name); val hot = x.count { abs(it.toInt()) > 0.8 * 32767 } * 100.0 / x.size; val jump = (1 until x.size).maxOf { abs(x[it] - x[it - 1]) } / 32768.0; val drive = Sounds.drive(name)
+            println("DIAG %-8s loudest %.2f, over 80%% of full scale %.1f%% of the time, biggest leap %.2f".format(name, drive, hot, jump))
+            assertTrue("$name is driven too hard ($drive): its peaks would be flattened", drive <= 0.86f)
+            assertTrue("$name leaps ${"%.2f".format(jump)} of full scale between two samples: that is a click", jump < 0.2)
+            assertTrue("$name starts with a click", abs(x[0].toInt()) < 400) }
         println("${Sounds.names.size} effects, " + Sounds.names.joinToString { "$it ${"%.2f".format(Sounds.render(it).size.toFloat() / Sounds.RATE)}s" })
     }
 

@@ -48,8 +48,7 @@ object Sounds {
             b.f[o + i] += y * env(t, a, pk, d) }
     }
 
-    private fun boom(b: Buf, k: Float, t0: Float = 0f) { noise(b, "lowpass", 2600 * k, 90f, 0.6f, 0.004f, 0.45f + k * 0.7f, 0.9f, t0); noise(b, "bandpass", 900f, 200f, 0.7f, 0.002f, 0.16f, 0.5f, t0); tone(b, "sine", 150 - 40 * k, 30f, 0.003f, 0.35f + k * 0.6f, 0.9f, t0)
-        for (i in 0 until (5 + k * 8).toInt()) crack(b, 0.12f, t0 + 0.05f + ((i * 37 % 19) / 19f) * (0.3f + k * 0.5f), 0.008f) }   // debris coming down
+    private fun boom(b: Buf, k: Float, t0: Float = 0f) { noise(b, "lowpass", 2600 * k, 90f, 0.6f, 0.004f, 0.45f + k * 0.7f, 0.9f, t0); noise(b, "bandpass", 900f, 200f, 0.7f, 0.002f, 0.16f, 0.5f, t0); tone(b, "sine", 150 - 40 * k, 30f, 0.003f, 0.35f + k * 0.6f, 0.9f, t0) }
 
     /** Something hard being struck: a click, then a handful of tones that are not in tune with each other, each dying at its own rate. [bright]: how much of the upper ones. */
     private fun ping(b: Buf, f: Float, d: Float, pk: Float, t0: Float = 0f, bright: Float = 1f) {
@@ -59,8 +58,9 @@ object Sounds {
     }
     /** A dull knock: a low tone that drops as it dies, and the thump of the blow. */
     private fun thud(b: Buf, f: Float, d: Float, pk: Float, t0: Float = 0f) { tone(b, "sine", f, f * 0.4f, 0.002f, d, pk, t0); noise(b, "lowpass", f * 6, f * 1.5f, 0.7f, 0.001f, d * 0.5f, pk * 0.7f, t0) }
-    /** The sharp front of a shot or a snap: a few thousandths of a second of noise. */
-    private fun crack(b: Buf, pk: Float, t0: Float = 0f, d: Float = 0.018f) { noise(b, "highpass", 2200f, 1400f, 0.5f, 0.0004f, d, pk, t0); noise(b, "bandpass", 1000f, 500f, 0.6f, 0.0005f, d * 2.2f, pk * 0.8f, t0) }
+    /** The sharp front of a shot or a snap: a few hundredths of a second of noise from the middle of the range. Nothing from the very top,
+     *  and a rise of a thousandth of a second rather than none: noise that leaps from one sample to the next is heard as crackle, not as a crack. */
+    private fun crack(b: Buf, pk: Float, t0: Float = 0f, d: Float = 0.018f) { noise(b, "bandpass", 2600f, 1500f, 0.7f, 0.001f, d, pk * 0.9f, t0); noise(b, "bandpass", 1000f, 500f, 0.6f, 0.001f, d * 2.2f, pk * 0.8f, t0) }
     /** Noise squeezed through a narrow, moving gap: the whistle of something fast, or of energy building. */
     private fun whistle(b: Buf, f0: Float, f1: Float, a: Float, d: Float, pk: Float, t0: Float = 0f) { noise(b, "bandpass", f0, f1, 7f, a, d, pk * 3.2f, t0); noise(b, "bandpass", f0 * 1.9f, f1 * 1.9f, 4f, a, d * 0.7f, pk * 1.2f, t0) }
 
@@ -81,7 +81,7 @@ object Sounds {
         "boom1" to { d -> boom(d, 0.3f) }, "boom2" to { d -> boom(d, 0.65f) }, "boom3" to { d -> boom(d, 1.2f); noise(d, "lowpass", 500f, 60f, 0.4f, 0.06f, 1.8f, 0.5f, 0.08f) },
         "shock" to { d -> tone(d, "sine", 100f, 22f, 0.005f, 1.1f, 1f); noise(d, "lowpass", 900f, 70f, 0.5f, 0.01f, 0.9f, 0.7f) },
         "charge" to { d -> whistle(d, 240f, 3000f, 0.5f, 0.25f, 0.13f); noise(d, "lowpass", 120f, 400f, 0.8f, 0.45f, 0.3f, 0.3f); tone(d, "sine", 180f, 1400f, 0.55f, 0.2f, 0.03f) },
-        "orbital" to { d -> noise(d, "lowpass", 5000f, 80f, 0.7f, 0.005f, 1.5f, 0.6f); boom(d, 1.5f); boom(d, 1f, 0.12f); noise(d, "highpass", 2500f, 700f, 0.5f, 0.01f, 1.3f, 0.25f) },
+        "orbital" to { d -> noise(d, "lowpass", 3200f, 80f, 0.7f, 0.01f, 1.5f, 0.6f); boom(d, 1.5f); boom(d, 1f, 0.12f); noise(d, "bandpass", 3000f, 900f, 0.6f, 0.02f, 1.3f, 0.3f) },
         "step" to { d -> thud(d, 74f, 0.17f, 0.5f); noise(d, "bandpass", 1400f, 700f, 1f, 0.002f, 0.04f, 0.08f) },
         // --- the battle saying something
         "ready" to { d -> ping(d, 392f, 0.3f, 0.13f); ping(d, 587f, 0.4f, 0.13f, 0.09f); noise(d, "bandpass", 800f, 3200f, 2f, 0.05f, 0.22f, 0.06f) },
@@ -117,11 +117,21 @@ object Sounds {
     }
     val names: Set<String> get() = FX.keys
 
-    /** One effect as 16-bit samples at [RATE], one channel: in its room, with the fizz taken off the top, loud ones squeezed rather than clipped, and faded out at the very end. */
-    fun render(name: String): ShortArray {
+    /** An effect in its room, turned down if its loudest moment would not fit: squeezing a sound that is too loud flattens its peaks, which is heard as distortion. */
+    private fun shaped(name: String): Pair<FloatArray, Int> {
         val b = Buf(); FX.getValue(name)(b); val (wet, tail) = room(name); val x = space(b.f, b.end, wet, tail)
-        var n = x.size; while (n > b.end && abs(x[n - 1]) < 0.002f) n--     // drop the part of the tail nobody can hear
-        var lp = 0f; val fade = RATE / 40
-        return ShortArray(n) { i -> lp += (x[i] - lp) * 0.8f; (tanh(lp * 1.15f) * 0.9f * 32767 * (if (n - i < fade) (n - i).toFloat() / fade else 1f)).toInt().toShort() }
+        val peak = x.maxOf { abs(it) }; if (peak > 0.85f) { val g = 0.85f / peak; for (i in x.indices) x[i] *= g }
+        return x to b.end
+    }
+    /** For checking: how loud an effect's loudest moment is before the last gentle squeeze. Anything near or over 1 comes out distorted. */
+    internal fun drive(name: String): Float = shaped(name).first.maxOf { abs(it) }
+
+    /** One effect as 16-bit samples at [RATE], one channel: in its room, with the fizz taken off the top, and faded out at the very end. */
+    fun render(name: String): ShortArray {
+        val (x, body) = shaped(name)
+        var n = x.size; while (n > body && abs(x[n - 1]) < 0.003f) n--     // drop the part of the tail nobody can hear
+        var a = 0f; var c = 0f; val fade = RATE / 25
+        // twice through a gentle low-pass: what is left above 7 kHz at this sample rate is mostly edge, not sound
+        return ShortArray(n) { i -> a += (x[i] - a) * 0.74f; c += (a - c) * 0.74f; (tanh(c) * 0.92f * 32767 * (if (n - i < fade) (n - i).toFloat() / fade else 1f)).toInt().toShort() }
     }
 }
