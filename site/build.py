@@ -179,7 +179,7 @@ def download_buttons(release):
 def build_index(releases):
     latest = next((r for r in releases if not r["prerelease"]), None)
     body = (SITE / "pages" / "index.html").read_text()
-    meta = f'Version {latest["version"]} · {nice_date(latest["date"])}' if latest else "From GitHub releases"
+    meta = f'{latest["version"]}, {nice_date(latest["date"])}' if latest else "see GitHub releases"
     body = body.replace("{{download_buttons}}", download_buttons(latest)).replace("{{download_meta}}", f"<span data-latest-meta>{meta}</span>")
     page("index.html", "Countermand · strategy game for Android", body, "home")
 

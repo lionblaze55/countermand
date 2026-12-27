@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Both layers are made by tools/icon.py from a picture of the Walker Tank drawn by the game. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/icon_bg" />
+    <background android:drawable="@mipmap/ic_launcher_bg" />
     <foreground android:drawable="@mipmap/ic_launcher_fg" />
 </adaptive-icon>

@@ -16,7 +16,7 @@
         b.querySelector("[data-size]").textContent = (file.size / 1048576).toFixed(1) + " MB";
       });
       var date = new Date(rel.published_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-      document.querySelectorAll("[data-latest-meta]").forEach(function (m) { m.textContent = "Version " + rel.tag_name.replace(/^v/, "") + " · " + date; });
+      document.querySelectorAll("[data-latest-meta]").forEach(function (m) { m.textContent = rel.tag_name.replace(/^v/, "") + ", " + date; });
     })
     .catch(function () {});
 })();

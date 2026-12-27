@@ -57,7 +57,7 @@ moment you press Execute.
 
 | To | Do this |
 |---|---|
-| Select a unit | Tap it |
+| Select a unit | Tap it. Where several of your units overlap, tap again for the next one |
 | Move it | Tap a tile, or drag from the unit to the tile |
 | Attack | Tap an enemy, or drag from the unit onto it |
 | Follow a friend | Drag from the unit onto the friend |
@@ -65,10 +65,10 @@ moment you press Execute.
 | Move the view | Drag the ground with one finger |
 | Zoom | Pinch |
 | Turn the view | Twist with two fingers. Small twists are ignored |
-| Put the view back | Tap **Reset view**, which appears once the view is turned or zoomed |
+| Put the view back | Tap the round compass button at the top right, which appears once the view is turned or zoomed |
 | Close what is open | The Back button, or **Close** |
 
-The red tiles around a selected unit show how far its weapon reaches. Tiles you can't see right now are
+The red outline around a selected unit shows how far its weapon reaches. Tiles you can't see right now are
 dimmed, and enemy units on them are hidden.
 
 ## Maps and bots

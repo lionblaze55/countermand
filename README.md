@@ -10,18 +10,16 @@ The game is moving from a browser version to a native one on the same Kotlin bas
 
 - `core/` holds the rules and the bots in plain Kotlin. The rules are checked against 117 recorded turns from the browser version and match it exactly. The bots finish matches on every map and their four levels rank in order.
 - `reference/web/` is the complete, playable browser version (version 2.0.0). It is the reference the Kotlin code is checked against, and it goes away when the native game can do everything it can.
-- `app/` is the Android app. Version 3.0.1 plays a battle against bots on any of the seven maps: tap or drag to give orders, build structures on marked pads, order vehicles and upgrades, then Execute. It updates itself from the releases here.
+- `app/` is the Android app. It plays a battle against bots on any of the seven maps, with the browser version's models, terrain, lighting and buttons: tap or drag to give orders, build structures on marked pads, order vehicles and upgrades, then Execute. It updates itself from the releases here.
 - Still to come in the native game: the Linux build, sound, special abilities and unit groups in the interface, the campaign, the map editor and multiplayer. [docs/Porting.md](docs/Porting.md) has the order of work.
 
 Downloads and a guide are on the [website](https://lionblaze55.github.io/countermand/).
 
 ## Screenshots
 
-The board as the native game draws it. On a phone the buttons sit around it.
-
 ![Orders for the turn](site/assets/shots/orders.webp)
 
-![Choosing a pad](site/assets/shots/pads.webp)
+![The build list](site/assets/shots/build-list.webp)
 
 ## Features
 
@@ -38,7 +36,7 @@ Needs a JDK (17 or newer). Everything else is downloaded by the wrapper.
 
 ```
 ./gradlew :core:test      # replays the recorded matches against the Kotlin rules and plays bot matches
-./gradlew :desktop:run    # plays a battle off-screen through the game's own touch code and saves pictures to desktop/out/
+./gradlew :desktop:run    # plays a battle off-screen through the game's own touch code and saves pictures, buttons included, to desktop/out/
 ./gradlew :app:assembleRelease   # the Android app (needs the Android SDK); unsigned, see docs/Releasing.md
 ```
 
@@ -53,4 +51,4 @@ The browser version builds with Node, see `reference/web/build.mjs`.
 
 ## Third-party parts
 
-kotlinx.serialization (Apache 2.0). The browser version uses three.js (MIT), Saira Semi Condensed (SIL Open Font License), ws (MIT) and Electron (MIT).
+kotlinx.serialization and kotlinx.coroutines (Apache 2.0), Jetpack Compose (Apache 2.0), and the Saira typeface (SIL Open Font License; the two weights in `shared/src/main/assets/fonts/` were cut from its variable font, licence beside them). The models are written with three.js (MIT) and stored as plain triangles by `tools/models/bake.mjs`; the game itself has no three.js. The browser version also uses Saira Semi Condensed (SIL Open Font License), ws (MIT) and Electron (MIT).
