@@ -47,7 +47,7 @@ fun main(args: Array<String>) {
     val density = 2f; val wDp = (System.getenv("SHOT_W") ?: "800").toInt(); val hDp = (System.getenv("SHOT_H") ?: "360").toInt()
     val w = (wDp * density).toInt(); val h = (hDp * density).toInt()
     val gfx = Headless(w, h)
-    val game = GameScreen(gfx.gl, args.firstOrNull() ?: "fords", "normal", 2)
+    val game = GameScreen(gfx.gl, args.firstOrNull() ?: "fords", "easy", 2, seed = 11L) // the same battle every time, so the checks below mean something
     game.view.screenFbo = gfx.target
     game.resize(w, h)
     val sim = game.sim
@@ -59,6 +59,8 @@ fun main(args: Array<String>) {
         override val font = FontFamily(Font(File("shared/src/main/assets/fonts/Saira-Medium.ttf"), FontWeight.Medium), Font(File("shared/src/main/assets/fonts/Saira-Bold.ttf"), FontWeight.Bold))
         override fun game(f: (GameScreen) -> Unit) = f(game)
         override fun hud(): Hud? = game.hud
+        override val volumes = object : io.github.lionblaze55.countermand.ui.Volumes { override var master = 1f; override var music = 0.6f; override var effects = 0.8f; override fun changed() {} }
+        override fun sound(name: String) {}
         override fun picture(kind: String): ImageBitmap? = pictures[kind] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures[kind] = it } }
     }
     fun overlay(paused: Boolean): BufferedImage {
@@ -79,6 +81,13 @@ fun main(args: Array<String>) {
 
     // large pictures of two models with nothing behind them, for the app icon and the website (tools/icon.py)
     for (kind in listOf("tank", "hq")) { val n = 768; val px = game.view.portrait(kind, 0, n, n); ImageIO.write(BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, n, n, px, 0, n) }, "png", File("desktop/out/model-$kind.png").also { it.parentFile.mkdirs() }) }
+    // the score, to listen to: the planning loop, then the action loop coming up over it and dying away again
+    run { val calm = io.github.lionblaze55.countermand.core.audio.Music.calm(); val heat = io.github.lionblaze55.countermand.core.audio.Music.heat(); val rate = io.github.lionblaze55.countermand.core.audio.Sounds.RATE; val n = rate * 44
+        val out = java.nio.ByteBuffer.allocate(44 + n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        out.put("RIFF".toByteArray()).putInt(36 + n * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(n * 2)
+        for (i in 0 until n) { val t = i.toFloat() / rate; val h = ((t - 10f) / 2f).coerceIn(0f, 1f) * ((34f - t) / 4f).coerceIn(0f, 1f); val end = ((44f - t) / 2f).coerceIn(0f, 1f)
+            out.putShort(((calm[i % calm.size] * (1 - 0.3f * h) + heat[i % heat.size] * h * 0.9f) * 0.8f * end).toInt().coerceIn(-32767, 32767).toShort()) }
+        File("desktop/out").mkdirs(); File("desktop/out/score-demo.wav").writeBytes(out.array()) }
     frames(30); shot("1-start")
     // two fingers: twist a quarter turn and pinch out, then Reset view must bring both back
     fun twist(deg: Float, spread: Float) { val cx = w / 2f; val cy = h / 2f
@@ -105,10 +114,11 @@ fun main(args: Array<String>) {
     println("tanks: ${mine("tank").size}")
     // a drone and its orbital strike: the Special button aims, a tap inside the outline sets it, and the turn charges for it
     val played = ArrayList<String>(); game.sound = { n, _, _ -> played.add(n) }
-    tapUnit(mine("factory").first().id); game.choose("drone"); turn(); turn(); turn()
+    while (game.hud.energy < 100) turn(); tapUnit(mine("factory").first().id); val eb = game.hud.energy; game.choose("drone"); frames(1); check(game.hud.energy == eb - 100) { "the drone was not ordered" }; turn(); turn()
     val drone = mine("drone").firstOrNull() ?: error("no drone was built")
     tapUnit(drone.id); check(game.hud.selected == "Drone") { "tapping the drone selected ${game.hud.selected}" }
     check(game.hud.canSpecial) { "the drone's special is not offered" }
+    while (game.hud.energy < 300) turn(); game.deselect(); frames(1); tapUnit(drone.id); check(game.hud.selected == "Drone" && game.hud.canSpecial) { "after waiting for energy: selected ${game.hud.selected}, special ${game.hud.canSpecial}, energy ${game.hud.energy}" }
     val e0 = game.hud.energy; game.special(); frames(2); check(game.hud.specialOn && game.hud.hint.startsWith("Tap a tile")) { "Special did not start aiming" }; shot("5b-aiming")
     tapTile(drone.x + 2, drone.y); check(game.hud.energy == e0 - 300) { "setting the strike did not cost 300 (${e0} to ${game.hud.energy})" }; shot("5c-strike-set")
     turn(); check("orbital" in played) { "no orbital strike went off: $played" }; println("orbital strike: ok; sounds this turn: ${played.distinct().sorted()}")

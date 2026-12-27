@@ -25,7 +25,7 @@ class Sim(val s: State) {
     val h = map.h
     private val t = map.t
     /** Steps in one action phase. */
-    val ticks = Hex.round((s.cfg.len ?: Data.ACTION) * Data.TPS)
+    val ticks = Hex.round((s.cfg.len ?: s.cfg.rules.len) * Data.TPS)
     var ev = ArrayList<Ev>()
     private val hits = ArrayList<Hit>()
     private class Hit(val q: Ent, val raw: Double, val by: Int, val fire: Boolean)
@@ -42,7 +42,7 @@ class Sim(val s: State) {
         fun create(cfg: Cfg): Sim {
             val st = State(cfg, (cfg.seed and 0xffffffffL).toInt().let { if (it == 0) 1 else it })
             val m = Data.MAPS.getValue(cfg.map)
-            cfg.players.forEach { st.players.add(Player(Data.START_ENERGY, true, it.team)) }
+            cfg.players.forEach { st.players.add(Player(cfg.rules.start, true, it.team)) }
             m.nodes.forEach { st.nodes.add(Node(it[0], it[1])) }
             val sim = Sim(st)
             cfg.players.forEachIndexed { i, p -> val at = m.starts[p.seat]; sim.spawn("hq", i, at[0], at[1]) }
@@ -117,7 +117,7 @@ class Sim(val s: State) {
     // --- costs and permissions (the interface asks these too) ---
     fun income(pid: Int): Int {
         val p = s.players[pid]; if (!p.alive) return 0
-        var v = Data.BASE_INCOME + Data.NODE_INCOME * s.nodes.count { it.owner == pid }
+        var v = s.cfg.rules.base + s.cfg.rules.node * s.nodes.count { it.owner == pid }
         for (e in s.ents) if (e.o == pid && "react" in e.up) v += if (e.t == "hq") 75 else 50
         return Hex.round(v * (1 + s.cfg.players[pid].bonus))
     }
@@ -146,7 +146,7 @@ class Sim(val s: State) {
         return ""
     }
     fun orbitalCost(e: Ent) = Data.ORBITAL.cost - if ("link" in e.up) 100 else 0
-    fun specialReady(e: Ent, extra: List<String> = emptyList()): Boolean { val sp = Data.SPECIALS[e.t] ?: return false; return e.sc <= 0 && (sp.need == null || sp.need in e.up || sp.need in extra) }
+    fun specialReady(e: Ent, extra: List<String> = emptyList()): Boolean { val sp = Data.SPECIALS[e.t] ?: return false; if (sp.id == "orbital" && !s.cfg.rules.orbital) return false; return e.sc <= 0 && (sp.need == null || sp.need in e.up || sp.need in extra) }
 
     /** Free tile next to a factory, closest to where its vehicles are meant to go. */
     fun exit(f: Ent, kind: String, rally: IntArray?): IntArray? {

@@ -18,4 +18,16 @@ class SoundsTest {
         }
         println("${Sounds.names.size} effects, " + Sounds.names.joinToString { "$it ${"%.2f".format(Sounds.render(it).size.toFloat() / Sounds.RATE)}s" })
     }
+
+    /** Both loops of the score are the same length, loud enough, not clipped flat, and join up without a click. */
+    @Test fun theScoreLoops() {
+        for ((name, loop) in listOf("calm" to Music.calm(), "heat" to Music.heat())) {
+            assertTrue("$name is ${loop.size} samples", loop.size == Music.LENGTH)
+            val rms = sqrt(loop.sumOf { (it / 32768.0) * (it / 32768.0) } / loop.size); val peak = loop.maxOf { abs(it.toInt()) } / 32768.0
+            val seam = abs(loop.first() - loop.last()) / 32768.0; val jumps = (1 until loop.size).maxOf { abs(loop[it] - loop[it - 1]) } / 32768.0
+            println("$name: ${loop.size / Sounds.RATE}s, rms ${"%.3f".format(rms)}, peak ${"%.2f".format(peak)}, seam ${"%.3f".format(seam)}, biggest step ${"%.2f".format(jumps)}")
+            assertTrue("$name is too quiet", rms > 0.04); assertTrue("$name is crushed", rms < 0.5); assertTrue("$name clips", peak <= 0.86)
+            assertTrue("$name clicks where it loops", seam <= jumps)
+        }
+    }
 }

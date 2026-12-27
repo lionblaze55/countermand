@@ -1,12 +1,21 @@
 package io.github.lionblaze55.countermand.core.sim
 
+import io.github.lionblaze55.countermand.core.data.Data
+
 import io.github.lionblaze55.countermand.core.data.Weapon
 
 /** One player's seat in a match. [bonus] is extra (or missing) income, used for bot levels. */
 class PlayerCfg(val name: String, val kind: String, val team: Int, val color: Int, val seat: Int, val bonus: Double = 0.0, val diff: String? = null)
 
 /** Everything that defines a match before it starts. [len] is the action phase in seconds. */
-class Cfg(val map: String, val seed: Long, val len: Double?, val siege: Boolean, val players: List<PlayerCfg>)
+class Cfg(val map: String, val seed: Long, val len: Double?, val siege: Boolean, val players: List<PlayerCfg>, val rules: Rules = Rules())
+
+/**
+ * The settings of a battle that the host may change. The defaults are the standard game. [len] is the action
+ * phase in seconds, [start] the energy everyone begins with, [base] what a headquarters makes each turn and
+ * [node] what each power station adds; [orbital] says whether drones may call orbital strikes.
+ */
+data class Rules(val len: Double = Data.ACTION, val start: Int = Data.START_ENERGY, val base: Int = Data.BASE_INCOME, val node: Int = Data.NODE_INCOME, val orbital: Boolean = true)
 
 class Player(var energy: Int, var alive: Boolean, val team: Int, var kills: Int = 0, var lost: Int = 0, var built: Int = 0, var dmg: Double = 0.0, var rep: Double = 0.0, var dod: Int = 0)
 class Node(val x: Int, val y: Int, var owner: Int = -1, var cap: Int = 0, var by: Int = -1)

@@ -31,6 +31,10 @@ import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.ui.GameUi
 import io.github.lionblaze55.countermand.ui.Host
 import io.github.lionblaze55.countermand.ui.UpdateView
+import io.github.lionblaze55.countermand.ui.Volumes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -44,6 +48,14 @@ class MainActivity : ComponentActivity(), Host {
     private var scale = 1f
     private lateinit var updater: Updater
     private lateinit var sfx: Sfx
+    private lateinit var music: MusicOut
+    private val prefs by lazy { getSharedPreferences("countermand", MODE_PRIVATE) }
+    /** The three volume sliders, kept between starts. */
+    override val volumes = object : Volumes {
+        override var master by mutableFloatStateOf(1f); override var music by mutableFloatStateOf(0.6f); override var effects by mutableFloatStateOf(0.8f)
+        override fun changed() { prefs.edit().putFloat("volMaster", master).putFloat("volMusic", music).putFloat("volEffects", effects).apply(); sfx.volume = master * effects }
+    }
+    override fun sound(name: String) = sfx.play(name, 0f, 1f)
     override val updates: UpdateView get() = updater
     override val version: String get() = BuildConfig.VERSION_NAME
     override val font by lazy { FontFamily(Font("fonts/Saira-Medium.ttf", assets, FontWeight.Medium), Font("fonts/Saira-Bold.ttf", assets, FontWeight.Bold)) }
@@ -69,7 +81,8 @@ class MainActivity : ComponentActivity(), Host {
         val density = resources.displayMetrics.density
         scale = (1.6f / density).coerceAtMost(1f) // at most 1.6 pixels per dp, as the browser version did on Medium
         updater = Updater(this)
-        sfx = Sfx(this)
+        sfx = Sfx(this); music = MusicOut(this)
+        volumes.master = prefs.getFloat("volMaster", 1f); volumes.music = prefs.getFloat("volMusic", 0.6f); volumes.effects = prefs.getFloat("volEffects", 0.8f); sfx.volume = volumes.master * volumes.effects
 
         surface = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
@@ -88,7 +101,7 @@ class MainActivity : ComponentActivity(), Host {
                     val now = System.nanoTime()
                     val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f) // a long pause must not fast-forward the turn
                     last = now
-                    game?.frame(dt)
+                    game?.let { it.frame(dt); music.set(volumes.master * volumes.music, it.heat) }
                 }
             })
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -116,7 +129,7 @@ class MainActivity : ComponentActivity(), Host {
         }
     }
 
-    override fun onResume() { super.onResume(); surface.onResume(); sfx.resume() }
-    override fun onPause() { super.onPause(); surface.onPause(); sfx.pause() }
-    override fun onDestroy() { super.onDestroy(); updater.close(); sfx.release() }
+    override fun onResume() { super.onResume(); surface.onResume(); sfx.resume(); music.resume() }
+    override fun onPause() { super.onPause(); surface.onPause(); sfx.pause(); music.pause() }
+    override fun onDestroy() { super.onDestroy(); updater.close(); sfx.release(); music.release() }
 }

@@ -34,6 +34,7 @@ import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.Item
 import io.github.lionblaze55.countermand.core.net.Release
+import io.github.lionblaze55.countermand.core.sim.Rules
 
 /** What the screens need from the device they run on. */
 interface Host {
@@ -47,7 +48,14 @@ interface Host {
     fun hud(): Hud?
     /** A small picture of a unit type, once the game has drawn it. */
     fun picture(kind: String): ImageBitmap?
+    /** The volume sliders; null where there is no sound. */
+    val volumes: Volumes?
+    /** Plays a sound effect for a button. */
+    fun sound(name: String)
 }
+
+/** Three volumes from 0 to 1. Effects and music are both scaled by master. Call [changed] after setting one. */
+interface Volumes { var master: Float; var music: Float; var effects: Float; fun changed() }
 
 /** What the screens show about updates and what they can ask of the updater. */
 interface UpdateView {
@@ -63,9 +71,11 @@ interface UpdateView {
     var paused by remember { mutableStateOf(startPaused) }
     var map by remember { mutableStateOf("fords") }
     var level by remember { mutableStateOf("normal") }
+    var rules by remember { mutableStateOf(Rules()) }
+    var tab by remember { mutableStateOf("Battle") }
     val s = h ?: return
     val up = host.updates
-    CompositionLocalProvider(LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong())) {
+    CompositionLocalProvider(LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound) {
         val c = LocalAccent.current; val tap = LocalTap.current
         Box(Modifier.fillMaxSize()) {
             // the action's progress along the very top
@@ -75,7 +85,14 @@ interface UpdateView {
                 Row(Modifier.align(Alignment.TopStart).height(tap).panel().padding(horizontal = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Column(verticalArrangement = Arrangement.Center) { Txt("Turn ${s.turn}", 16f, bold = true, lineHeight = 1.15f); Txt(s.phase.uppercase(), 11.5f, Look.Dim, spacing = 1f, lineHeight = 1.15f) }
                     Box(Modifier.width(1.dp).height(22.dp).background(Look.Line))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (p in s.players) Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF000000 or p.color.toLong()).copy(alpha = if (p.alive) 1f else 0.3f))) }
+                    // the sides: with two, by name; with more, a square each and how many are left
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (s.players.size <= 2) 10.dp else 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        for (p in s.players) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF000000 or p.color.toLong()).copy(alpha = if (p.alive) 1f else 0.3f)))
+                            if (s.players.size <= 2) Txt(p.name, 13.5f, if (p.alive) Look.Ink else Look.Dim, lines = 1)
+                        }
+                        if (s.players.size > 2) Txt("${s.players.count { it.alive }} of ${s.players.size} left", 13f, Look.Dim, modifier = Modifier.padding(start = 4.dp))
+                    }
                 }
                 // top right: energy, the clock, a way back to the starting view, the menu
                 Row(Modifier.align(Alignment.TopEnd), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
@@ -98,12 +115,12 @@ interface UpdateView {
                 if (s.planning) Row(Modifier.align(Alignment.BottomCenter).height(50.dp).panel()) {
                     Seg(Icons.BUILD, if (s.factory) "Vehicles" else "Build", s.menuKind == "build" || s.menuKind == "vehicles", true) { host.game { it.build() } }
                     Seg(Icons.UP, "Upgrade", s.menuKind == "upgrades", s.canUpgrade) { host.game { it.upgrades() } }
-                    Seg(Icons.SPECIAL, "Special", s.specialOn, s.canSpecial) { host.game { it.special() } }
+                    Seg(Icons.SPECIAL, "Special", s.specialOn, s.canSpecial, sound = null) { host.game { it.special() } }
                 }
                 // bottom right: take back, and go
                 Row(Modifier.align(Alignment.BottomEnd), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     if (s.planning) IconBtn(Icons.UNDO, "Undo", enabled = s.canUndo, size = 50.dp, glyph = 24.dp) { host.game { it.undo() } }
-                    Btn(Modifier.height(50.dp), enabled = s.planning, main = true, pad = PaddingValues(start = if (s.planning) 14.dp else 18.dp, end = 18.dp), onClick = { host.game { it.execute() } }) {
+                    Btn(Modifier.height(50.dp), enabled = s.planning, main = true, pad = PaddingValues(start = if (s.planning) 14.dp else 18.dp, end = 18.dp), sound = null, onClick = { host.game { it.execute() } }) {
                         if (s.planning) { Icon(Icons.PLAY, 18.dp, Color(0xFF04121E), filled = true); Spacer(Modifier.width(9.dp)) }
                         Txt(if (s.planning) "Execute turn" else s.phase, 16f, if (s.planning) Color(0xFF04121E) else Color(0xFF7F93A6), bold = true)
                     }
@@ -145,20 +162,50 @@ interface UpdateView {
             // the menu: carry on, or set up another battle
             if (paused) Dialog(footer = {
                 TextBtn("Back to the battle") { paused = false }
-                TextBtn("Start new battle", main = true) { val m = map; val l = level; host.game { it.newMatch(m, l) }; paused = false }
+                TextBtn("Start new battle", main = true) { val m = map; val l = level; val r = rules; host.game { it.newMatch(m, l, r) }; paused = false }
             }) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt("Countermand", 24f, bold = true); Txt("version ${host.version}", 12.5f, Color(0xFF7B8EA0)) }
-                Section("Map")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (m in Data.MAPS.values) Pick(m.name, if (m.starts.size == 2) "2 sides" else "${m.starts.size} sides", map == m.id) { map = m.id } }
-                Section("Bots")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (l in Bot.BONUS.keys) Pick(l.replaceFirstChar { it.uppercase() }, "", level == l) { level = l } }
-                if (up != null) {
-                    Section("Updates")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pick("Look for updates at start", if (up.auto) "On" else "Off", up.auto) { up.setAutomatic(!up.auto) }
-                        TextBtn(if (up.checking) "Looking" else "Check now", enabled = !up.checking) { up.check(true) }
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Txt("Countermand", 22f, bold = true, modifier = Modifier.padding(end = 10.dp))
+                    for (t in listOf("Battle", "Rules", "Settings")) TextBtn(t, on = tab == t, minHeight = 44.dp) { tab = t }
+                    Spacer(Modifier.weight(1f)); Txt("version ${host.version}", 12.5f, Color(0xFF7B8EA0))
+                }
+                @Composable fun <T> choice(label: String, options: List<Pair<T, String>>, now: T, set: (T) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+                    Txt(label, 14.5f, modifier = Modifier.width(150.dp)); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((v, name) in options) TextBtn(name, on = v == now, minHeight = 44.dp) { set(v) } }
+                }
+                when (tab) {
+                    "Battle" -> {
+                        Section("Map")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (m in Data.MAPS.values) Pick(m.name, if (m.starts.size == 2) "2 sides" else "${m.starts.size} sides", map == m.id) { map = m.id } }
+                        Section("Bots")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (l in Bot.BONUS.keys) Pick(l.replaceFirstChar { it.uppercase() }, "", level == l) { level = l } }
                     }
-                    if (up.message != "" && up.release == null) Txt(up.message, 13f, Look.Dim)
+                    "Rules" -> {
+                        Txt("These apply to the next battle you start. The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station.", 13f, Look.Dim)
+                        choice("Action each turn", listOf(3.0 to "3 s", 5.0 to "5 s", 8.0 to "8 s", 10.0 to "10 s"), rules.len) { rules = rules.copy(len = it) }
+                        choice("Starting energy", listOf(300 to "300", 500 to "500", 750 to "750", 1000 to "1000", 2000 to "2000"), rules.start) { rules = rules.copy(start = it) }
+                        choice("Energy a turn", listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.base) { rules = rules.copy(base = it) }
+                        choice("Energy a station", listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.node) { rules = rules.copy(node = it) }
+                        choice("Orbital strikes", listOf(true to "Allowed", false to "Off"), rules.orbital) { rules = rules.copy(orbital = it) }
+                        if (rules != Rules()) TextBtn("Back to the standard game", minHeight = 44.dp) { rules = Rules() }
+                    }
+                    else -> {
+                        host.volumes?.let { v ->
+                            Section("Sound")
+                            for ((name, get, set) in listOf(Triple("Master", { v.master }, { x: Float -> v.master = x }), Triple("Music", { v.music }, { x: Float -> v.music = x }), Triple("Effects", { v.effects }, { x: Float -> v.effects = x })))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Txt(name, 14.5f, modifier = Modifier.width(74.dp)); Slider(get(), Modifier.weight(1f), onDone = { if (name != "Music") host.sound("select") }) { set(it); v.changed() }
+                                    Txt("${(get() * 100).toInt()}", 14f, Look.Dim, modifier = Modifier.width(40.dp).padding(start = 10.dp))
+                                }
+                        }
+                        if (up != null) {
+                            Section("Updates")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Pick("Look for updates at start", if (up.auto) "On" else "Off", up.auto) { up.setAutomatic(!up.auto) }
+                                TextBtn(if (up.checking) "Looking" else "Check now", enabled = !up.checking) { up.check(true) }
+                            }
+                            if (up.message != "" && up.release == null) Txt(up.message, 13f, Look.Dim)
+                        }
+                    }
                 }
             }
             // a newer version is out: what changed, and Update or Later. While it downloads, a bar.
@@ -187,9 +234,9 @@ interface UpdateView {
     }
 
 /** One of the buttons in the bottom middle: an icon over a word, with a line of the player's colour under it when it is on. */
-@Composable private fun Seg(icon: String, text: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val c = LocalAccent.current; val ink = if (!enabled) Color(0xFF55677A) else if (on) Color.White else Look.Ink
-    Box(Modifier.width(68.dp).fillMaxHeight().background(if (on) c.copy(alpha = 0.2f) else if (down && enabled) Look.ButtonDown else Color.Transparent).clickable(src, null, enabled, onClick = onClick)) {
+@Composable private fun Seg(icon: String, text: String, on: Boolean, enabled: Boolean, sound: String? = "click", onClick: () -> Unit) {
+    val play = LocalSound.current; val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val c = LocalAccent.current; val ink = if (!enabled) Color(0xFF55677A) else if (on) Color.White else Look.Ink
+    Box(Modifier.width(68.dp).fillMaxHeight().background(if (on) c.copy(alpha = 0.2f) else if (down && enabled) Look.ButtonDown else Color.Transparent).clickable(src, null, enabled) { if (sound != null) play(sound); onClick() }) {
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Icon(icon, 22.dp, ink); Txt(text, 11.5f, ink, bold = true, lineHeight = 1.1f) }
         if (on) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(c))
     }
@@ -208,10 +255,10 @@ interface UpdateView {
     }
 }
 
-/** A choice in the menu: a name with a smaller line under it, lit when chosen. */
+/** A choice in the menu: a name with a quieter note beside it, lit when chosen. */
 @Composable private fun Pick(name: String, sub: String, on: Boolean, onClick: () -> Unit) {
-    val c = LocalAccent.current
-    Column(Modifier.heightIn(min = 50.dp).clip(Look.shape).background(if (on) c.copy(alpha = 0.2f) else Look.Card).border(1.dp, if (on) c else Look.CardLine, Look.shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp), Arrangement.Center) {
+    val c = LocalAccent.current; val play = LocalSound.current
+    Row(Modifier.heightIn(min = 44.dp).clip(Look.shape).background(if (on) c.copy(alpha = 0.2f) else Look.Card).border(1.dp, if (on) c else Look.CardLine, Look.shape).clickable { play("click"); onClick() }.padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Txt(name, 14.5f, bold = on, lineHeight = 1.2f); if (sub != "") Txt(sub, 12.5f, Look.Dim, lineHeight = 1.2f)
     }
 }

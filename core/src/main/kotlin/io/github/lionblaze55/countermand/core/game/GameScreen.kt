@@ -53,11 +53,13 @@ private fun turn(a: Float, b: Float): Float { var d = (b - a) % TWO_PI; if (d > 
  * finger positions to the pointer functions, and shows [hud]. Everything here must be called on the drawing thread.
  * [quality] is 0 (no shadows), 1 or 2.
  */
-class GameScreen(gl: Gl, private var mapId: String = "fords", private var level: String = "normal", private val quality: Int = 1) {
+class GameScreen(gl: Gl, private var mapId: String = "fords", private var level: String = "normal", private val quality: Int = 1, private val seed: Long? = null) {
     /** Draws the battle. Platforms may set its screenFbo; nothing else outside should need it. */
     var view = Renderer(gl, quality); private set
     lateinit var sim: Sim; private set
-    private val bot = Bot()
+    private val bot = if (seed != null) Bot(kotlin.random.Random(seed)) else Bot()
+    /** The settings of the battle being played, and of the next one unless changed. */
+    var rules = Rules(); private set
     private var memory = listOf<BotMemory>()
     private val me = 0
     private val team get() = sim.s.players[me].team
@@ -67,6 +69,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Asked to play a sound effect (see core/audio/Sounds): its name, where between the left (-1) and right (1) speaker, and how loud (0 to 1). */
     var sound: (String, Float, Float) -> Unit = { _, _, _ -> }
     private val lastPlayed = HashMap<String, Float>()
+    /** How far the music should lean into its action layer: 0 while planning, easing to 1 while a turn plays out. */
+    @Volatile var heat = 0f; private set
     /** A sound from the buttons or the planner: straight ahead, full strength. */
     private fun ui(name: String) = sound(name, 0f, 1f)
     /** A sound from somewhere on the board: quieter the further it is from what the camera looks at, and to the side it is on. */
@@ -103,11 +107,11 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun reload(gl: Gl) { val old = view; view = Renderer(gl, quality); view.screenFbo = old.screenFbo; view.resize(old.vw, old.vh); view.load(sim); view.rig.tx = old.rig.tx; view.rig.tz = old.rig.tz; view.rig.td = old.rig.td; view.rig.ty = old.rig.ty; view.jump(); view.fog(sim.vis[team], 0f, true) }
 
     /** Starts a fresh battle against bots. */
-    fun newMatch(map: String = mapId, botLevel: String = level) {
-        mapId = map; level = botLevel
+    fun newMatch(map: String = mapId, botLevel: String = level, with: Rules = rules) {
+        mapId = map; level = botLevel; rules = with
         // the player takes the first base; every other base on the map gets a bot of its own, each for itself
         val seats = Data.MAPS.getValue(map).starts.size
-        sim = Sim.create(Cfg(map, System.nanoTime(), null, false, List(seats) { i -> if (i == 0) PlayerCfg("You", "human", 0, 0, 0) else PlayerCfg("Bot $i", "ai", i, i, i, Bot.BONUS[botLevel] ?: 0.0, botLevel) }))
+        sim = Sim.create(Cfg(map, seed ?: System.nanoTime(), null, false, List(seats) { i -> if (i == 0) PlayerCfg("You", "human", 0, 0, 0) else PlayerCfg("Bot $i", "ai", i, i, i, Bot.BONUS[botLevel] ?: 0.0, botLevel) }, rules))
         memory = sim.s.players.map { BotMemory() }
         view.load(sim); portraits.clear(); plan = Plan(); undo.clear(); selected = 0; placing = null; aiming = false; menu = ""; running = false; before.clear(); announced = false
         view.onArrive = { x, z -> world("ready", x, z) }; view.onStep = { kind, x, z -> if (kind == "mech") world("step", x, z) }
@@ -320,6 +324,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             }
         }
         if (sim.byId[selected] == null) selected = 0
+        heat += ((if (running) 1f else 0f) - heat) * (1 - kotlin.math.exp(-dt * (if (running) 3f else 1.2f)))
         val planning = !running && sim.s.over == null; val alpha = if (running) acc * Data.TPS else 1f
         view.updateCam(dt)
         view.fog(sim.vis[team], dt)

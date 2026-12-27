@@ -53,6 +53,22 @@ Tap a factory and pick a vehicle. A factory builds one a turn, and the vehicle a
 Select a structure or a vehicle and tap **Upgrade**. An upgrade belongs to that one unit and works from the
 moment you press Execute.
 
+## Special abilities
+
+Some units have an ability for one turn at a time, a few of them only after an upgrade: the Walker Tank's
+Overshield, the Hover Tank's Turbo, the artillery's Barrage, the Giant Mech's Shockwave, the Plasmoid's
+Overcharge and the Striker's Caution. Select the unit and tap **Special**; tap it again to take it back.
+
+A Drone's special is the orbital strike. Tap **Special**, then a tile inside the blue outline, up to five tiles
+from the drone. It costs 300, lands late in the turn on everything within two tiles, friends included, and
+only if the drone is still alive and still within five tiles.
+
+## Rules for a battle
+
+**Menu › Rules** changes the next battle you start: how many seconds the action lasts, the energy everyone
+starts with, the energy a headquarters and a power station make each turn, and whether orbital strikes are
+allowed.
+
 ## Touch controls
 
 | To | Do this |

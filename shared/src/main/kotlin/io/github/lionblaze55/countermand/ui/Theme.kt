@@ -12,6 +12,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +60,8 @@ object Look {
 val LocalAccent = compositionLocalOf { Color(0xFF2F9BFF) }
 val LocalFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 val LocalTap = compositionLocalOf { 46.dp }
+/** Plays a sound effect by name: every button clicks. */
+val LocalSound = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 @Composable fun Txt(text: String, size: Float = 15f, color: Color = Look.Ink, bold: Boolean = false, modifier: Modifier = Modifier, center: Boolean = false, lines: Int = Int.MAX_VALUE, spacing: Float = 0f, lineHeight: Float = 1.25f) =
     BasicText(text, modifier, TextStyle(color = color, fontSize = size.sp, fontFamily = LocalFont.current, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, textAlign = if (center) TextAlign.Center else TextAlign.Start,
@@ -78,18 +84,36 @@ object Icons {
 }
 
 /** A button: a flat block that darkens while a finger is on it. [main] is the one in the player's colour, [on] is a lit one. */
-@Composable fun Btn(modifier: Modifier = Modifier, enabled: Boolean = true, main: Boolean = false, on: Boolean = false, shape: Shape = Look.shape, minHeight: Dp = 48.dp, pad: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 9.dp), onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
-    val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val c = LocalAccent.current
+@Composable fun Btn(modifier: Modifier = Modifier, enabled: Boolean = true, main: Boolean = false, on: Boolean = false, shape: Shape = Look.shape, minHeight: Dp = 48.dp, pad: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 9.dp), sound: String? = "click", onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val c = LocalAccent.current; val play = LocalSound.current
     val fill = when { !enabled -> Look.ButtonOff; main -> if (down) lerp(c, Color.Black, 0.18f) else c; on -> lerp(Color(0xFF16202A), c, 0.26f); down -> Look.ButtonDown; else -> Look.Button }
     val edge = when { !enabled -> Color(0x0DFFFFFF); main -> Color.Transparent; on -> c; else -> Look.Line }
-    Row(modifier.heightIn(min = minHeight).clip(shape).background(fill).border(1.dp, edge, shape).clickable(src, null, enabled, onClick = onClick).padding(pad), Arrangement.Center, Alignment.CenterVertically, content)
+    Row(modifier.heightIn(min = minHeight).clip(shape).background(fill).border(1.dp, edge, shape).clickable(src, null, enabled) { if (sound != null) play(sound); onClick() }.padding(pad), Arrangement.Center, Alignment.CenterVertically, content)
 }
 /** A button with words on it. */
-@Composable fun TextBtn(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, main: Boolean = false, on: Boolean = false, size: Float = 15f, minHeight: Dp = 48.dp, onClick: () -> Unit) =
-    Btn(modifier, enabled, main, on, minHeight = minHeight, onClick = onClick) { Txt(text, size, if (!enabled) Color(0xFF6C7F91) else if (main) Color(0xFF04121E) else Look.Ink, bold = true, spacing = 0.2f) }
+@Composable fun TextBtn(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, main: Boolean = false, on: Boolean = false, size: Float = 15f, minHeight: Dp = 48.dp, sound: String? = "click", onClick: () -> Unit) =
+    Btn(modifier, enabled, main, on, minHeight = minHeight, sound = sound, onClick = onClick) { Txt(text, size, if (!enabled) Color(0xFF6C7F91) else if (main) Color(0xFF04121E) else Look.Ink, bold = true, spacing = 0.2f) }
 /** A square button with an icon. */
 @Composable fun IconBtn(icon: String, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, size: Dp = LocalTap.current, glyph: Dp = 22.dp, filled: Boolean = false, onClick: () -> Unit) =
     Btn(modifier.size(size), enabled, minHeight = 0.dp, pad = PaddingValues(0.dp), onClick = onClick) { Icon(icon, glyph, if (enabled) Look.Ink else Color(0xFF5F7183), filled) }
 
 /** A small section label inside a panel. */
 @Composable fun Section(text: String) = Txt(text.uppercase(), 13f, Look.Dim, spacing = 1f, modifier = Modifier.padding(top = 8.dp))
+
+/** A slider from 0 to 1: a flat track that fills with the player's colour up to a square handle. Drag or tap anywhere on it. */
+@Composable fun Slider(value: Float, modifier: Modifier = Modifier, onDone: () -> Unit = {}, onChange: (Float) -> Unit) {
+    val c = LocalAccent.current
+    BoxWithConstraints(modifier.height(44.dp).pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(); val w = size.width.toFloat(); val pad = 11.dp.toPx(); fun at(x: Float) = ((x - pad) / (w - pad * 2)).coerceIn(0f, 1f)
+            onChange(at(down.position.x)); down.consume()
+            drag(down.id) { onChange(at(it.position.x)); it.consume() }
+            onDone()
+        }
+    }, Alignment.CenterStart) {
+        val span = maxWidth - 22.dp
+        Box(Modifier.padding(horizontal = 11.dp).fillMaxWidth().height(4.dp).background(Color(0x33FFFFFF)))
+        Box(Modifier.padding(start = 11.dp).width(span * value.coerceIn(0f, 1f)).height(4.dp).background(c))
+        Box(Modifier.padding(start = span * value.coerceIn(0f, 1f)).size(22.dp).clip(Look.small).background(Look.Ink))
+    }
+}

@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.0.3
+
+- **A flatter look for the buttons and panels.** No pills, gloss or shadows: flat dark panels with small
+  corners, and a line of your colour under the button that is on. The tile grid is much fainter, and nearly
+  gone while a turn plays out.
+- **Music.** A dark synth score that the game makes itself: a slow planning loop, with a distorted bass,
+  drums and stabs that come up over it while a turn plays out. The first start after installing takes a few
+  seconds to work it out before it begins.
+- **Sound effects** for weapons, explosions, footsteps of the Giant Mech, captures, and every button.
+- **Volume sliders** for master, music and effects, under Menu › Settings.
+- **Special abilities.** The Special button switches on the selected unit's ability for the turn. For a drone
+  it aims an orbital strike: tap a tile inside the blue outline.
+- **Rules you can change** for a battle against bots, under Menu › Rules: how long the action lasts, starting
+  energy, energy a turn and a station, and whether orbital strikes are allowed.
+- **How each side did** is shown when a battle ends: built, destroyed, lost and damage dealt.
+- The squares at the top left are the sides in the battle. With two sides they now have their names beside
+  them; with more, a count of how many are left.
+
 ## 3.0.2
 
 - **The game looks the way the browser version did.** Its unit and building models, the terrain with cliffs,
