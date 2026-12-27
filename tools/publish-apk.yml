@@ -1,9 +1,9 @@
 # Publishes a signed APK that was pushed to the apk-drop branch (by tools/drop-release.sh) as a GitHub
-# release, then rebuilds the website so its download button points at it.
+# release, together with the Linux version built here from the same commit, then rebuilds the website so its
+# download buttons point at them.
 #
 # The branch holds this workflow and release/: the APK, its version and the main commit it was built from.
 # It's replaced (force-pushed) on every drop, so it never grows. See docs/Releasing.md.
-# When the Linux version exists it is built here from the same commit and added to the release.
 name: Publish APK
 
 on:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,6 +45,16 @@ jobs:
           ref: ${{ steps.drop.outputs.commit }}
           path: source
 
+      - uses: actions/setup-java@v6
+        if: steps.drop.outputs.exists != 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the Linux version
+        if: steps.drop.outputs.exists != 'true'
+        run: source/tools/pack-linux.sh
+
       - name: Release notes
         if: steps.drop.outputs.exists != 'true'
         run: |
@@ -54,7 +64,7 @@ jobs:
           sha256sum "release/countermand-$v.apk" | sed 's#release/##' > "countermand-$v.apk.sha256"
           {
             echo
-            echo "**Install:** download \`countermand-$v.apk\` on your Android phone and open it. Updates install over earlier versions."
+            echo "**Install:** on Android, download \`countermand-$v.apk\` on your phone and open it. Updates install over earlier versions. On Linux, unpack \`countermand-$v-linux-x64.tar.gz\` and run \`countermand/bin/countermand\`."
             echo
             echo "SHA-256 of the APK: \`$(cut -d' ' -f1 "countermand-$v.apk.sha256")\`"
           } >> notes.md
@@ -66,7 +76,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${{ steps.drop.outputs.version }}
-          gh release create "v$v" "release/countermand-$v.apk" "countermand-$v.apk.sha256" \
+          gh release create "v$v" "release/countermand-$v.apk" "countermand-$v.apk.sha256" countermand-"$v"-linux-x64.tar.gz* \
             --title "Countermand $v" --notes-file notes.md --target "${{ steps.drop.outputs.commit }}"
 
       - name: Update the website

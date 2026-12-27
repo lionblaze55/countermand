@@ -66,6 +66,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Pictures of the unit types for the build list, as they become ready: 116 x 96 pixels at twice that detail, 0xAARRGGBB. */
     val portraits = java.util.concurrent.ConcurrentHashMap<String, IntArray>()
     private var portraitFor = ""
+    /** While the main menu is up: the board turns slowly with everything in view, and fingers do nothing to it. */
+    @Volatile var attract = false
     /** Asked to play a sound effect (see core/audio/Sounds): its name, where between the left (-1) and right (1) speaker, and how loud (0 to 1). */
     var sound: (String, Float, Float) -> Unit = { _, _, _ -> }
     private val lastPlayed = HashMap<String, Float>()
@@ -108,7 +110,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
 
     /** Starts a fresh battle against bots. */
     fun newMatch(map: String = mapId, botLevel: String = level, with: Rules = rules) {
-        mapId = map; level = botLevel; rules = with
+        mapId = map; level = botLevel; rules = with; attract = false
         // the player takes the first base; every other base on the map gets a bot of its own, each for itself
         val seats = Data.MAPS.getValue(map).starts.size
         sim = Sim.create(Cfg(map, seed ?: System.nanoTime(), null, false, List(seats) { i -> if (i == 0) PlayerCfg("You", "human", 0, 0, 0) else PlayerCfg("Bot $i", "ai", i, i, i, Bot.BONUS[botLevel] ?: 0.0, botLevel) }, rules))
@@ -209,6 +211,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     var slop = 14f
 
     fun pointerDown(id: Int, x: Float, y: Float) {
+        if (attract) return
         fingers[id] = Finger(x, y)
         if (fingers.size == 1) {
             downX = x; downY = y; moved = false; dragUnit = 0; dragTo = null
@@ -255,6 +258,11 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
 
     /** Mouse wheel or keys: zoom by a factor. */
     fun zoom(factor: Float) = view.zoom(factor)
+    /** Zooms by a factor, keeping what is under a screen position where it is. */
+    fun zoomAt(factor: Float, x: Float, y: Float) = view.zoom(factor, x, y)
+    /** Turns the view by an angle, and moves it by screen pixels. */
+    fun turnView(by: Float) { view.rig.ty += by }
+    fun panView(dx: Float, dy: Float) = view.pan(dx, dy)
 
     private fun tap(x: Float, y: Float) {
         if (running) { selected = unitAt(x, y) { true }?.id ?: 0; return }
@@ -326,13 +334,14 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         if (sim.byId[selected] == null) selected = 0
         heat += ((if (running) 1f else 0f) - heat) * (1 - kotlin.math.exp(-dt * (if (running) 3f else 1.2f)))
         val planning = !running && sim.s.over == null; val alpha = if (running) acc * Data.TPS else 1f
+        if (attract) view.rig.ty += dt * 0.045f
         view.updateCam(dt)
-        view.fog(sim.vis[team], dt)
+        view.fog(if (attract) null else sim.vis[team], dt)
         view.grid = if (planning) 0.38f else 0.1f // the tile lines: there to plan by, nearly gone while the turn plays
-        view.units(sim, alpha, dt, team, false) { before[it] }
+        view.units(sim, alpha, dt, team, attract) { before[it] }
         view.projectiles(sim, alpha, ::see)
-        if (planning) marks()
-        sim.byId[selected]?.let { e -> if (mine(e) || sim.shown(team, e)) { // the selected unit: a broken ring, and how far its weapon reaches
+        if (planning && !attract) marks()
+        if (!attract) sim.byId[selected]?.let { e -> if (mine(e) || sim.shown(team, e)) { // the selected unit: a broken ring, and how far its weapon reaches
             view.dashRing(px(e), pz(e), if (e.t == "hq") 1.1f else 0.52f, 0.1f, if (mine(e)) Renderer.YELLOW else Renderer.RED, 1f)
             sim.stats(e).w?.let { w -> if (planning) view.reach(e.x, e.y, w.range, w.min, Renderer.RED, 0.75f, 0.08f) } } }
         view.effects(dt)

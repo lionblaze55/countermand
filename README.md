@@ -11,7 +11,8 @@ The game is moving from a browser version to a native one on the same Kotlin bas
 - `core/` holds the rules and the bots in plain Kotlin. The rules are checked against 117 recorded turns from the browser version and match it exactly. The bots finish matches on every map and their four levels rank in order.
 - `reference/web/` is the complete, playable browser version (version 2.0.0). It is the reference the Kotlin code is checked against, and it goes away when the native game can do everything it can.
 - `app/` is the Android app. It plays a battle against bots on any of the seven maps, with the browser version's models, terrain, lighting and buttons: tap or drag to give orders, build structures on marked pads, order vehicles and upgrades, then Execute. It updates itself from the releases here.
-- Still to come in the native game: the Linux build, sound, special abilities and unit groups in the interface, the campaign, the map editor and multiplayer. [docs/Porting.md](docs/Porting.md) has the order of work.
+- `pc/` is the Linux version: the same game and screens in a window, with mouse, keyboard, sound and its own updater.
+- Still to come in the native game: unit groups and paths with several stops in the interface, the campaign, the map editor and multiplayer. [docs/Porting.md](docs/Porting.md) has the order of work.
 
 Downloads and a guide are on the [website](https://lionblaze55.github.io/countermand/).
 
@@ -38,6 +39,8 @@ Needs a JDK (17 or newer). Everything else is downloaded by the wrapper.
 ./gradlew :core:test      # replays the recorded matches against the Kotlin rules and plays bot matches
 ./gradlew :desktop:run    # plays a battle off-screen through the game's own touch code and saves pictures, buttons included, to desktop/out/
 ./gradlew :app:assembleRelease   # the Android app (needs the Android SDK); unsigned, see docs/Releasing.md
+./gradlew :pc:run         # the Linux version, in a window
+tools/pack-linux.sh       # the Linux download, with Java inside it
 ```
 
 The browser version builds with Node, see `reference/web/build.mjs`.

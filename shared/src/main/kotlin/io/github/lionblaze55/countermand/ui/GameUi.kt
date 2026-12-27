@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
@@ -52,6 +53,20 @@ interface Host {
     val volumes: Volumes?
     /** Plays a sound effect for a button. */
     fun sound(name: String)
+    /** Closes the game, where a game can close itself (a phone's own Back and Home do that there). */
+    val quit: (() -> Unit)? get() = null
+}
+
+/** Which screen is showing. The platform keeps one, so its Back button or Esc key can ask it to go back. */
+class Nav(start: String = "menu") {
+    /** "menu" (the main menu) or "play" (a battle). */
+    var screen by mutableStateOf(start)
+    /** A panel open over the main menu: "", "bots", "settings" or "help". */
+    var panel by mutableStateOf("")
+    /** The pause panel, over a battle. */
+    var paused by mutableStateOf(false)
+    /** Closes whatever is open. False if nothing was. */
+    fun back(): Boolean = when { panel != "" -> { panel = ""; true }; paused -> { paused = false; true }; else -> false }
 }
 
 /** Three volumes from 0 to 1. Effects and music are both scaled by master. Call [changed] after setting one. */
@@ -63,21 +78,25 @@ interface UpdateView {
     fun setAutomatic(on: Boolean); fun check(manual: Boolean); fun later(); fun install()
 }
 
-/** The whole overlay. */
+/** The whole overlay: the main menu, or a battle's buttons and panels. [board] goes behind a battle's buttons, where there is a mouse. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun GameUi(host: Host, startPaused: Boolean = false) {
+@Composable fun GameUi(host: Host, nav: Nav = remember { Nav() }, board: (@Composable () -> Unit)? = null) {
     var h by remember { mutableStateOf(host.hud()) }
     LaunchedEffect(Unit) { while (true) { withFrameNanos { }; h = host.hud() } }
-    var paused by remember { mutableStateOf(startPaused) }
-    var map by remember { mutableStateOf("fords") }
-    var level by remember { mutableStateOf("normal") }
-    var rules by remember { mutableStateOf(Rules()) }
-    var tab by remember { mutableStateOf("Battle") }
+    var paused by nav::paused
+    val map = remember { mutableStateOf("fords") }; val level = remember { mutableStateOf("normal") }; val rules = remember { mutableStateOf(Rules()) }
+    var tab by remember { mutableStateOf("Settings") }
+    // behind the main menu the board turns slowly with everything in view; in a battle it is the player's
+    LaunchedEffect(nav.screen) { val menu = nav.screen == "menu"; host.game { it.attract = menu } }
+    val start = { val m = map.value; val l = level.value; val r = rules.value; host.game { it.newMatch(m, l, r) }; nav.panel = ""; nav.paused = false; nav.screen = "play" }
     val s = h ?: return
     val up = host.updates
     CompositionLocalProvider(LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound) {
         val c = LocalAccent.current; val tap = LocalTap.current
+        if (nav.screen == "menu") { MainMenu(host, nav, map, level, rules, start); UpdateDialog(host); return@CompositionLocalProvider }
         Box(Modifier.fillMaxSize()) {
+            // where there is a mouse, the board sits behind everything and takes the clicks no button wanted
+            board?.invoke()
             // the action's progress along the very top
             if (!s.planning && s.result == "") Box(Modifier.fillMaxWidth((1f - s.clock / s.length).coerceIn(0f, 1f)).height(3.dp).background(c))
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)) {
@@ -156,71 +175,125 @@ interface UpdateView {
                             for (v in listOf(p.built, p.kills, p.lost, p.damage)) Txt("$v", 14.5f, bold = true, modifier = Modifier.width(74.dp))
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { TextBtn("Change battle") { paused = true }; TextBtn("Play again", main = true) { host.game { it.newMatch() } } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { TextBtn("Main menu") { nav.screen = "menu" }; TextBtn("Play again", main = true, sound = "execute") { host.game { it.newMatch() } } }
                 }
             }
             // the menu: carry on, or set up another battle
             if (paused) Dialog(footer = {
-                TextBtn("Back to the battle") { paused = false }
-                TextBtn("Start new battle", main = true) { val m = map; val l = level; val r = rules; host.game { it.newMatch(m, l, r) }; paused = false }
+                TextBtn("Main menu") { paused = false; nav.screen = "menu" }
+                TextBtn("Back to the battle", main = tab == "Settings") { paused = false }
+                if (tab != "Settings") TextBtn("Start new battle", main = true, sound = "execute") { start() }
             }) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Txt("Countermand", 22f, bold = true, modifier = Modifier.padding(end = 10.dp))
-                    for (t in listOf("Battle", "Rules", "Settings")) TextBtn(t, on = tab == t, minHeight = 44.dp) { tab = t }
-                    Spacer(Modifier.weight(1f)); Txt("version ${host.version}", 12.5f, Color(0xFF7B8EA0))
+                    Txt("Paused", 22f, bold = true, modifier = Modifier.padding(end = 10.dp))
+                    for (t in listOf("Settings", "New battle", "Rules")) TextBtn(t, on = tab == t, minHeight = 44.dp) { tab = t }
                 }
-                @Composable fun <T> choice(label: String, options: List<Pair<T, String>>, now: T, set: (T) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(label, 14.5f, modifier = Modifier.width(150.dp)); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((v, name) in options) TextBtn(name, on = v == now, minHeight = 44.dp) { set(v) } }
-                }
-                when (tab) {
-                    "Battle" -> {
-                        Section("Map")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (m in Data.MAPS.values) Pick(m.name, if (m.starts.size == 2) "2 sides" else "${m.starts.size} sides", map == m.id) { map = m.id } }
-                        Section("Bots")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (l in Bot.BONUS.keys) Pick(l.replaceFirstChar { it.uppercase() }, "", level == l) { level = l } }
-                    }
-                    "Rules" -> {
-                        Txt("These apply to the next battle you start. The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station.", 13f, Look.Dim)
-                        choice("Action each turn", listOf(3.0 to "3 s", 5.0 to "5 s", 8.0 to "8 s", 10.0 to "10 s"), rules.len) { rules = rules.copy(len = it) }
-                        choice("Starting energy", listOf(300 to "300", 500 to "500", 750 to "750", 1000 to "1000", 2000 to "2000"), rules.start) { rules = rules.copy(start = it) }
-                        choice("Energy a turn", listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.base) { rules = rules.copy(base = it) }
-                        choice("Energy a station", listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.node) { rules = rules.copy(node = it) }
-                        choice("Orbital strikes", listOf(true to "Allowed", false to "Off"), rules.orbital) { rules = rules.copy(orbital = it) }
-                        if (rules != Rules()) TextBtn("Back to the standard game", minHeight = 44.dp) { rules = Rules() }
-                    }
-                    else -> {
-                        host.volumes?.let { v ->
-                            Section("Sound")
-                            for ((name, get, set) in listOf(Triple("Master", { v.master }, { x: Float -> v.master = x }), Triple("Music", { v.music }, { x: Float -> v.music = x }), Triple("Effects", { v.effects }, { x: Float -> v.effects = x })))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Txt(name, 14.5f, modifier = Modifier.width(74.dp)); Slider(get(), Modifier.weight(1f), onDone = { if (name != "Music") host.sound("select") }) { set(it); v.changed() }
-                                    Txt("${(get() * 100).toInt()}", 14f, Look.Dim, modifier = Modifier.width(40.dp).padding(start = 10.dp))
-                                }
-                        }
-                        if (up != null) {
-                            Section("Updates")
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Pick("Look for updates at start", if (up.auto) "On" else "Off", up.auto) { up.setAutomatic(!up.auto) }
-                                TextBtn(if (up.checking) "Looking" else "Check now", enabled = !up.checking) { up.check(true) }
-                            }
-                            if (up.message != "" && up.release == null) Txt(up.message, 13f, Look.Dim)
-                        }
-                    }
-                }
+                when (tab) { "New battle" -> BattleTab(map, level); "Rules" -> RulesTab(rules); else -> SettingsTab(host) }
             }
-            // a newer version is out: what changed, and Update or Later. While it downloads, a bar.
-            val r = up?.release
-            if (up != null && r != null) Dialog(560, footer = { if (up.progress == null) { TextBtn("Later") { up.later() }; TextBtn("Update", main = true) { up.install() } } }) {
-                Txt("Version ${r.version} is out", 24f, bold = true)
-                Txt("You have ${host.version}." + if (r.size > 0) " The download is ${"%.1f".format(r.size / 1_048_576f)} MB." else "", 13f, Look.Dim)
-                if (r.notes != "") Box(Modifier.heightIn(max = 170.dp).verticalScroll(rememberScrollState())) { Txt(r.notes, 14f) }
-                val p = up.progress
-                if (p != null) {
-                    Txt("Downloading, ${(p * 100).toInt()}%", 14f, c, bold = true)
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(1.dp)).background(Color(0x80000000))) { Box(Modifier.fillMaxHeight().fillMaxWidth(p.coerceIn(0f, 1f)).background(c)) }
-                } else if (up.message != "") Txt(up.message, 13f, Look.Bad)
-            }
+            UpdateDialog(host)
         }
+    }
+}
+
+/** The main menu: the game's name and a button for everything, down the left over the turning board. */
+@Composable private fun MainMenu(host: Host, nav: Nav, map: MutableState<String>, level: MutableState<String>, rules: MutableState<Rules>, start: () -> Unit) {
+    var tab by remember { mutableStateOf("Battle") }
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF0060A0F), 0.36f to Color(0xBD060A0F), 0.68f to Color(0x00060A0F)))) {
+        Column(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 22.dp, top = 14.dp, bottom = 12.dp).width(340.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+            Txt("Countermand", 40f, bold = true, lineHeight = 1.05f, modifier = Modifier.padding(bottom = 6.dp))
+            MenuBtn("Play against bots", "", main = true, modifier = Modifier.fillMaxWidth()) { nav.panel = "bots" }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Campaign", "not built yet", enabled = false, modifier = Modifier.weight(1f)) {}; MenuBtn("Multiplayer", "not built yet", enabled = false, modifier = Modifier.weight(1f)) {} }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Map editor", "not built yet", enabled = false, modifier = Modifier.weight(1f)) {}; MenuBtn("How to play", "", modifier = Modifier.weight(1f)) { nav.panel = "help" } }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Settings", "", modifier = Modifier.weight(1f)) { nav.panel = "settings" }; host.quit?.let { q -> MenuBtn("Quit", "", modifier = Modifier.weight(1f)) { q() } } }
+            Txt("version ${host.version}", 12.5f, Color(0xFF7B8EA0), modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+    when (nav.panel) {
+        "bots" -> Dialog(footer = { TextBtn("Back") { nav.panel = "" }; TextBtn("Start battle", main = true, sound = "execute") { start() } }) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Txt("Play against bots", 22f, bold = true, modifier = Modifier.padding(end = 10.dp)); for (t in listOf("Battle", "Rules")) TextBtn(t, on = tab == t, minHeight = 44.dp) { tab = t } }
+            if (tab == "Rules") RulesTab(rules) else BattleTab(map, level)
+        }
+        "settings" -> Dialog(560, footer = { TextBtn("Done", main = true) { nav.panel = "" } }) { Txt("Settings", 22f, bold = true); SettingsTab(host) }
+        "help" -> Dialog(620, footer = { TextBtn("Done", main = true) { nav.panel = "" } }) {
+            Txt("How to play", 22f, bold = true)
+            for ((head, body) in listOf(
+                "The turn" to "Everyone plans at the same time. When you press Execute turn, every side's orders play out together for a few seconds and nobody can change anything. Then you plan again. Destroy every other headquarters to win.",
+                "Energy" to "Your headquarters makes energy every turn and each power station you hold adds more. Keep a vehicle next to a station for two seconds of action to take it.",
+                "Building" to "Tap Build, pick a structure, then tap one of the marked pads around your headquarters or a station you hold. Tap a factory to order a vehicle; it builds one a turn.",
+                "Orders" to "Tap a unit, then a tile to send it there or an enemy to attack it. Or drag from the unit. A unit keeps its order from turn to turn.",
+                "Upgrades and specials" to "Select a unit and tap Upgrade to improve that one unit. Special switches on its ability for the turn; a drone's is an orbital strike, which you aim at a tile.",
+                "The view" to "Drag the ground to move, pinch to zoom, twist with two fingers to turn. With a mouse: the wheel zooms and the right button turns. The compass button puts the view back.",
+            )) { Section(head); Txt(body, 14f, Color(0xFFCBD7E1)) }
+        }
+    }
+}
+
+/** A button of the main menu: its name and, for one that can't be used yet, why under it. */
+@Composable private fun MenuBtn(name: String, note: String, modifier: Modifier = Modifier, enabled: Boolean = true, main: Boolean = false, onClick: () -> Unit) =
+    Btn(modifier, enabled, main, minHeight = if (main) 50.dp else 46.dp, pad = PaddingValues(horizontal = 14.dp, vertical = 4.dp), onClick = onClick) {
+        Column { Txt(name, if (main) 17f else 15f, if (!enabled) Color(0xFF6C7F91) else if (main) Color(0xFF04121E) else Look.Ink, bold = true, lines = 1, lineHeight = 1.15f); if (note != "") Txt(note, 11.5f, Color(0xFF55677A), lines = 1, lineHeight = 1.15f) }
+        Spacer(Modifier.weight(1f))
+    }
+
+/** Which map, and how good the bots are. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun BattleTab(map: MutableState<String>, level: MutableState<String>) {
+    Section("Map")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (m in Data.MAPS.values) Pick(m.name, if (m.starts.size == 2) "2 sides" else "${m.starts.size} sides", map.value == m.id) { map.value = m.id } }
+    Section("Bots")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (l in Bot.BONUS.keys) Pick(l.replaceFirstChar { it.uppercase() }, "", level.value == l) { level.value = l } }
+    Txt("You take one base and a bot takes each of the others, every bot for itself.", 13f, Look.Dim)
+}
+
+/** The settings of a battle that can be changed: how long the action lasts, energy, orbital strikes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun RulesTab(state: MutableState<Rules>) {
+    var rules by state
+    @Composable fun <T> choice(label: String, options: List<Pair<T, String>>, now: T, set: (T) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+        Txt(label, 14.5f, modifier = Modifier.width(150.dp)); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((v, name) in options) TextBtn(name, on = v == now, minHeight = 44.dp) { set(v) } }
+    }
+    Txt("These apply to the next battle you start. The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station.", 13f, Look.Dim)
+    choice("Action each turn", listOf(3.0 to "3 s", 5.0 to "5 s", 8.0 to "8 s", 10.0 to "10 s"), rules.len) { rules = rules.copy(len = it) }
+    choice("Starting energy", listOf(300 to "300", 500 to "500", 750 to "750", 1000 to "1000", 2000 to "2000"), rules.start) { rules = rules.copy(start = it) }
+    choice("Energy a turn", listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.base) { rules = rules.copy(base = it) }
+    choice("Energy a station", listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.node) { rules = rules.copy(node = it) }
+    choice("Orbital strikes", listOf(true to "Allowed", false to "Off"), rules.orbital) { rules = rules.copy(orbital = it) }
+    if (rules != Rules()) TextBtn("Back to the standard game", minHeight = 44.dp) { rules = Rules() }
+}
+
+/** Volumes and updates. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun SettingsTab(host: Host) {
+    host.volumes?.let { v ->
+        Section("Sound")
+        for ((name, get, set) in listOf(Triple("Master", { v.master }, { x: Float -> v.master = x }), Triple("Music", { v.music }, { x: Float -> v.music = x }), Triple("Effects", { v.effects }, { x: Float -> v.effects = x })))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(name, 14.5f, modifier = Modifier.width(74.dp)); Slider(get(), Modifier.weight(1f), onDone = { if (name != "Music") host.sound("select") }) { set(it); v.changed() }
+                Txt("${(get() * 100).toInt()}", 14f, Look.Dim, modifier = Modifier.width(40.dp).padding(start = 10.dp))
+            }
+    }
+    host.updates?.let { up ->
+        Section("Updates")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pick("Look for updates at start", if (up.auto) "On" else "Off", up.auto) { up.setAutomatic(!up.auto) }
+            TextBtn(if (up.checking) "Looking" else "Check now", enabled = !up.checking) { up.check(true) }
+        }
+        if (up.message != "" && up.release == null) Txt(up.message, 13f, Look.Dim)
+    }
+}
+
+/** A newer version is out: what changed, and Update or Later. While it downloads, a bar. */
+@Composable private fun UpdateDialog(host: Host) {
+    val up = host.updates ?: return; val r = up.release ?: return; val c = LocalAccent.current
+    Dialog(560, footer = { if (up.progress == null) { TextBtn("Later") { up.later() }; TextBtn("Update", main = true) { up.install() } } }) {
+        Txt("Version ${r.version} is out", 24f, bold = true)
+        Txt("You have ${host.version}." + if (r.size > 0) " The download is ${"%.1f".format(r.size / 1_048_576f)} MB." else "", 13f, Look.Dim)
+        if (r.notes != "") Box(Modifier.heightIn(max = 170.dp).verticalScroll(rememberScrollState())) { Txt(r.notes, 14f) }
+        val p = up.progress
+        if (p != null) {
+            Txt("Downloading, ${(p * 100).toInt()}%", 14f, c, bold = true)
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(1.dp)).background(Color(0x80000000))) { Box(Modifier.fillMaxHeight().fillMaxWidth(p.coerceIn(0f, 1f)).background(c)) }
+        } else if (up.message != "") Txt(up.message, 13f, Look.Bad)
     }
 }
 

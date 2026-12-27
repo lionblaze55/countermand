@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.ui.GameUi
 import io.github.lionblaze55.countermand.ui.Host
+import io.github.lionblaze55.countermand.ui.Nav
 import io.github.lionblaze55.countermand.ui.UpdateView
 import io.github.lionblaze55.countermand.ui.Volumes
 import androidx.compose.runtime.getValue
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity(), Host {
     private var scale = 1f
     private lateinit var updater: Updater
     private lateinit var sfx: Sfx
+    private val nav = Nav()
     private lateinit var music: MusicOut
     private val prefs by lazy { getSharedPreferences("countermand", MODE_PRIVATE) }
     /** The three volume sliders, kept between starts. */
@@ -109,12 +111,15 @@ class MainActivity : ComponentActivity(), Host {
         }
         surface.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> if (scale < 1f) (v as GLSurfaceView).holder.setFixedSize(((r - l) * scale).toInt(), ((b - t) * scale).toInt()) }
 
-        val ui = ComposeView(this).apply { setContent { GameUi(this@MainActivity) } }
+        val ui = ComposeView(this).apply { setContent { GameUi(this@MainActivity, nav) } }
         setContentView(FrameLayout(this).apply { addView(surface); addView(ui) })
         updater.autoCheck()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            // Back puts away what is open on the board; with nothing open it leaves the app
-            override fun handleOnBackPressed() { surface.queueEvent { if (game?.back() != true) runOnUiThread { finish() } } }
+            // Back closes whatever is open; in a battle with nothing open it pauses, and on the main menu it leaves the app
+            override fun handleOnBackPressed() {
+                if (nav.back()) return
+                if (nav.screen == "play") surface.queueEvent { if (game?.back() != true) runOnUiThread { nav.paused = true } } else finish()
+            }
         })
     }
 

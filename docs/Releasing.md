@@ -33,7 +33,7 @@ The app asks `api.github.com/repos/lionblaze55/countermand/releases/latest` for 
 every six hours when it starts, or when Check now is pressed in the menu. If the release's version is higher
 than its own and has a file ending in `.apk`, it offers it, downloads it, checks it against the `.sha256`
 file published beside it, and hands it to Android's installer. The code is `core/net/Updates.kt` (shared with
-the Linux build to come, and tested in `UpdatesTest`) and `app/.../Updater.kt`.
+the Linux build, and tested in `UpdatesTest`) and `app/.../Updater.kt`.
 
 Pre-releases and drafts are never offered: GitHub leaves them out of "latest".
 
@@ -49,5 +49,13 @@ and the Website workflow publishes it to the `gh-pages` branch, which GitHub Pag
 
 ## Linux
 
-Not built yet. The plan is the same as Holotrace's: a `:pc` module, a `tar.gz` made by a pack script and
-added to the release by the Publish APK workflow, and the same updater looking for `-linux-x64.tar.gz`.
+`tools/pack-linux.sh` builds `countermand-<version>-linux-x64.tar.gz` and its `.sha256` with
+`./gradlew :pc:createDistributable`, which packs the game with the Java that built it. The Publish APK
+workflow runs it with Temurin, from the commit the APK was built from, and attaches both files to the release,
+so one `tools/drop-release.sh` publishes both versions. The Linux game looks for a file ending in
+`-linux-x64.tar.gz` in the latest release; `pc/.../PcUpdater.kt` downloads it, checks it, unpacks it beside the
+running game and swaps the folders once the game has closed.
+
+To try a packed build without a person at the keyboard: `COUNTERMAND_SHOT=picture.png xvfb-run countermand/bin/countermand`
+saves a picture of the window after a few seconds and quits (add `COUNTERMAND_SHOT_PLAY=1` for a battle
+instead of the main menu).

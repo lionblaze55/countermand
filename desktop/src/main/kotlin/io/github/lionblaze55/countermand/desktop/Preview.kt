@@ -63,15 +63,16 @@ fun main(args: Array<String>) {
         override fun sound(name: String) {}
         override fun picture(kind: String): ImageBitmap? = pictures[kind] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures[kind] = it } }
     }
-    fun overlay(paused: Boolean): BufferedImage {
-        val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { GameUi(host, paused) }
+    fun overlay(paused: Boolean, menu: String? = null): BufferedImage {
+        val nav = io.github.lionblaze55.countermand.ui.Nav(if (menu != null) "menu" else "play").also { it.paused = paused; it.panel = menu ?: "" }
+        val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { GameUi(host, nav) }
         var t = 0L; repeat(12) { OnThisThread.runWaiting(); scene.render(t).close(); t += 16_000_000 }
         val png = scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes; scene.close()
         return ImageIO.read(ByteArrayInputStream(png))
     }
-    fun shot(name: String, paused: Boolean = false) {
+    fun shot(name: String, paused: Boolean = false, menu: String? = null) {
         frames(1); val file = File("desktop/out/$name.png"); gfx.save(file)
-        val board = ImageIO.read(file); val g = board.createGraphics(); g.drawImage(overlay(paused), 0, 0, null); g.dispose(); ImageIO.write(board, "png", file)
+        val board = ImageIO.read(file); val g = board.createGraphics(); g.drawImage(overlay(paused, menu), 0, 0, null); g.dispose(); ImageIO.write(board, "png", file)
         println("$name: turn ${game.hud.turn}, energy ${game.hud.energy}, ${sim.s.ents.size} units, menu '${game.hud.menuTitle}' hint '${game.hud.hint}'") }
     fun tap(x: Float, y: Float) { game.pointerDown(1, x, y); game.pointerUp(1, x, y); frames(1) }
     fun tapTile(c: Int, r: Int) { val p = game.view.project(wx(Hex.planeX(c, r)), 0f, wx(Hex.planeY(r))); tap(p[0], p[1]) }
@@ -88,6 +89,7 @@ fun main(args: Array<String>) {
         for (i in 0 until n) { val t = i.toFloat() / rate; val h = ((t - 10f) / 2f).coerceIn(0f, 1f) * ((34f - t) / 4f).coerceIn(0f, 1f); val end = ((44f - t) / 2f).coerceIn(0f, 1f)
             out.putShort(((calm[i % calm.size] * (1 - 0.3f * h) + heat[i % heat.size] * h * 0.9f) * 0.8f * end).toInt().coerceIn(-32767, 32767).toShort()) }
         File("desktop/out").mkdirs(); File("desktop/out/score-demo.wav").writeBytes(out.array()) }
+    game.attract = true; frames(40); shot("0-main-menu", menu = ""); shot("0b-play-against-bots", menu = "bots"); shot("0c-settings", menu = "settings"); game.attract = false; game.resetView(); frames(60)
     frames(30); shot("1-start")
     // two fingers: twist a quarter turn and pinch out, then Reset view must bring both back
     fun twist(deg: Float, spread: Float) { val cx = w / 2f; val cy = h / 2f

@@ -6,6 +6,7 @@
 package io.github.lionblaze55.countermand.desktop
 
 import io.github.lionblaze55.countermand.core.gfx.Gl
+import io.github.lionblaze55.countermand.gl.LwjglGl
 import org.lwjgl.egl.EGL
 import org.lwjgl.egl.EGL10.*
 import org.lwjgl.egl.EGL12.EGL_OPENGL_ES_API

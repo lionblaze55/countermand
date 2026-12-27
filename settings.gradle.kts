@@ -5,7 +5,8 @@
 //           checking without a phone.
 //   :app     the Android app: game view, touch, buttons.
 // :app and :desktop also build the screens in shared/, each against its own Compose.
-// Still to come (see docs/Porting.md): :pc (Linux).
+//   :pc      the Linux version: window, mouse and keyboard, sound, updater.
+// :pc builds the screens in shared/ as well.
 pluginManagement {
     repositories {
         google()
@@ -21,4 +22,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Countermand"
-include(":core", ":desktop", ":app")
+include(":core", ":desktop", ":app", ":pc")

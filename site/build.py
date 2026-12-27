@@ -49,7 +49,7 @@ WIKI = [
 # Releases
 
 # What each platform's download ends with. site.js has the same list.
-PLATFORMS = [("Android", ".apk")]   # Linux joins this list (and the one in site.js) when its build exists
+PLATFORMS = [("Android", ".apk"), ("Linux", "-linux-x64.tar.gz")]
 
 
 def fetch_releases():
@@ -149,7 +149,7 @@ def page(out_rel, title, body, active="", description="", extra_head=""):
     doc = (TEMPLATE
            .replace("{{body}}", body)
            .replace("{{title}}", html.escape(title))
-           .replace("{{description}}", html.escape(description or "A free, open-source strategy game for Android. Every side gives its orders at the same time, then the turn plays out for five seconds."))
+           .replace("{{description}}", html.escape(description or "A free, open-source strategy game for Android and Linux. Every side gives its orders at the same time, then the turn plays out for five seconds."))
            .replace("{{base}}", base)
            .replace("{{repo}}", REPO_URL)
            .replace("{{extra_head}}", extra_head)
@@ -181,7 +181,7 @@ def build_index(releases):
     body = (SITE / "pages" / "index.html").read_text()
     meta = f'{latest["version"]}, {nice_date(latest["date"])}' if latest else "see GitHub releases"
     body = body.replace("{{download_buttons}}", download_buttons(latest)).replace("{{download_meta}}", f"<span data-latest-meta>{meta}</span>")
-    page("index.html", "Countermand · strategy game for Android", body, "home")
+    page("index.html", "Countermand · strategy game for Android and Linux", body, "home")
 
 
 def build_download(releases):
@@ -212,8 +212,13 @@ def build_download(releases):
 </ol>
 <p class="muted">Needs Android 8.0 or newer. No Google Play Services required.</p>
 
-<h2>Linux</h2>
-<p>A Linux version is being built from the same code and will appear here when it is ready.</p>''')
+<h2>Installing on Linux</h2>
+<ol>
+  <li>Download and unpack the file: <code>tar xzf countermand-*-linux-x64.tar.gz</code></li>
+  <li>Run <code>countermand/bin/countermand</code>. There's nothing else to install.</li>
+  <li>Later versions install themselves when you say so, if the folder is one the game may write to.</li>
+</ol>
+<p class="muted">Needs a 64-bit Intel or AMD computer with OpenGL ES 3.0, which any graphics driver from the last ten years has.</p>''')
 
     older = [r for r in releases if r is not latest]
     if older:

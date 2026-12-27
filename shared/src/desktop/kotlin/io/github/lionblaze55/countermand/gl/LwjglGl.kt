@@ -2,7 +2,7 @@
  * The renderer's GL interface (core/gfx/Gl.kt) implemented with LWJGL's OpenGL ES bindings,
  * for the desktop preview. Every buffer passed in must be a direct NIO buffer.
  */
-package io.github.lionblaze55.countermand.desktop
+package io.github.lionblaze55.countermand.gl
 
 import io.github.lionblaze55.countermand.core.gfx.Gl
 import org.lwjgl.opengles.GLES30

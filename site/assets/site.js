@@ -2,7 +2,7 @@
 // and updates the links if a newer one is out. If the request fails, the built links stay.
 (function () {
   // what each platform's download ends with, as in build.py
-  var ends = { Android: ".apk" };
+  var ends = { Android: ".apk", Linux: "-linux-x64.tar.gz" };
   var buttons = document.querySelectorAll("[data-download]");
   if (!buttons.length) return;
   fetch("https://api.github.com/repos/lionblaze55/countermand/releases/latest", { headers: { Accept: "application/vnd.github+json" } })

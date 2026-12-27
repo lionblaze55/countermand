@@ -17,6 +17,8 @@ kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     // the screens the phone shows, built here against Compose for Desktop
     sourceSets["main"].kotlin.srcDir("../shared/src/main/kotlin")
+    // the renderer's OpenGL calls through LWJGL, shared by the Linux version and the preview tool
+    sourceSets["main"].kotlin.srcDir("../shared/src/desktop/kotlin")
 }
 
 val lwjgl = "3.3.4"

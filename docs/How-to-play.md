@@ -65,7 +65,7 @@ only if the drone is still alive and still within five tiles.
 
 ## Rules for a battle
 
-**Menu › Rules** changes the next battle you start: how many seconds the action lasts, the energy everyone
+The **Rules** tab, when you set up a battle, changes the next battle you start: how many seconds the action lasts, the energy everyone
 starts with, the energy a headquarters and a power station make each turn, and whether orbital strikes are
 allowed.
 
@@ -87,8 +87,23 @@ allowed.
 The red outline around a selected unit shows how far its weapon reaches. Tiles you can't see right now are
 dimmed, and enemy units on them are hidden.
 
+## Mouse and keyboard (Linux)
+
+The left mouse button does what a finger does: click to select and to give orders, drag from a unit to send
+it, drag the ground to move the view. The wheel zooms and dragging with the right button turns the view.
+
+| Key | Does |
+|---|---|
+| Space or Enter | Execute turn |
+| B, U, S | Build, Upgrade, Special |
+| Z or Backspace | Undo |
+| Arrows, + and -, Q and E | Move, zoom and turn the view |
+| R | Put the view back |
+| Esc | Close what is open, or pause |
+| F11 | Full screen |
+
 ## Maps and bots
 
-**Menu** at the top right sets up another battle. The number after a map's name is how many bases it has: you
-take one and a bot takes each of the others, every bot for itself. Bots come in four levels. Easy and Normal
+**Play against bots** on the main menu sets up a battle. Each map says how many sides it has: you take one
+base and a bot takes each of the others, every bot for itself. Bots come in four levels. Easy and Normal
 earn less energy than you do, Hard earns the same, and Insane earns more.
