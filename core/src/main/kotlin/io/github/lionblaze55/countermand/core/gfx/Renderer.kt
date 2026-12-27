@@ -373,8 +373,9 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         val (y, d) = when (type) { "mech" -> 1.55f to 9.4f; "spider" -> 0.85f to 8.6f; "factory" -> 0.8f to 8.4f; "hq" -> 0.9f to 8f; "plasma" -> 1.2f to 8.6f; "laser", "rocket", "incend", "repair" -> 0.8f to 7.2f; "silo" -> 0.7f to 7.2f; "striker" -> 2.6f to 6.2f; "drone" -> 2.2f to 4.4f; else -> 0.62f to 6.2f }
         val pr = FloatArray(16); val vw4 = FloatArray(16); val pv = FloatArray(16); val ex = 0.1f * d; val ey = y + d * 0.45f; val ez = d * 0.86f
         Mat4.perspective(pr, 24f, w.toFloat() / h, 0.1f, 60f); Mat4.lookAt(vw4, ex, ey, ez, 0f, y, 0f); Mat4.mul(pv, pr, vw4)
-        gl.bindFramebuffer(Gl.FRAMEBUFFER, picFbo); gl.viewport(0, 0, w, h); gl.clearColor(0f, 0f, 0f, 0f); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
-        gl.enable(Gl.DEPTH_TEST); gl.depthMask(true); gl.disable(Gl.BLEND); gl.disable(Gl.CULL_FACE)
+        // depth can only be cleared while it can be written, and whatever drew last (the buttons, on Linux) may have switched that off
+        gl.depthMask(true); gl.bindFramebuffer(Gl.FRAMEBUFFER, picFbo); gl.viewport(0, 0, w, h); gl.clearColor(0f, 0f, 0f, 0f); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
+        gl.enable(Gl.DEPTH_TEST); gl.disable(Gl.BLEND); gl.disable(Gl.CULL_FACE)
         val th = terrain.th; val p = partProg; p.use(); val sun = V.norm(V.of(3f, 6f, 5f)); val sk = Rgb.hex(0xdfeeff).times(2.2f); val gd = Rgb.hex(0x445566).times(2.2f); val sky = Rgb.hex(th.sky); val gnd = Rgb.hex(th.gnd)
         p.m4("uVP", pv); p.f3("uSunDir", sun[0], sun[1], sun[2]); p.f3("uSunCol", 3.6f, 3.6f, 3.6f); p.f3("uEye", ex, ey, ez); p.f1("uTime", time); p.f3("uHemiSky", sk.r, sk.g, sk.b); p.f3("uHemiGnd", gd.r, gd.g, gd.b)
         p.f3("uSky", sky.r, sky.g, sky.b); p.f3("uGnd", gnd.r, gnd.g, gnd.b); p.f1("uEnv", 0.85f); p.f1("uShadowOn", 0f); p.f1("uGhost", 0f); p.m4("uLVP", lightVP)

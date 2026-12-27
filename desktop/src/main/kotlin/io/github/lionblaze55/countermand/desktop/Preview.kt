@@ -142,6 +142,10 @@ fun main(args: Array<String>) {
         game.hostRoom("lan", "Ann"); game.net { it.setMap("crown"); for (i in 1..5) it.seat(i, "ai", "easy") }; frames(5); at("room", menu = "multi"); game.leaveNet(); return }
 
     // large pictures of two models with nothing behind them, for the app icon and the website (tools/icon.py)
+    // the small pictures for the lists come out whole whatever was drawn before them: on Linux the buttons leave depth writing off, and they used to hide each other
+    for (kind in Data.STRUCTURES + Data.VEHICLES + "hq") { gfx.gl.depthMask(true); val whole = game.view.portrait(kind, 0, 232, 192).count { it ushr 24 != 0 }; gfx.gl.depthMask(false); val now = game.view.portrait(kind, 0, 232, 192).count { it ushr 24 != 0 }
+        check(whole > 3000 && now > whole * 0.97) { "the picture of $kind has $now pixels and should have $whole" } }
+    gfx.gl.depthMask(true); println("small pictures: ok")
     for (kind in listOf("tank", "hq")) { val n = 768; val px = game.view.portrait(kind, 0, n, n); ImageIO.write(BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, n, n, px, 0, n) }, "png", File("desktop/out/model-$kind.png").also { it.parentFile.mkdirs() }) }
     // the score, to listen to: the planning loop, then the action loop coming up over it and dying away again
     run { val calm = io.github.lionblaze55.countermand.core.audio.Music.calm(); val heat = io.github.lionblaze55.countermand.core.audio.Music.heat(); val rate = io.github.lionblaze55.countermand.core.audio.Sounds.RATE; val n = rate * 44

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.2
+
+Fixed
+- On Linux the pictures of structures and vehicles in the lists were missing or had pieces cut out.
+
 ## 3.2.1
 
 New in a battle
