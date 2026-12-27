@@ -47,7 +47,7 @@ import io.github.lionblaze55.countermand.core.sim.Hex
 import kotlin.math.min
 
 /** The sizes text comes in. */
-object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f; const val Body = 14.5f; const val Small = 12.5f; const val Tiny = 11.5f }
+object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f; const val Body = 14.5f; const val Small = 12.5f; const val Tiny = 12f }
 
 /**
  * A panel in the middle of a dimmed screen.
@@ -67,11 +67,11 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
         // the panel takes its own taps, so only one that misses it closes it
         Column(Modifier.widthIn(max = width.dp).panel(Look.shape, Look.Sheet).clickable(remember { MutableInteractionSource() }, null) { }.padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 12.dp), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                if (onBack != null) IconBtn(Icons.BACK, "Back", size = 40.dp, glyph = 20.dp) { onBack() }
+                if (onBack != null) IconBtn(Icons.BACK, "Back", size = 46.dp, glyph = 20.dp) { onBack() }
                 if (head != null) head() else Txt(title, Type.Title, bold = true, lines = 1)
                 if (tabs.isNotEmpty()) Choice(tabs.map { it to it }, tab, set = onTab)
                 Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically) { top?.invoke(this) }
-                if (onDismiss != null) IconBtn(Icons.X, "Close", size = 40.dp, glyph = 18.dp) { onDismiss() }
+                if (onDismiss != null) IconBtn(Icons.X, "Close", key = "Esc", size = 46.dp, glyph = 18.dp) { onDismiss() }
             }
             if (pinned != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = pinned)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), content = content)
@@ -95,7 +95,7 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
     QuietBtn(if (sure) again else text, if (sure) Look.Bad else Look.Dim) { if (sure) act() else { sure = true; asked(true) } } }
 
 /** One choice out of a few, side by side in one strip: the chosen one is lit. Tabs are this too. Without [set] it can only be read. */
-@Composable fun <T> Choice(options: List<Pair<T, String>>, now: T, modifier: Modifier = Modifier, height: Dp = 40.dp, set: ((T) -> Unit)?) {
+@Composable fun <T> Choice(options: List<Pair<T, String>>, now: T, modifier: Modifier = Modifier, height: Dp = 44.dp, set: ((T) -> Unit)?) {
     if (set == null) { Box(modifier.height(height), Alignment.CenterStart) { Txt(options.firstOrNull { it.first == now }?.second ?: "$now", Type.Head, bold = true, lines = 1) }; return }
     val c = LocalAccent.current; val play = LocalSound.current
     Row(modifier.height(height).clip(Look.small).border(1.dp, Look.Line, Look.small)) {
@@ -114,7 +114,7 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
 /** Something that is on or off, on one line. The whole line is the button. */
 @Composable fun Toggle(label: String, on: Boolean, set: (Boolean) -> Unit) {
     val c = LocalAccent.current; val play = LocalSound.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable { play("click"); set(!on) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable { play("click"); set(!on) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Txt(label, Type.Body, modifier = Modifier.weight(1f))
         Box(Modifier.size(46.dp, 26.dp).clip(Look.small).background(if (on) c.copy(alpha = 0.3f) else Color(0x0DFFFFFF)).border(1.dp, if (on) c else Look.Line, Look.small).padding(3.dp), if (on) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(18.dp).clip(Look.small).background(if (on) Look.Ink else Color(0xFF7C8FA2))) }

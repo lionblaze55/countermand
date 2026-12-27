@@ -39,19 +39,19 @@ import io.github.lionblaze55.countermand.core.net.Session
             footer = { TextBtn("Type an address") { typed = ""; view = "address" } }) {
             if (found.isEmpty()) Txt("None found yet", Type.Body, Look.Dim, modifier = Modifier.padding(vertical = 10.dp))
             found.forEachIndexed { i, (address, who) -> if (i > 0) Rule()
-                Line(who, address) { TextBtn("Join", main = true, minHeight = 42.dp, sound = "execute") { val n = name; host.game { it.joinRoom("lan", n, address) } } } }
+                Line(who, address) { TextBtn("Join", main = true, minHeight = 46.dp, sound = "execute") { val n = name; host.game { it.joinRoom("lan", n, address) } } } }
         }
         else -> Sheet(600, close, "Multiplayer", top = { Txt("Playing as", Type.Small, Look.Dim); Txt(name, Type.Head, bold = true, lines = 1); QuietBtn("Change name") { typed = name; view = "name" } }) {
             // the last battle with other people that is still going; any others are in the list of saved battles
             var offered = false; battles.firstOrNull { it.kind != "bots" }.also { offered = it != null }?.let { BattleLine(host, it, true, go) }
             // the two ways to play together, each on one line with both its buttons: nothing to host or join with is below the fold
-            @Composable fun way(title: String, how: String, hostIt: () -> Unit, joinIt: () -> Unit) = Line(title, how) { TextBtn("Host", main = !offered, minHeight = 42.dp, sound = "execute") { hostIt() }; TextBtn("Join", minHeight = 42.dp) { joinIt() } }
+            @Composable fun way(title: String, how: String, hostIt: () -> Unit, joinIt: () -> Unit) = Line(title, how) { TextBtn("Host", main = !offered, minHeight = 46.dp, sound = "execute") { hostIt() }; TextBtn("Join", minHeight = 46.dp) { joinIt() } }
             Rule()
             way("Over the internet", "A six-character room code. Nothing to set up.", { val n = name; host.game { it.hostRoom("code", n) } }) { typed = ""; view = "code" }
             Rule()
             way("On this network", "Same Wi-Fi or cable network. No internet needed.", { val n = name; host.game { it.hostRoom("lan", n) } }) { host.game { it.scanLan(true) }; view = "lan" }
             Rule()
-            Line("On this device", "Everyone plans in turn and hands the device on.") { TextBtn("Set up", minHeight = 42.dp) { here() } }
+            Line("On this device", "Everyone plans in turn and hands the device on.") { TextBtn("Set up", minHeight = 46.dp) { here() } }
         }
     }
 }
@@ -90,22 +90,23 @@ import io.github.lionblaze55.countermand.core.net.Session
 
 /** Who plays at every base: a person, a bot of some level, or nobody; in which colour, and with more than two bases on which team. Used in a room and for a battle on this device. */
 @Composable internal fun SideList(room: NetHud, set: ((Session) -> Unit) -> Unit) { val here = room.kind == "here"; val teams = room.slots.size > 2; val levels = Bot.BONUS.keys.toList()
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
     room.slots.forEachIndexed { i, s -> if (i > 0) Rule(); val taken = s.kind == "human" || s.kind == "ai"
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             val may = s.mine || here || (room.host && s.kind != "human")
             // the colour; with a light edge where a tap changes it
-            Box(Modifier.size(34.dp).clip(Look.small).then(if (may && taken) Modifier.clickable { set { it.color(i) } } else Modifier), Alignment.Center) {
-                Box(Modifier.size(18.dp).clip(Look.small).background(Color(0xFF000000 or Data.COLORS[s.color % Data.COLORS.size].toLong()).copy(alpha = if (taken) 1f else 0.2f)).then(if (may && taken) Modifier.border(1.5.dp, Color(0xB3FFFFFF), Look.small) else Modifier)) }
+            Box(Modifier.size(44.dp).clip(Look.small).then(if (may && taken) Modifier.clickable { set { it.color(i) } } else Modifier), Alignment.Center) {
+                Box(Modifier.size(22.dp).clip(Look.small).background(Color(0xFF000000 or Data.COLORS[s.color % Data.COLORS.size].toLong()).copy(alpha = if (taken) 1f else 0.2f)).then(if (may && taken) Modifier.border(1.5.dp, Color(0xB3FFFFFF), Look.small) else Modifier)) }
             Txt(when (s.kind) { "human" -> s.name + if (s.mine) " (you)" else ""; "ai" -> s.name; "open" -> "Waiting for a player"; else -> "Nobody" }, Type.Head, if (taken) Look.Ink else Look.Dim, bold = s.kind == "human", lines = 1, modifier = Modifier.weight(1f))
             if (s.kind == "human" && !here) Txt(if (s.host) "Host" else if (s.ready) "Ready" else "Not ready", Type.Small + 0.5f, if (s.host) Look.Dim else if (s.ready) Look.Ok else Look.Energy, bold = true)
             if (room.host && !here && s.kind == "human" && !s.mine) QuietBtn("Remove") { set { it.remove(i) } }
             // a bot's level goes round with every tap; everything else is picked outright
-            if (s.kind == "ai") { if (room.host) TextBtn(s.level.cap(), size = 13.5f, minHeight = 36.dp) { set { it.seat(i, "ai", levels[(levels.indexOf(s.level) + 1) % levels.size]) } } else Txt(s.level.cap(), Type.Small + 0.5f, Look.Dim) }
-            if (room.host && !s.mine && (here || s.kind != "human")) Choice(listOf((if (here) "human" else "open") to "Player", "ai" to "Bot", "closed" to "Nobody"), s.kind, height = 36.dp) { k -> set { it.seat(i, k) } }
+            if (s.kind == "ai") { if (room.host) TextBtn(s.level.cap(), size = 13.5f, minHeight = 44.dp) { set { it.seat(i, "ai", levels[(levels.indexOf(s.level) + 1) % levels.size]) } } else Txt(s.level.cap(), Type.Small + 0.5f, Look.Dim) }
+            if (room.host && !s.mine && (here || s.kind != "human")) Choice(listOf((if (here) "human" else "open") to "Player", "ai" to "Bot", "closed" to "Nobody"), s.kind, height = 44.dp) { k -> set { it.seat(i, k) } }
             // with only two sides there are no teams to make
-            if (taken && teams) { if (room.host) TextBtn("Team ${s.team + 1}", size = 13.5f, minHeight = 36.dp) { set { it.team(i) } } else Txt("Team ${s.team + 1}", Type.Small + 0.5f, Look.Dim, modifier = Modifier.padding(end = 8.dp)) }
+            if (taken && teams) { if (room.host) TextBtn("Team ${s.team + 1}", size = 13.5f, minHeight = 44.dp) { set { it.team(i) } } else Txt("Team ${s.team + 1}", Type.Small + 0.5f, Look.Dim, modifier = Modifier.padding(end = 8.dp)) }
         }
-    }
+    } }
     if (room.host && teams) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Txt("Teams", Type.Small + 0.5f, Look.Dim); QuietBtn("Every base for itself") { set { it.teams(false) } }; QuietBtn("Two teams") { set { it.teams(true) } } }
 }

@@ -76,7 +76,7 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
         Column(Modifier.widthIn(max = 640.dp).panel(Look.shape, Look.Sheet).clickable(remember { MutableInteractionSource() }, null) { }.padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(title, Type.Head + 1f, bold = true); TextBox(host, text, max, Modifier.weight(1f), kind, { if (ready(text)) onOk() }, onChange)
-                QuietBtn(cancel) { onCancel() }; TextBtn(ok, main = true, enabled = ready(text), minHeight = 44.dp, sound = sound) { onOk() } }
+                QuietBtn(cancel) { onCancel() }; TextBtn(ok, main = true, enabled = ready(text), minHeight = 46.dp, sound = sound) { onOk() } }
             if (hint != "") Txt(hint, Type.Small, Look.Dim)
         }
     }
@@ -90,14 +90,13 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
     val store = host.maps
     fun name(base: String) = store?.freeName(base) ?: base
     val bring = host.openFile
-    Sheet(700, close, "Map editor", note = said.ifEmpty { if (store == null) "Maps cannot be saved on this device." else host.mapsHint },
-        footer = if (bring != null && store != null) ({ QuietBtn("Import") { bring({ t -> runCatching { MapText.read("u_in", t.replace("\r", "").trim()) }.getOrNull() != null }) { text -> said = if (text == null) "No map was picked." else store.add(text)?.let { m -> Data.register(m); mine = Data.ownMaps(); "Imported ${m.name}." } ?: "That file is not a Countermand map." } } }) else null) {
+    val (_, wide, high) = MapEdit.SIZES[size]
+    Sheet(700, close, "Map editor", note = said.ifEmpty { "$wide by $high tiles. " + if (store == null) "Maps cannot be saved on this device." else host.mapsHint },
+        footer = { if (bring != null && store != null) QuietBtn("Import") { bring({ t -> runCatching { MapText.read("u_in", t.replace("\r", "").trim()) }.getOrNull() != null }) { text -> said = if (text == null) "No map was picked." else store.add(text)?.let { m -> Data.register(m); mine = Data.ownMaps(); "Imported ${m.name}." } ?: "That file is not a Countermand map." } }
+            TextBtn("Start a new map", main = true) { open(MapEdit.blank(name("My map"), theme, wide, high)) } }) {
         Field("New map", 88.dp) { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Choice(MapEdit.SIZES.mapIndexed { i, (n, _, _) -> i to n }, size) { size = it }
             Choice(MapEdit.THEMES.map { it to landName(it) }, theme) { theme = it } } }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Spacer(Modifier.width(88.dp))
-            TextBtn("Start a new map", main = true, minHeight = 42.dp) { val (_, w, h) = MapEdit.SIZES[size]; open(MapEdit.blank(name("My map"), theme, w, h)) }
-            Txt("${MapEdit.SIZES[size].second} by ${MapEdit.SIZES[size].third} tiles. Any tile can be given another land's look in the editor.", Type.Small, Look.Dim, modifier = Modifier.weight(1f)) }
         Rule()
         Txt("Or start from a copy", Type.Small + 0.5f, Look.Dim)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { for (m in Data.BATTLE_MAPS.values) MapCard(m, false) { open(MapEdit.from(m, name(m.name + " copy"))) } }
@@ -108,7 +107,7 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
                 Column(Modifier.weight(1f).padding(start = 6.dp)) { Txt(m.name, Type.Head, bold = true, lines = 1); Txt("${m.w} by ${m.h}, ${m.starts.size} sides, ${landName(m.theme).lowercase()}", Type.Small, Look.Dim) }
                 QuietBtn("Delete") { store?.delete(m); Data.forget(m.id); mine = Data.ownMaps(); said = "" }
                 host.saveFile?.let { send -> QuietBtn("Export") { send(m.name, MapText.text(m)) { said = it } } }
-                TextBtn("Edit", minHeight = 42.dp) { open(MapEdit.from(m)) }
+                TextBtn("Edit", minHeight = 46.dp) { open(MapEdit.from(m)) }
             } }
     }
 }
@@ -125,8 +124,8 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
         // the name gives way to the buttons where there is little room
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
             Box(Modifier.weight(1f)) { Row(Modifier.height(tap).panel().clickable { typed = e.name; asking = "name" }.padding(horizontal = 11.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f, fill = false), Arrangement.Center) { Txt(e.name, 16f, bold = true, lineHeight = 1.15f, lines = 1); Txt("${e.w} by ${e.h}, ${e.bases} ${if (e.bases == 1) "base" else "bases"}", 11.5f, Look.Dim, lineHeight = 1.15f, lines = 1) }
-                Txt("Rename", 12.5f, c, lines = 1)
+                Column(Modifier.weight(1f, fill = false), Arrangement.Center) { Txt(e.name, 16f, bold = true, lineHeight = 1.15f, lines = 1); Txt("${e.w} × ${e.h}, ${e.bases} ${if (e.bases == 1) "base" else "bases"}", 11.5f, Look.Dim, lineHeight = 1.15f, lines = 1) }
+                Icon(Icons.PEN, 17.dp, c)
             } }
             IconBtn(Icons.UNDO, "Undo", enabled = e.canUndo) { host.game { it.editUndo() } }
             TextBtn("Mirror", on = e.mirror, minHeight = tap) { host.game { it.editMirror() } }
@@ -136,21 +135,21 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
             IconBtn(Icons.X, "Close") { if (e.changed) asking = "leave" else leave() }
         }
         // what a finger paints. With Look picked, one finger moves the view; two fingers always do
-        Column(Modifier.align(Alignment.TopStart).padding(top = tap + 8.dp).width(170.dp).panel().padding(5.dp), Arrangement.spacedBy(4.dp)) {
-            for (two in MapEdit.BRUSHES.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (b in two) Btn(Modifier.weight(1f), on = e.brush == b.ch, minHeight = 34.dp, pad = PaddingValues(horizontal = 4.dp), onClick = { host.game { it.editBrush(b.ch) } }) { Txt(b.name, 13f, bold = true, lines = 1) }
-                repeat(2 - two.size) { Spacer(Modifier.weight(1f)) }
+        Column(Modifier.align(Alignment.TopStart).padding(top = tap + 8.dp).width(222.dp).panel().padding(5.dp), Arrangement.spacedBy(4.dp)) {
+            for (row in MapEdit.BRUSHES.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (b in row) Btn(Modifier.weight(1f), on = e.brush == b.ch, minHeight = 44.dp, pad = PaddingValues(horizontal = 4.dp), onClick = { host.game { it.editBrush(b.ch) } }) { Txt(b.name, 13f, bold = true, lines = 1) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         val line = e.problems.firstOrNull() ?: note.ifEmpty { "Ready to play. Save it to use it in battles, or try it against bots first." }
         LaunchedEffect(e.changed) { if (e.changed) note = "" }
-        Txt(line, 14f, if (e.problems.isEmpty()) Look.Ink else Look.Energy, center = true, modifier = Modifier.align(Alignment.BottomEnd).padding(start = 240.dp).widthIn(max = 480.dp).panel(Look.shape).padding(horizontal = 16.dp, vertical = 8.dp))
+        Txt(line, 14f, if (e.problems.isEmpty()) Look.Ink else Look.Energy, center = true, modifier = Modifier.align(Alignment.BottomEnd).padding(start = 268.dp).widthIn(max = 480.dp).panel(Look.shape).padding(horizontal = 16.dp, vertical = 8.dp))
         // what a tile looks like, apart from what it is: paint any tile with the look of another kind of land. Not on a station, whose floor is all of one kind
         if (e.canMix) Row(Modifier.align(Alignment.BottomStart).panel().padding(start = 10.dp, end = 5.dp, top = 5.dp, bottom = 5.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
             Txt("Paint", Type.Small, Look.Dim, modifier = Modifier.padding(end = 3.dp))
             for (b in MapEdit.LANDS) { val on = e.brush == b.ch; val land = Terrain.THEMES.getValue(MapText.LANDS[MapText.LAND_CHARS.indexOf(b.ch)])
-                Box(Modifier.size(40.dp).clip(Look.small).background(Color(0xFF000000 or land.a.toLong())).border(if (on) 3.dp else 1.dp, if (on) Color.White else Look.Line, Look.small).clickable { host.sound("click"); host.game { it.editBrush(b.ch) } }, Alignment.BottomCenter) {
-                    Txt(b.name, 9.5f, Color.White, bold = true, lines = 1, modifier = Modifier.fillMaxWidth().background(Color(0x99000000)), center = true, lineHeight = 1.3f) } }
+                Box(Modifier.size(46.dp).clip(Look.small).background(Color(0xFF000000 or land.a.toLong())).border(if (on) 3.dp else 1.dp, if (on) Color.White else Look.Line, Look.small).clickable { host.sound("click"); host.game { it.editBrush(b.ch) } }, Alignment.BottomCenter) {
+                    Txt(b.name, 11f, Color.White, bold = true, lines = 1, modifier = Modifier.fillMaxWidth().background(Color(0x99000000)), center = true, lineHeight = 1.3f) } }
         }
     }
     when (asking) {

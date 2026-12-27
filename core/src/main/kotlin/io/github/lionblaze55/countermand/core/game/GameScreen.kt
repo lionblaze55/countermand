@@ -88,11 +88,11 @@ data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Bo
 /** What the player has chosen under Settings; kept between runs. [quality]: 0 low, 1 medium, 2 high. */
 data class Options(val quality: Int = 1, val auto: Boolean = true, val bars: Boolean = false, val mini: Boolean = false, val shake: Boolean = true, val haptic: Boolean = true,
                    /** How fast a turn plays out: 1 is as it happens. */
-                   val speed: Float = 1f) {
+                   val speed: Float = 1f, /** Buttons and panels swap sides, for whoever holds the device the other way round. */ val left: Boolean = false) {
     companion object {
         /** The settings as kept in [file], or null if there are none yet. [first] is the graphics level to fall back on. */
         fun read(file: java.io.File, first: Int = 1): Options? = runCatching { Json.parseToJsonElement(file.readText()) as JsonObject }.getOrNull()?.let { j -> fun b(k: String, d: Boolean) = (j[k] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: d
-            Options(((j["quality"] as? JsonPrimitive)?.content?.toIntOrNull() ?: first).coerceIn(0, 2), b("auto", true), b("bars", false), b("mini", false), b("shake", true), b("haptic", true), ((j["speed"] as? JsonPrimitive)?.content?.toFloatOrNull() ?: 1f).coerceIn(0.5f, 2f)) }
+            Options(((j["quality"] as? JsonPrimitive)?.content?.toIntOrNull() ?: first).coerceIn(0, 2), b("auto", true), b("bars", false), b("mini", false), b("shake", true), b("haptic", true), ((j["speed"] as? JsonPrimitive)?.content?.toFloatOrNull() ?: 1f).coerceIn(0.5f, 2f), b("left", false)) }
     }
 }
 
@@ -227,7 +227,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Changes the settings. A new graphics level rebuilds the renderer on the spot; the battle carries on. */
     fun setOpt(o: Options, save: Boolean = true) { val was = opt; opt = o; view.shakeOn = o.shake; slow = 0f
         if (o.quality != was.quality) rebuildView(true)
-        if (save) runCatching { optFile?.writeText(buildJsonObject { put("quality", JsonPrimitive(o.quality)); put("auto", JsonPrimitive(o.auto)); put("bars", JsonPrimitive(o.bars)); put("mini", JsonPrimitive(o.mini)); put("shake", JsonPrimitive(o.shake)); put("haptic", JsonPrimitive(o.haptic)); put("speed", JsonPrimitive(o.speed)) }.toString()) } }
+        if (save) runCatching { optFile?.writeText(buildJsonObject { put("quality", JsonPrimitive(o.quality)); put("auto", JsonPrimitive(o.auto)); put("bars", JsonPrimitive(o.bars)); put("mini", JsonPrimitive(o.mini)); put("shake", JsonPrimitive(o.shake)); put("haptic", JsonPrimitive(o.haptic)); put("speed", JsonPrimitive(o.speed)); put("left", JsonPrimitive(o.left)) }.toString()) } }
     /** How long frames have been taking too long, and a line to tell the player the graphics were lowered because of it. */
     private var slow = 0f; private var told = ""; private var toldFor = 0f; private var toldBad = false
     private fun tell(text: String, seconds: Float, bad: Boolean = false) { told = text; toldFor = seconds; toldBad = bad }
@@ -458,7 +458,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun selectKind() { val e = sim.byId[selected] ?: return; if (!mobile(e)) return; group = LinkedHashSet(sim.s.ents.filter { mobile(it) && it.t == e.t }.map { it.id }); adding = false; ui("select") }
     /** Picks every vehicle that can fight. */
     fun selectArmy() { val all = sim.s.ents.filter { mobile(it) && type(it).w != null }; if (all.isEmpty()) { refuse("You have no vehicles that can fight yet"); return }
-        if (sim.byId[selected]?.let { it in all } != true) selected = all[0].id; group = LinkedHashSet(all.map { it.id }); adding = false; menu = ""; ui("select") }
+        if (sim.byId[selected]?.let { it in all } != true) selected = all[0].id; closeMenu(); group = LinkedHashSet(all.map { it.id }); adding = false; ui("select") }
     /** Remembers the vehicles picked now as group 0, 1 or 2. */
     fun saveGroup(i: Int) { val now = crew().map { it.id }; if (i !in saved.indices || now.isEmpty()) { ui("deny"); return }; saved[i] = now; ui("buy") }
     /** Picks a saved group again, whoever of it is still there. */

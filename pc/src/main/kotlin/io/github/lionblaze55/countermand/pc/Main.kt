@@ -113,12 +113,12 @@ fun main() {
         GameUi(host, nav) {
             // the board, behind the buttons: whatever the mouse does that no button took
             Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
-                var left = false; var turning = false; var lastX = 0f
+                var left = false; var turning = false; var lastX = 0f; var dragged = 0f
                 while (true) { val e = awaitPointerEvent(); val c = e.changes.first(); val x = c.position.x * scale; val y = c.position.y * scale
                     when (e.type) {
-                        PointerEventType.Press -> { if (e.buttons.isPrimaryPressed && !left) { left = true; game.pointerDown(1, x, y) }; if (e.buttons.isSecondaryPressed) { turning = true; lastX = x } }
-                        PointerEventType.Move -> { if (left) game.pointerMove(1, x, y); if (turning) { game.turnView((x - lastX) * 0.006f); lastX = x } }
-                        PointerEventType.Release -> { if (left && !e.buttons.isPrimaryPressed) { left = false; game.pointerUp(1, x, y) }; if (!e.buttons.isSecondaryPressed) turning = false }
+                        PointerEventType.Press -> { if (e.buttons.isPrimaryPressed && !left) { left = true; game.pointerDown(1, x, y) }; if (e.buttons.isSecondaryPressed) { turning = true; lastX = x; dragged = 0f } }
+                        PointerEventType.Move -> { if (left) game.pointerMove(1, x, y); if (turning) { dragged += kotlin.math.abs(x - lastX); game.turnView((x - lastX) * 0.006f); lastX = x } }
+                        PointerEventType.Release -> { if (left && !e.buttons.isPrimaryPressed) { left = false; game.pointerUp(1, x, y) }; if (turning && !e.buttons.isSecondaryPressed) { turning = false; if (dragged < 6f * scale) game.back() } }   // a right click that turned nothing puts away what is open
                         PointerEventType.Scroll -> game.zoomAt(1.12f.pow(c.scrollDelta.y), x, y)
                         PointerEventType.Exit -> if (left) { left = false; game.pointerCancel() }
                     } }

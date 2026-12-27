@@ -43,10 +43,12 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     fun shown(r: Rect) = r.width > 1f && r.height > 1f
     /** The piece of text with these words: the last one put on screen, which is the one on top, or the [nth] from the top of the screen when several are meant. */
     fun on(text: String, nth: Int = -1) = probe.values.filter { it.first == text && shown(it.second) }.let { if (nth < 0) it.lastOrNull() else it.sortedBy { r -> r.second.top }.getOrNull(nth) }
-    fun screen() = probe.values.filter { shown(it.second) }.map { it.first }.distinct().joinToString(" | ").take(700) + " (screen '${nav.screen}', page '${nav.panel}', room ${game.hud.net?.phase}, turn ${game.hud.turn}, battles ${game.hud.battles.size})"
+    fun screen() = probe.values.filter { shown(it.second) }.map { it.first }.filter { !it.startsWith("[") }.distinct().joinToString(" | ").take(700) + " (screen '${nav.screen}', page '${nav.panel}', room ${game.hud.net?.phase}, turn ${game.hud.turn}, battles ${game.hud.battles.size})"
     fun sees(text: String, part: Boolean = false) = probe.values.any { (if (part) text in it.first else it.first == text) && shown(it.second) }
     fun until(what: String, ok: () -> Boolean) { var n = 0; while (!ok() && n++ < 400) { step(1); Thread.sleep(5) }; check(ok()) { File("desktop/out/walk-stopped.png").writeBytes(scene.render(t).encodeToData()!!.bytes); "$what. On screen: ${screen()}" } }
-    fun expect(text: String, what: String, part: Boolean = false) = until("$what: '$text' never came on screen") { sees(text, part) }
+    fun expect(text: String, what: String, part: Boolean = false) { until("$what: '$text' never came on screen") { sees(text, part) }
+        // nothing to press is smaller than a fingertip
+        probe.values.filter { it.first.startsWith("[") && shown(it.second) }.minByOrNull { minOf(it.second.width, it.second.height) }?.let { (name, r) -> check(minOf(r.width, r.height) >= 43.5f * density) { "a button '$name' is only ${r.width / density} by ${r.height / density} dp. On screen: ${screen()}" } } }
     fun gone(text: String, what: String, part: Boolean = false) = until("$what: '$text' stayed on screen") { !sees(text, part) }
     /** Press the button with these words on it. If it is below the fold, scroll to it first, as a player would. */
     fun tap(text: String, nth: Int = -1) { var r = on(text, nth); var n = 0
@@ -68,6 +70,9 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
         while (find() == null && n++ < 14) { scene.sendPointerEvent(PointerEventType.Scroll, Offset(w / 2f, h / 2f), scrollDelta = Offset(0f, 2f)); step(3) }; step(20)
         val at = find()?.second?.center ?: error("there is no '$text' beside '$beside'. On screen: ${screen()}")
         scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); step(1); scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); step(4) }
+    /** Hold a finger on a button that has no words, for as long as it takes to be told its name. */
+    fun hold(name: String) { val at = checkNotNull(on("[$name]")) { "there is no button called '$name'" }.second.center
+        scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); until("holding '$name' does not say what it is") { sees(name) }; File("desktop/out/37-name.png").writeBytes(scene.render(t).encodeToData()!!.bytes); scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); step(4) }
     fun tapMenu() { nav.paused = true; step(4) }
     fun menu() { until("the main menu did not come back") { nav.screen == "menu" && nav.panel == "" && sees("Play against bots") } }
 
@@ -176,6 +181,10 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     tap("Always show health bars"); until("health bars did not switch on") { game.opt.bars }
     check(sees("Shake the view on explosions") && sees("Vibrate on orders")) { "every display setting should be in view without scrolling. On screen: ${screen()}" }
     check(File(host.saveDir, "options.json").readText().contains("\"mini\":true")) { "the settings were not written down" }
+    // swapped for the left hand, what acts is on the left and what picks units on the right, and the words still read the usual way
+    val right = on("Execute turn")!!.second.center.x; tap("Swap sides for the left hand"); until("the sides did not swap") { game.opt.left && on("Execute turn")!!.second.center.x < w / 2 && on("Army")!!.second.center.x > w / 2 }
+    outside(); File("desktop/out/36-left-hand-walk.png").writeBytes(scene.render(t).encodeToData()!!.bytes); hold("Menu"); check(!nav.paused) { "holding the menu button opened the menu as well" }; gone("Menu", "the name of the button stayed")
+    pause(); tap("Settings"); tap("Swap sides for the left hand"); until("the sides did not swap back") { !game.opt.left && on("Execute turn")!!.second.center.x == right }
     tap("Overview map in a corner"); tap("Always show health bars"); tap("Sound"); expect("Music", "the sound settings")
     nav.back(); expect("Resume", "Back did not go up to the menu"); tap("Save and exit"); menu(); tap("Continue"); until("Continue did not bring the battle back") { nav.screen == "play" && game.hud.turn == 2 }
     pause(); tap("Start over"); tap("Tap again"); until("Start over did not start over") { game.hud.turn == 1 && !nav.paused }; pause(); tap("Abandon"); tap("Tap again"); menu(); check(!sees("Continue")) { "an abandoned battle is still offered" }

@@ -20,7 +20,7 @@ You start with 500 energy and your headquarters makes 100 a turn. Every power st
 100 a turn. To take a station, keep a vehicle next to it for two seconds of action. An enemy vehicle
 next to it as well stops the clock. The ring around a station fills as it is being taken.
 
-The number at the top left is what you have left after everything planned this turn.
+The yellow number at the top right is what you have left after everything planned this turn.
 
 ## Building
 
@@ -105,6 +105,7 @@ everyone.
 - **Always show health bars**: over every unit, not only damaged or selected ones.
 - **Overview map in a corner**: the whole map at the bottom left with everything you can see marked on it, stations in
   the colour of whoever holds them, and an outline of what the screen shows. Tap it, or drag on it, to move the view.
+- **Swap sides for the left hand**: mirrors the battle screen, so that Execute and the unit's card are on the left.
 - **Shake the view on explosions** and, on phones, **Vibrate on orders**.
 - **Full screen**, on Linux.
 - **Sound**: master, music and effects.
@@ -128,7 +129,7 @@ be found and picked even when the building hides it.
 | Fire at a tile | Select artillery, tap **Fire at tile**, then a tile inside the red outline |
 | Move a stop of a path | Drag the stop |
 | Pick several units | Tap the dashed box at the bottom left, then draw a box round them |
-| Find vehicles with nothing to do | Tap **without orders** at the top left. Tap again for the next one |
+| Find vehicles with nothing to do | Tap **without orders** above Army. Tap again for the next one |
 | Watch the last turn again | The round arrow beside Undo. **Skip replay** ends it |
 | Play turns faster or slower | **1x** beside the clock, while a turn runs |
 | Stop a unit | Select it and tap the square button on its card. This also halts one still following an order from an earlier turn |
@@ -138,6 +139,7 @@ be found and picked even when the building hides it.
 | Zoom | Pinch |
 | Turn the view | Twist with two fingers. Small twists are ignored |
 | Put the view back | Tap the round compass button at the top right, which appears once the view is turned or zoomed |
+| See what a button without words does | Hold it |
 | Close what is open | The Back button, **Close**, or a tap beside it |
 
 The red outline around a selected unit shows how far its weapon reaches. Tiles you can't see right now are
@@ -146,7 +148,8 @@ dimmed, and enemy units on them are hidden.
 ## Mouse and keyboard (Linux)
 
 The left mouse button does what a finger does: click to select and to give orders, drag from a unit to send
-it, drag the ground to move the view. The wheel zooms and dragging with the right button turns the view.
+it, drag the ground to move the view. The wheel zooms and dragging with the right button turns the view. A right click puts away
+what is open. Rest the pointer on a button without words to see its name and its key.
 
 | Key | Does |
 |---|---|

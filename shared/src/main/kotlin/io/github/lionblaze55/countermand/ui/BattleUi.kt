@@ -19,6 +19,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.Campaign
@@ -39,13 +41,17 @@ import io.github.lionblaze55.countermand.core.game.Item
         board?.invoke()
         // the action's progress along the very top
         if (!s.planning && s.result == "") Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0x59000000)).drawBehind { drawRect(c, size = Size(size.width * bar, size.height)) })
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)) {
-            // the three buttons in the bottom middle sit in the middle if the ones to their right leave room for that, and otherwise as far right as there is room.
-            // The saved groups stand beside Army where they fit, and over it on a narrow screen
-            val middle = minOf((maxWidth - 204.dp) / 2, maxWidth - 272.dp - 204.dp); val roomy = middle > 128.dp + 156.dp; val groups = s.groups.any { it > 0 }; val over = groups && middle < 141.dp + 50.dp * s.groups.count { it > 0 }
+        // everything has its place by "start" and "end", and those two change sides for a left hand
+        CompositionLocalProvider(LocalLayoutDirection provides if (s.opt.left) LayoutDirection.Rtl else LayoutDirection.Ltr) { BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)) {
+            // the three buttons at the bottom stand next to Undo and Execute, all in reach of one thumb, and stay put when the replay button beside them comes and goes.
+            // The other thumb has what picks units. The saved groups stand beside Army where they fit, and over it on a narrow screen
+            val middle = maxWidth - 280.dp - 204.dp; val roomy = middle > 128.dp + 156.dp; val groups = s.groups.any { it > 0 }; val over = groups && middle < 141.dp + 50.dp * s.groups.count { it > 0 }
+            // vehicles with nothing to do are asked for every turn, so that button is down there too, unless a low screen is full already
+            val below = s.guide == "" && !(s.opt.mini && over && maxHeight < 356.dp); val high = 1 + (if (over) 1 else 0) + (if (below) 1 else 0)
+            val idle: @Composable () -> Unit = { if (s.planning && s.idle > 0) TextBtn("${s.idle} without orders", size = 14f, minHeight = tap, sound = null) { host.game { it.nextIdle() } } }
             // top left: the turn, and who is still in
-            Row(Modifier.align(Alignment.TopStart).height(tap).panel().padding(horizontal = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Column(verticalArrangement = Arrangement.Center) { Txt("Turn ${s.turn}", 16f, bold = true, lineHeight = 1.15f); Txt(s.phase.uppercase(), 11.5f, Look.Dim, spacing = 1f, lineHeight = 1.15f) }
+            Ltr { Row(Modifier.align(Alignment.TopStart).height(tap).panel().padding(horizontal = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.Center) { Txt("Turn ${s.turn}", 16f, bold = true, lineHeight = 1.15f); Txt(s.phase.uppercase(), 12f, Look.Dim, spacing = 1f, lineHeight = 1.15f) }
                 Box(Modifier.width(1.dp).height(22.dp).background(Look.Line))
                 // the sides: with two, by name; with more, a square each and how many are left
                 Row(horizontalArrangement = Arrangement.spacedBy(if (s.players.size <= 2) 10.dp else 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -55,21 +61,21 @@ import io.github.lionblaze55.countermand.core.game.Item
                     }
                     if (s.players.size > 2) Txt("${s.players.count { it.alive }} of ${s.players.size} left", 13f, Look.Dim, modifier = Modifier.padding(start = 4.dp))
                 }
-            }
+            } }
             // under it: vehicles that have nothing to do, and with other people about, ways to tell them something
             if (s.guide == "" && s.result == "") Column(Modifier.align(Alignment.TopStart).padding(top = tap + 6.dp), Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (s.planning && s.idle > 0) TextBtn("${s.idle} without orders", size = 13f, minHeight = 40.dp, sound = null) { host.game { it.nextIdle() } }
-                    if (room != null) IconBtn(Icons.CHAT, "Say something", size = 40.dp, glyph = 19.dp) { typed = ""; saying = true }
-                    if (s.allies) IconBtn(Icons.MARK, "Mark a spot for allies", size = 40.dp, glyph = 20.dp, on = s.marking) { host.game { it.mark() } } }
-                for ((who, text) in s.chat) Row(Modifier.widthIn(max = 280.dp).panel(Look.small).padding(horizontal = 10.dp, vertical = 5.dp), Arrangement.spacedBy(7.dp)) { Txt(who, 13f, c, bold = true, lines = 1); Txt(text, 13f, lineHeight = 1.25f) }
+                    if (!below) idle()
+                    if (room != null) IconBtn(Icons.CHAT, "Say something", size = 46.dp, glyph = 21.dp) { typed = ""; saying = true }
+                    if (s.allies) IconBtn(Icons.MARK, "Mark a spot for allies", key = "M", size = 46.dp, glyph = 22.dp, on = s.marking) { host.game { it.mark() } } }
+                for ((who, text) in s.chat) Ltr { Row(Modifier.widthIn(max = 280.dp).panel(Look.small).padding(horizontal = 10.dp, vertical = 5.dp), Arrangement.spacedBy(7.dp)) { Txt(who, 13f, c, bold = true, lines = 1); Txt(text, 13f, lineHeight = 1.25f) } }
             }
             // top right: energy, the clock, a way back to the starting view, the menu
             Row(Modifier.align(Alignment.TopEnd), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                if (s.viewMoved && (roomy || s.phase == "Planning")) IconBtn(Icons.NORTH, "Reset view") { host.game { it.resetView() } }
+                if (s.viewMoved && (roomy || s.phase == "Planning")) IconBtn(Icons.NORTH, "Put the view back", key = "R") { host.game { it.resetView() } }
                 val run = s.phase == "Combat" || s.phase == "Replay"; val timed = !run && s.planLeft >= 0   // while planning against a timer, the clock counts that down instead
                 val t = if (run) s.clock.coerceAtLeast(0f) else if (timed) s.planLeft.toFloat() else s.length
-                Row(Modifier.height(tap).panel().padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Ltr { Row(Modifier.height(tap).panel().padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Icon(Icons.BOLT, 18.dp, Look.Energy, filled = true); Txt("${s.energy}", 21f, Look.Energy, bold = true, lineHeight = 1f); Txt("+${s.income}", 13.5f, Look.Ok, lineHeight = 1f)
                     Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(Look.Line))
                     Row(Modifier.widthIn(min = 48.dp), Arrangement.Center, Alignment.CenterVertically) {
@@ -78,45 +84,45 @@ import io.github.lionblaze55.countermand.core.game.Item
                         else { Txt("%02d".format(t.toInt()), 21f, if (run) c else Look.Ink, bold = true, lineHeight = 1f)
                             Txt("%02d".format(((t * 100).toInt() % 100)), 13f, Look.Dim, bold = true, lineHeight = 1f, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)) }
                     }
-                }
+                } }
                 if (run) TextBtn(if (s.opt.speed == 0.5f && room == null) "0.5x" else if (s.opt.speed == 2f) "2x" else "1x", minHeight = tap, sound = null) { host.game { it.nextSpeed() } }
-                IconBtn(Icons.MENU, "Menu") { nav.paused = true }
+                IconBtn(Icons.MENU, "Menu", key = "Esc") { nav.paused = true }
             }
             // a line about what to do, under the top row
             // a guided mission says what to do next, unless something more pressing is being said
             // it sits down the left side, clear of the middle of the board where the tapping happens
-            if (s.guide != "" && s.hint == "") Column(Modifier.align(Alignment.TopStart).padding(top = tap + 10.dp).width(292.dp).panel(Look.shape).padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(3.dp)) {
-                Txt("Step ${s.guideAt}", 12f, c, bold = true); Txt(s.guide, 14f, lineHeight = 1.3f) }
+            if (s.guide != "" && s.hint == "") Ltr { Column(Modifier.align(Alignment.TopStart).padding(top = tap + 10.dp).width(292.dp).panel(Look.shape).padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(3.dp)) {
+                Txt("Step ${s.guideAt}", 12f, c, bold = true); Txt(s.guide, 14f, lineHeight = 1.3f) } }
             // it is centred in what is left between the buttons on the left and whatever is open on the right
             // on a narrow screen that is too little, and it goes under the buttons on the left instead
             val side = s.menuKind != "" || (s.sel != null && !s.boxing); val left = if (side || !roomy) 170.dp else 0.dp
             val wait = room != null && s.result == "" && (room.looking || room.missing.isNotEmpty())
-            Column(Modifier.align(Alignment.TopStart).fillMaxWidth().then(if (side && !roomy) Modifier.padding(top = tap + 56.dp, end = 300.dp) else Modifier.padding(top = tap + 10.dp, start = left, end = if (side) 300.dp else 0.dp)), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+            Column(Modifier.align(Alignment.TopStart).fillMaxWidth().then(if (side && !roomy) Modifier.padding(top = tap + 56.dp, end = 310.dp) else Modifier.padding(top = tap + 10.dp, start = left, end = if (side) 310.dp else 0.dp)), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                 // somebody is not here: say so, with a way to go on without them
                 if (wait) Row(Modifier.panel(Look.shape).padding(start = 18.dp, end = if (room!!.looking) 18.dp else 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Txt(if (room.looking) room.note.ifEmpty { "Looking for the other players" } else (if (s.phase == "Waiting") "Your orders are in. " else "") + "Waiting for ${room.missing.joinToString(" and ")}", 14.5f, modifier = Modifier.padding(vertical = 10.dp))
                     if (!room.looking) QuietBtn(if (room.missing.size == 1) "Keep playing with a bot" else "Keep playing with bots", c) { host.game { g -> g.net { it.playOn() } } } }
                 if (s.hint != "" && !(wait && s.phase == "Waiting")) Txt(s.hint, 14.5f, if (s.alert) Look.Energy else Look.Ink, center = true, modifier = Modifier.widthIn(max = 420.dp).panel(Look.shape).padding(horizontal = 18.dp, vertical = 8.dp)) }
 
-            // bottom middle: what to spend energy on
-            if (s.planning) Row(Modifier.align(Alignment.BottomStart).padding(start = middle).height(50.dp).panel()) {
+            // beside those in the corner: what to spend energy on
+            if (s.planning) Box(Modifier.align(Alignment.BottomStart).padding(start = middle)) { Ltr { Row(Modifier.height(50.dp).panel()) {
                 Seg(Icons.BUILD, if (s.factory) "Vehicles" else "Build", s.menuKind == "build" || s.menuKind == "vehicles", true) { host.game { it.build() } }
                 Seg(Icons.UP, "Upgrade", s.menuKind == "upgrades", s.canUpgrade, sound = null) { host.game { it.upgrades() } }
                 Seg(Icons.SPECIAL, "Special", s.specialOn, s.canSpecial, sound = null) { host.game { it.special() } }
-            }
-            // bottom right: take back, and go
+            } } }
+            // bottom right: take back, and go. Execute stands a little apart, because it can't be taken back
             Row(Modifier.align(Alignment.BottomEnd), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                if (s.planning && s.canReplay) IconBtn(Icons.REPLAY, "Watch the last turn again", size = 50.dp, glyph = 24.dp) { host.game { it.replayTurn() } }
-                if (s.planning) IconBtn(Icons.UNDO, "Undo", enabled = s.canUndo, size = 50.dp, glyph = 24.dp) { host.game { it.undo() } }
+                if (s.planning && s.canReplay) IconBtn(Icons.REPLAY, "Watch the last turn again", key = "L", size = 50.dp, glyph = 24.dp) { host.game { it.replayTurn() } }
+                if (s.planning) IconBtn(Icons.UNDO, "Undo", key = "Z", enabled = s.canUndo, size = 50.dp, glyph = 24.dp) { host.game { it.undo() } }
                 if (s.phase == "Replay") TextBtn("Skip replay", minHeight = 50.dp) { host.game { it.stopReplay() } }
                 else if (s.phase == "Waiting") TextBtn("Change orders", minHeight = 50.dp, sound = null) { host.game { it.changeOrders() } }
-                else Btn(Modifier.height(50.dp), enabled = s.planning, main = true, pad = PaddingValues(start = if (s.planning) 14.dp else 18.dp, end = 18.dp), sound = null, onClick = { host.game { it.execute() } }) {
+                else { if (s.planning) Spacer(Modifier.width(4.dp)); Btn(Modifier.height(50.dp), enabled = s.planning, main = true, pad = PaddingValues(start = if (s.planning) 14.dp else 18.dp, end = 18.dp), sound = null, onClick = { host.game { it.execute() } }) {
                     if (s.planning) { Icon(Icons.PLAY, 18.dp, Color(0xFF04121E), filled = true); Spacer(Modifier.width(9.dp)) }
                     Txt(if (s.planning) "Execute turn" else s.phase, 16f, if (s.planning) Color(0xFF04121E) else Color(0xFF7F93A6), bold = true)
-                }
+                } }
             }
-            // the selected unit, down the right-hand side where the lists open too, so that the middle of the board stays clear
-            s.sel?.let { u -> if (s.menuKind == "" && !s.boxing && s.result == "") Column(Modifier.align(Alignment.TopEnd).padding(top = tap + 10.dp).width(290.dp).panel().padding(9.dp), Arrangement.spacedBy(7.dp)) {
+            // the selected unit, over the corner buttons where the lists open too: the middle of the board stays clear, and on a tall screen what it offers is still in reach
+            s.sel?.let { u -> if (s.menuKind == "" && !s.boxing && s.result == "") Ltr { Column(Modifier.align(Alignment.BottomEnd).padding(top = tap + 8.dp, bottom = 58.dp).width(300.dp).panel().padding(9.dp), Arrangement.spacedBy(7.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Portrait(host, u.kind, 52, 43)
                     Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
                         Txt(u.name, 15f, bold = true, lines = 1, lineHeight = 1.15f)
@@ -125,36 +131,37 @@ import io.github.lionblaze55.countermand.core.game.Item
                         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(1.dp)).background(Color(0x80000000))) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth(u.health).clip(RoundedCornerShape(1.dp)).background(Look.Ok))
                             if (u.shield >= 0) Box(Modifier.height(3.dp).fillMaxWidth(u.shield.coerceIn(0f, 1f)).background(Look.Shield)) } }
-                    if (s.hasOrder && s.planning) IconBtn(Icons.STOP, "Stop", size = 38.dp, glyph = 18.dp) { host.game { it.stop() } }
-                    IconBtn(Icons.X, "Close", size = 38.dp, glyph = 17.dp) { host.game { it.deselect() } } }
+                    if (s.hasOrder && s.planning) IconBtn(Icons.STOP, "Stop", key = "Del", size = 44.dp, glyph = 20.dp) { host.game { it.stop() } }
+                    IconBtn(Icons.X, "Close", key = "Esc", size = 44.dp, glyph = 18.dp) { host.game { it.deselect() } } }
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { for ((k, v) in u.chips) Row(verticalAlignment = Alignment.Bottom) { Txt(k, Type.Tiny, Look.Dim, modifier = Modifier.padding(end = 4.dp, bottom = 1.dp)); Txt(v, 14f, bold = true, lineHeight = 1.2f) } }
                 // what it can be told besides where to go: fire at a place, add stops to its path, or pick all of its kind
                 if (s.canFire || s.picked > 0) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (s.canFire) TextBtn("Fire at tile", on = s.fireOn, size = 13.5f, minHeight = 40.dp, sound = null) { host.game { it.fireAtTile() } }
-                    if (s.picked > 0) TextBtn(if (s.stops > 1) "Stops: ${s.stops}" else "Stops", on = s.adding, size = 13.5f, minHeight = 40.dp, sound = null) { host.game { it.addStop() } }
-                    if (s.ofKind > 1) TextBtn("All ${s.ofKind}", on = s.picked == s.ofKind && s.picked > 1, size = 13.5f, minHeight = 40.dp, sound = null) { host.game { it.selectKind() } } }
-                if (s.picked > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Save as group", Type.Small, Look.Dim, modifier = Modifier.weight(1f)); for (i in 0 until 3) TextBtn("${i + 1}", size = 13.5f, minHeight = 40.dp, sound = null) { host.game { it.saveGroup(i) } } }
-            } }
+                    if (s.canFire) TextBtn("Fire at tile", on = s.fireOn, size = 14f, minHeight = 44.dp, sound = null) { host.game { it.fireAtTile() } }
+                    if (s.picked > 0) TextBtn(if (s.stops > 1) "Stops: ${s.stops}" else "Stops", on = s.adding, size = 14f, minHeight = 44.dp, sound = null) { host.game { it.addStop() } }
+                    if (s.ofKind > 1) TextBtn("All ${s.ofKind}", on = s.picked == s.ofKind && s.picked > 1, size = 14f, minHeight = 44.dp, sound = null) { host.game { it.selectKind() } } }
+                if (s.picked > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Save as group", Type.Small, Look.Dim, modifier = Modifier.weight(1f)); for (i in 0 until 3) TextBtn("${i + 1}", size = 14f, minHeight = 44.dp, sound = null) { host.game { it.saveGroup(i) } } }
+            } } }
             // the overview map, if it is switched on: above the bottom-left buttons. A tap on it moves the view there
             if (s.opt.mini && (roomy || !side || (s.hint == "" && !wait)) && s.result == "" && s.menuKind == "" && s.guide == "") Data.map(s.mapId).let { m ->
-                MapPicture(m, Modifier.align(Alignment.BottomStart).padding(bottom = (tap + 8.dp) * (if (over && s.planning) 2 else 1)).size(136.dp, (136f * ((m.h - 1) * 0.866f + 1) / (m.w + 0.5f)).coerceIn(60f, 130f).dp).panel(Look.small).padding(3.dp), s.dots, s) { x, y -> host.game { it.lookAt(x, y) } } }
+                MapPicture(m, Modifier.align(Alignment.BottomStart).padding(bottom = (tap + 8.dp) * (if (s.planning) high else 1)).size(136.dp, (136f * ((m.h - 1) * 0.866f + 1) / (m.w + 0.5f)).coerceIn(60f, 130f).dp).panel(Look.small).padding(3.dp), s.dots, s) { x, y -> host.game { it.lookAt(x, y) } } }
             // bottom left: every fighting vehicle at once, and the groups that have been saved
-            if (s.planning && s.result == "" && s.menuKind == "") {
-                val saved: @Composable () -> Unit = { s.groups.forEachIndexed { i, n -> if (n > 0) Btn(minHeight = tap, pad = PaddingValues(horizontal = 14.dp), sound = null, onClick = { host.game { it.pickGroup(i) } }) { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("${i + 1}", 15f, bold = true); Txt("$n", 12f, Look.Dim) } } } }
+            if (s.planning && s.result == "") {
+                val saved: @Composable () -> Unit = { Ltr { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.groups.forEachIndexed { i, n -> if (n > 0) Btn(minHeight = tap, pad = PaddingValues(horizontal = 14.dp), sound = null, onClick = { host.game { it.pickGroup(i) } }) { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("${i + 1}", 15f, bold = true); Txt("$n", 12f, Look.Dim) } } } } } }
                 Column(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(8.dp)) {
-                    if (over) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { saved() }
+                    if (below) idle()
+                    if (over) saved()
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextBtn("Army", minHeight = tap, sound = null) { host.game { it.selectArmy() } }
-                        IconBtn(Icons.BOX, "Pick by drawing a box", on = s.boxing) { host.game { it.boxSelect() } }
+                        IconBtn(Icons.BOX, "Pick by drawing a box", key = "X", on = s.boxing) { host.game { it.boxSelect() } }
                         if (!over) saved() }
                 }
             }
             // the list a button opened, down the right-hand side
-            if (s.menuKind != "") Column(Modifier.align(Alignment.TopEnd).padding(top = tap + 10.dp, bottom = 66.dp).width(290.dp).panel().padding(10.dp), Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt(s.menuTitle, 17f, bold = true); IconBtn(Icons.X, "Close", size = 42.dp, glyph = 18.dp) { host.game { it.closeMenu() } } }
+            if (s.menuKind != "") Ltr { Column(Modifier.align(Alignment.BottomEnd).padding(top = tap + 8.dp, bottom = 58.dp).width(300.dp).panel().padding(10.dp), Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt(s.menuTitle, 17f, bold = true); IconBtn(Icons.X, "Close", key = "Esc", size = 46.dp, glyph = 18.dp) { host.game { it.closeMenu() } } }
                 Column(Modifier.clip(Look.shape).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { if (s.menuKind == "vehicles") Txt("Drag from the factory to where new vehicles should go.", Type.Small, Look.Dim, lineHeight = 1.3f, modifier = Modifier.padding(horizontal = 8.dp)); for (it in s.menu) Card(host, it, s.menuKind != "upgrades") { id -> host.game { g -> g.choose(id) } } }
-            }
-        }
+            } }
+        } }
         // the menu, and the pages behind it, which are the main menu's own. A tap outside any of them goes back to the battle
         // a battle can end while the menu is open, when other people's turn plays on behind it
         LaunchedEffect(s.result) { if (s.result != "") { nav.panel = ""; nav.paused = false } }
@@ -199,7 +206,7 @@ import io.github.lionblaze55.countermand.core.game.Item
 @Composable private fun Seg(icon: String, text: String, on: Boolean, enabled: Boolean, sound: String? = "click", onClick: () -> Unit) {
     val play = LocalSound.current; val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val c = LocalAccent.current; val ink = if (!enabled) Color(0xFF55677A) else if (on) Color.White else Look.Ink
     Box(Modifier.width(68.dp).fillMaxHeight().background(if (on) c.copy(alpha = 0.2f) else if (down && enabled) Look.ButtonDown else Color.Transparent).clickable(src, null) { if (sound != null) play(sound); onClick() }) {
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Icon(icon, 22.dp, ink); Txt(text, 11.5f, ink, bold = true, lineHeight = 1.1f) }
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) { Icon(icon, 22.dp, ink); Txt(text, 12f, ink, bold = true, lineHeight = 1.1f) }
         if (on) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(c))
     }
 }

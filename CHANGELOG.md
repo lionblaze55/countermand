@@ -15,6 +15,15 @@ New in a battle
 - The overview map shows who holds each station, what you can't see, and the part that is on the screen. Drag on it to
   look around.
 
+Easier on the hands
+- **Bigger buttons** everywhere: nothing to press is smaller than a fingertip.
+- **Everything you use each turn is in reach of your thumbs**, on tablets too. Build, Upgrade and Special stand beside
+  Execute, the card of a unit and the lists open just above them, and "without orders" is next to Army.
+- **Swap sides for the left hand**, in Settings, mirrors the whole battle screen.
+- **Hold a button that has no words** to see its name. With a mouse, rest on it: the name comes with its key.
+- With a mouse, a right click puts away what is open.
+- Execute turn stands a little apart from Undo, so that a slip does not end your turn.
+
 Clearer menus
 - **On this device** opens a page of its own that starts with two players.
 - Each base is set to Player, Bot or Nobody directly, with the bot's level beside it. Team buttons are only there with

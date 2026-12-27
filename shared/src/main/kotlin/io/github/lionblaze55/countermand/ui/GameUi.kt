@@ -153,8 +153,8 @@ interface UpdateView {
     val s = h ?: return
     // text keeps its size whatever the phone's own font-size setting says: these screens are laid out to fit, and bigger text would push their buttons off the bottom
     // and on a tablet or a big window everything grows with the space there is, up to 1.4 times, instead of sitting small in the middle of it
-    var space by remember { mutableStateOf(IntSize.Zero) }; val dp = LocalDensity.current.density; val grow = if (space == IntSize.Zero) 1f else minOf(space.width / dp / 860f, space.height / dp / 440f).coerceIn(1f, 1.4f)
-    Box(Modifier.fillMaxSize().onSizeChanged { space = it }) { CompositionLocalProvider(LocalDensity provides Density(dp * grow, 1f), LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound, LocalNav provides nav) {
+    val names = remember { mutableStateOf<Name?>(null) }; var space by remember { mutableStateOf(IntSize.Zero) }; val dp = LocalDensity.current.density; val grow = if (space == IntSize.Zero) 1f else minOf(space.width / dp / 860f, space.height / dp / 440f).coerceIn(1f, 1.4f)
+    Box(Modifier.fillMaxSize().onSizeChanged { space = it }) { CompositionLocalProvider(LocalDensity provides Density(dp * grow, 1f), LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound, LocalNav provides nav, LocalName provides names) {
         // the device is told the graphics level whenever it changes, whoever changed it: the player, or the game because frames were slow
         LaunchedEffect(s.opt.quality) { host.graphics(s.opt.quality) }
         // a multiplayer battle starts when the host says so, and everyone in the room goes to it from the lobby
@@ -171,6 +171,7 @@ interface UpdateView {
                 test = { host.game { it.newMatch("u_edit", "normal", Rules()) }; nav.testing = true; nav.screen = "play" }) }
             else -> { BattleScreen(host, nav, s, bar, cleared.value, { cleared.value = it; host.cleared = it }, leave, play, board); UpdateDialog(host) }
         }
+        NameTag(names)
     } }
 }
 
@@ -208,7 +209,7 @@ interface UpdateView {
                     Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Txt(m.name, Type.Head, if (open) Look.Ink else Look.Dim, bold = true, lines = 1); if (i < cleared) Txt("won", Type.Small, Look.Ok) }
                         Txt(if (open) m.brief else "Win mission $i to open this one.", Type.Small, Look.Dim, lineHeight = 1.3f) }
-                    if (open) { if (i < cleared) QuietBtn("Again", sound = "execute") { play(m) } else TextBtn("Play", main = true, minHeight = 42.dp, sound = "execute") { play(m) } }
+                    if (open) { if (i < cleared) QuietBtn("Again", sound = "execute") { play(m) } else TextBtn("Play", main = true, minHeight = 46.dp, sound = "execute") { play(m) } }
                 } }
         }
         "editor" -> EditorList(host, close, openEdit)
@@ -265,16 +266,16 @@ internal fun String.cap() = replaceFirstChar { it.uppercase() }
     // whoever may not change them is shown what they are
     fun <T> on(f: (T) -> Rules): ((T) -> Unit)? = change?.let { c -> { x: T -> c(f(x)) } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
-        Over("Action each turn") { Choice(listOf(3.0 to "3 s", 5.0 to "5 s", 8.0 to "8 s", 10.0 to "10 s"), rules.len, height = 38.dp, set = on { rules.copy(len = it) }) }
-        Over("Time to plan") { Choice(listOf(0 to "Unlimited", 30 to "30 s", 60 to "60 s", 90 to "90 s", 120 to "2 min"), rules.plan, height = 38.dp, set = on { rules.copy(plan = it) }) } }
+        Over("Action each turn") { Choice(listOf(3.0 to "3 s", 5.0 to "5 s", 8.0 to "8 s", 10.0 to "10 s"), rules.len, height = 42.dp, set = on { rules.copy(len = it) }) }
+        Over("Time to plan") { Choice(listOf(0 to "Unlimited", 30 to "30 s", 60 to "60 s", 90 to "90 s", 120 to "2 min"), rules.plan, height = 42.dp, set = on { rules.copy(plan = it) }) } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
-        Over("Starting energy") { Choice(listOf(300 to "300", 500 to "500", 750 to "750", 1000 to "1000", 2000 to "2000"), rules.start, height = 38.dp, set = on { rules.copy(start = it) }) }
+        Over("Starting energy") { Choice(listOf(300 to "300", 500 to "500", 750 to "750", 1000 to "1000", 2000 to "2000"), rules.start, height = 42.dp, set = on { rules.copy(start = it) }) }
         Row(Modifier.weight(1f), Arrangement.spacedBy(14.dp)) {
-            Over("Orbital strikes") { Choice(listOf(true to "On", false to "Off"), rules.orbital, height = 38.dp, set = on { rules.copy(orbital = it) }) }
-            Over("Siege from turn 26") { Choice(listOf(true to "On", false to "Off"), rules.siege, height = 38.dp, set = on { rules.copy(siege = it) }) } } }
+            Over("Orbital strikes") { Choice(listOf(true to "On", false to "Off"), rules.orbital, height = 42.dp, set = on { rules.copy(orbital = it) }) }
+            Over("Siege from turn 26") { Choice(listOf(true to "On", false to "Off"), rules.siege, height = 42.dp, set = on { rules.copy(siege = it) }) } } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
-        Over("Energy a turn") { Choice(listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.base, height = 38.dp, set = on { rules.copy(base = it) }) }
-        Over("Energy a station") { Choice(listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.node, height = 38.dp, set = on { rules.copy(node = it) }) } }
+        Over("Energy a turn") { Choice(listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.base, height = 42.dp, set = on { rules.copy(base = it) }) }
+        Over("Energy a station") { Choice(listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.node, height = 42.dp, set = on { rules.copy(node = it) }) } }
     if (change != null && rules != Rules()) Row { QuietBtn("Back to the standard game") { change(Rules()) } }
 }
 

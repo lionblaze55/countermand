@@ -82,8 +82,8 @@ class MapEditTest {
     }
 
     @Test fun settingsAreReadBackAsTheyWereWritten() {
-        val f = java.io.File.createTempFile("options", ".json"); f.writeText("""{"quality":0,"auto":false,"bars":true,"mini":true,"shake":false,"haptic":false}""")
-        assertEquals(io.github.lionblaze55.countermand.core.game.Options(0, false, true, true, false, false), io.github.lionblaze55.countermand.core.game.Options.read(f))
+        val f = java.io.File.createTempFile("options", ".json"); f.writeText("""{"quality":0,"auto":false,"bars":true,"mini":true,"shake":false,"haptic":false,"left":true}""")
+        assertEquals(io.github.lionblaze55.countermand.core.game.Options(0, false, true, true, false, false, left = true), io.github.lionblaze55.countermand.core.game.Options.read(f))
         f.writeText("""{"quality":9}"""); assertEquals(io.github.lionblaze55.countermand.core.game.Options(2), io.github.lionblaze55.countermand.core.game.Options.read(f))
         f.writeText("nonsense"); assertEquals(null, io.github.lionblaze55.countermand.core.game.Options.read(f))
     }
