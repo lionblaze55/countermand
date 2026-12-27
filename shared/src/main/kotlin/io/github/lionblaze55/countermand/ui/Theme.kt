@@ -24,6 +24,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -63,9 +65,17 @@ val LocalTap = compositionLocalOf { 46.dp }
 /** Plays a sound effect by name: every button clicks. */
 val LocalSound = staticCompositionLocalOf<(String) -> Unit> { {} }
 
-@Composable fun Txt(text: String, size: Float = 15f, color: Color = Look.Ink, bold: Boolean = false, modifier: Modifier = Modifier, center: Boolean = false, lines: Int = Int.MAX_VALUE, spacing: Float = 0f, lineHeight: Float = 1.25f) =
-    BasicText(text, modifier, TextStyle(color = color, fontSize = size.sp, fontFamily = LocalFont.current, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, textAlign = if (center) TextAlign.Center else TextAlign.Start,
+/** For the checks only: every piece of text on screen and where it is, so that a check can find a button by its words and press it the way a finger would,
+ *  and can tell whether the screen really changed. Nothing is given here in the real game, and then none of it happens. */
+val LocalProbe = staticCompositionLocalOf<MutableMap<Any, Pair<String, androidx.compose.ui.geometry.Rect>>?> { null }
+
+@Composable fun Txt(text: String, size: Float = 15f, color: Color = Look.Ink, bold: Boolean = false, modifier: Modifier = Modifier, center: Boolean = false, lines: Int = Int.MAX_VALUE, spacing: Float = 0f, lineHeight: Float = 1.25f) {
+    val probe = LocalProbe.current
+    val m = if (probe == null) modifier else { val key = remember { Any() }; DisposableEffect(key) { onDispose { probe.remove(key) } }; SideEffect { probe[key]?.let { probe[key] = text to it.second } }
+        modifier.onGloballyPositioned { probe[key] = text to it.boundsInRoot() } }
+    BasicText(text, m, TextStyle(color = color, fontSize = size.sp, fontFamily = LocalFont.current, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, textAlign = if (center) TextAlign.Center else TextAlign.Start,
         letterSpacing = spacing.sp, lineHeight = (size * lineHeight).sp), maxLines = lines, overflow = TextOverflow.Ellipsis)
+}
 
 /** A flat dark panel. */
 fun Modifier.panel(shape: Shape = Look.shape) = this.clip(shape).background(Look.Panel).border(1.dp, Look.Line, shape)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.1.2
+
+- **Hosting and joining open the room at once.** Pressing Host or Join did nothing you could see until you
+  left the Multiplayer screen and opened it again: the room was there, but the screen was not looking. The
+  same fault kept the list of battles on your network from filling in while it was open. Both are fixed.
+- The Multiplayer screen fits on one phone screen: internet and local network are two rows, each with
+  **Host** and **Join**, with nothing below the fold.
+- In a room, the code or address, the tabs and the connection stay in view while the list under them
+  scrolls. The same goes for the tabs when setting up a battle against bots.
+- A new check walks through every screen the way a player does, pressing the real buttons on one set of
+  screens kept open from start to finish, and fails if a press does not change what is in front of the
+  player. The pictures used until now were each drawn fresh, which is why this fault got through.
+
 ## 3.1.1
 
 - **Rejoin.** If the game is closed in the middle of a multiplayer battle, by mistake or by a crash, Multiplayer

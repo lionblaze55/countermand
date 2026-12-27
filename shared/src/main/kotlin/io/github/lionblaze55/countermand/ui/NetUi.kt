@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.NetHud
+import io.github.lionblaze55.countermand.core.game.NetLast
 import io.github.lionblaze55.countermand.core.sim.Rules
 
 /**
@@ -19,8 +20,9 @@ import io.github.lionblaze55.countermand.core.sim.Rules
  * Once this device is in a room, the room's lobby takes the panel over until the battle starts.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun MultiPanel(host: Host, hud: Hud?, rules: MutableState<Rules>, close: () -> Unit) {
-    val room = hud?.net
+@Composable internal fun MultiPanel(host: Host, room: NetHud?, found: List<Pair<String, String>>, last: NetLast?, rules: MutableState<Rules>, close: () -> Unit) {
+    // [room], [found] and [last] are handed down afresh whenever they change, so that the room opens the moment there is one and fills as players arrive. Read from the game here
+    // instead, they would only be looked at when something else redrew this panel: that was the fault where Host did nothing until the panel was left and opened again.
     var view by remember { mutableStateOf("") }   // "", "name", "code", "lan", "address"
     var name by remember { mutableStateOf(host.playerName.ifEmpty { "Player" }) }; var typed by remember { mutableStateOf("") }
     DisposableEffect(Unit) { onDispose { host.game { it.scanLan(false) } } }
@@ -31,7 +33,6 @@ import io.github.lionblaze55.countermand.core.sim.Rules
             Typing("Room code", typed.chunked(3).joinToString(" "), 24f, 3f); Txt("Six characters. The host sees them at the top of their room.", 13f, Look.Dim); Keys(typed, 6, KeyRows.CODE) { typed = it } }
         "lan" -> Dialog(560, footer = { TextBtn("Back") { host.game { it.scanLan(false) }; view = "" }; TextBtn("Type an address") { typed = ""; view = "address" } }) {
             Txt("Join on this network", 20f, bold = true)
-            val found = hud?.found ?: emptyList()
             if (found.isEmpty()) Txt("Looking for battles on this network. The host must have chosen Host on this network, and both devices must be on the same Wi-Fi or cable network. If nothing shows up, type the address on the host\'s screen.", 13.5f, Look.Dim)
             for ((address, who) in found) Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Txt(who, 15.5f, bold = true, lines = 1); Txt(address, 12.5f, Look.Dim) }
@@ -40,21 +41,20 @@ import io.github.lionblaze55.countermand.core.sim.Rules
         "address" -> Dialog(480, footer = { TextBtn("Back") { view = "lan" }; TextBtn("Join", main = true, enabled = typed.count { it == '.' } == 3 && typed.last() != '.', sound = "execute") { val a = typed; val n = name; host.game { it.joinRoom("lan", n, a) } } }) {
             Typing("Address", typed); Txt("It is at the top of the host\'s room, like 192.168.1.20", 13f, Look.Dim); Keys(typed, 15, KeyRows.ADDRESS) { typed = it } }
         else -> Dialog(600, footer = { TextBtn("Back") { close() } }) {
-            Txt("Multiplayer", 22f, bold = true)
+            // everything on one screen of a phone held sideways: nothing to host or join with is below the fold
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Txt("Multiplayer", 22f, bold = true, modifier = Modifier.weight(1f))
+                Txt("Playing as", 13f, Look.Dim); Txt(name, 15.5f, bold = true, lines = 1); TextBtn("Change name", size = 13.5f, minHeight = 38.dp) { typed = name; view = "name" } }
             // the battle this device was in when the game was last closed, if it was not left on purpose
-            hud?.last?.let { l -> Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).border(1.dp, LocalAccent.current, Look.small).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            last?.let { l -> Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).border(1.dp, LocalAccent.current, Look.small).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Txt("Your last battle may still be going", 15.5f, bold = true, lines = 1)
-                    Txt((if (l.kind == "code") "Room ${l.info.chunked(3).joinToString(" ")}" else if (l.host) "On this network" else "On this network, at ${l.info}") + (if (l.host) ". You were the host: the others rejoin once you are back." else "."), 12.5f, Look.Dim) }
+                    Txt((if (l.kind == "code") "Room ${l.info.chunked(3).joinToString(" ")}" else if (l.host) "On this network" else "On this network, at ${l.info}") + (if (l.host) ". You were the host; the others rejoin after you." else "."), 12.5f, Look.Dim) }
                 TextBtn("Disconnect", minHeight = 42.dp) { host.game { it.forgetRoom() } }
                 TextBtn("Rejoin", main = true, minHeight = 42.dp, sound = "execute") { host.game { it.rejoin() } } } }
-            Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Txt("Your name", 12.5f, Look.Dim); Txt(name, 16f, bold = true, lines = 1) }; TextBtn("Change", minHeight = 42.dp) { typed = name; view = "name" } }
-            Section("Over the internet")
-            Txt("One player hosts and reads the room code out; the others join with it. Nothing to set up: the code is all it takes.", 13.5f, Look.Dim)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextBtn("Host with a room code", Modifier.weight(1f), main = true, sound = "execute") { val n = name; host.game { it.hostRoom("code", n) } }; TextBtn("Join with a code", Modifier.weight(1f)) { typed = ""; view = "code" } }
-            Section("On this network")
-            Txt("For devices on the same Wi-Fi or cable network. Works without the internet.", 13.5f, Look.Dim)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextBtn("Host on this network", Modifier.weight(1f), sound = "execute") { val n = name; host.game { it.hostRoom("lan", n) } }; TextBtn("Join on this network", Modifier.weight(1f)) { host.game { it.scanLan(true) }; view = "lan" } }
+            @Composable fun way(title: String, how: String, hostIt: () -> Unit, joinIt: () -> Unit) = Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 14.dp, end = 8.dp, top = 5.dp, bottom = 5.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Txt(title, 15.5f, bold = true, lines = 1); Txt(how, 12.5f, Look.Dim, lines = 1) }
+                TextBtn("Host", main = true, minHeight = 42.dp, sound = "execute") { hostIt() }; TextBtn("Join", minHeight = 42.dp) { joinIt() } }
+            way("Over the internet", "A six-character room code. Nothing to set up.", { val n = name; host.game { it.hostRoom("code", n) } }) { typed = ""; view = "code" }
+            way("On this network", "Same Wi-Fi or cable network. No internet needed.", { val n = name; host.game { it.hostRoom("lan", n) } }) { host.game { it.scanLan(true) }; view = "lan" }
         }
     }
 }
@@ -70,7 +70,8 @@ import io.github.lionblaze55.countermand.core.sim.Rules
         val mine = room.slots.firstOrNull { it.mine }
         if (room.host && !closed) TextBtn("Play", main = true, enabled = room.canStart == "" && room.state == "online", sound = "execute") { host.game { g -> g.net { it.start() } } }
         // a guest says when they are ready; the host can only start once everyone has
-        if (!room.host && !closed && mine != null) TextBtn(if (mine.ready) "Not ready after all" else "Ready", main = !mine.ready, sound = if (mine.ready) "click" else "buy") { val on = !mine.ready; host.game { g -> g.net { it.ready(on) } } } }) {
+        if (!room.host && !closed && mine != null) TextBtn(if (mine.ready) "Not ready after all" else "Ready", main = !mine.ready, sound = if (mine.ready) "click" else "buy") { val on = !mine.ready; host.game { g -> g.net { it.ready(on) } } } }, header = {
+        // the room's code or address, its tabs and how the connection is stay in view while the list under them scrolls
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column {
                 Txt(if (room.kind == "code") "Room code" else if (room.host) "Your address" else "Host", 12f, Look.Dim, lineHeight = 1.1f)
@@ -79,7 +80,7 @@ import io.github.lionblaze55.countermand.core.sim.Rules
             Spacer(Modifier.weight(1f))
             Txt(when (room.state) { "online" -> if (room.host) "Others can join now" else "Connected"; "connecting" -> "Connecting"; "reconnecting" -> "Connection lost, trying again"; else -> "Not connected" }, 13.5f, if (room.state == "online") Look.Ok else Look.Energy)
         }
-        if (room.note != "") Txt(room.note, 14f, Look.Energy)
+        if (room.note != "") Txt(room.note, 14f, Look.Energy) }) {
         if (closed) return@Dialog
         when (if (room.host) tab else "Players") {
             "Map" -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (m in Data.BATTLE_MAPS.values + Data.ownMaps()) Pick(m.name, "${m.starts.size} sides", room.map == m.id) { host.game { g -> g.net { it.setMap(m.id) } } } }

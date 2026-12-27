@@ -133,10 +133,12 @@ each. A mission you have won can be played again.
 
 For two to six players. Bots can fill empty bases.
 
-- **Over the internet:** one player chooses **Host with a room code** and tells the others the six characters.
-  They choose **Join with a code** and type it.
-- **On the same network:** one player chooses **Host on this network**. The others choose **Join on this
-  network** and see the battle listed. If it does not show up, type the address on the host's screen.
+The Multiplayer screen has two rows, each with **Host** and **Join**.
+
+- **Over the internet:** one player taps **Host** and tells the others the six characters of the room code.
+  They tap **Join** and type it.
+- **On this network:** one player taps **Host**. The others tap **Join** and see the battle listed. If it
+  does not show up, type the address on the host's screen.
 
 In the room, the host picks the map and the rules, puts bots on empty bases or closes them, and sets the
 teams: bases with the same team number fight together. Everyone else taps **Ready**. When all are ready the

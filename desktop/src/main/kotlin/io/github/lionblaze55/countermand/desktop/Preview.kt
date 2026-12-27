@@ -30,7 +30,7 @@ import javax.imageio.ImageIO
 import kotlin.coroutines.CoroutineContext
 
 /** Runs the screens' effects on the thread that draws them. Left to itself Compose uses another one, and the two can lock up. */
-private object OnThisThread : CoroutineDispatcher() {
+internal object OnThisThread : CoroutineDispatcher() {
     private val waiting = ConcurrentLinkedQueue<Runnable>()
     override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
     fun runWaiting() { repeat(waiting.size) { waiting.poll()?.run() } }
@@ -48,7 +48,7 @@ fun main(args: Array<String>) {
     val density = 2f; val wDp = (System.getenv("SHOT_W") ?: "800").toInt(); val hDp = (System.getenv("SHOT_H") ?: "360").toInt()
     val w = (wDp * density).toInt(); val h = (hDp * density).toInt()
     val gfx = Headless(w, h)
-    val game = GameScreen(gfx.gl, args.firstOrNull() ?: "fords", "easy", 2, seed = 11L) // the same battle every time, so the checks below mean something
+    val game = GameScreen(gfx.gl, args.firstOrNull()?.takeIf { it != "walk" } ?: "fords", "easy", 2, seed = 11L) // the same battle every time, so the checks below mean something
     game.view.screenFbo = gfx.target
     game.resize(w, h)
     val sim = game.sim
@@ -80,6 +80,8 @@ fun main(args: Array<String>) {
         val board = ImageIO.read(file); val g = board.createGraphics(); g.drawImage(overlay(paused, menu), 0, 0, null); g.dispose(); ImageIO.write(board, "png", file)
         println("$name: turn ${game.hud.turn}, energy ${game.hud.energy}, ${sim.s.ents.size} units, menu '${game.hud.menuTitle}' hint '${game.hud.hint}'") }
     fun tap(x: Float, y: Float) { game.pointerDown(1, x, y); game.pointerUp(1, x, y); frames(1) }
+    // only the walk through the screens, which is quick: ./gradlew :desktop:run --args="walk"
+    if (args.firstOrNull() == "walk") { walk(w, h, density, host, game) { frames(it) }; return }
     fun tapTile(c: Int, r: Int) { val p = game.view.project(wx(Hex.planeX(c, r)), 0f, wx(Hex.planeY(r))); tap(p[0], p[1]) }
     fun tapUnit(id: Int) { val p = game.view.screen(id) ?: error("unit $id is not drawn"); tap(p[0], p[1]) }
     fun turn() { game.execute(); var n = 0; do { frames(1, 0.1f); n++ } while (!game.hud.planning && game.hud.result == "" && n < 400) }
@@ -203,4 +205,5 @@ fun main(args: Array<String>) {
     frames(130); check(game.hud.phase == "Combat" || game.hud.turn == 2) { "the turn did not start when the planning time ran out: ${game.hud.phase}, turn ${game.hud.turn}" }
     game.newMatch("fords", "easy", io.github.lionblaze55.countermand.core.sim.Rules()); frames(200); check(game.hud.planLeft == -1 && game.hud.turn == 1) { "without a timer the game should wait" }
     println("multiplayer, rejoin, resign and the planning timer: ok")
+    walk(w, h, density, host, game) { frames(it) }
 }

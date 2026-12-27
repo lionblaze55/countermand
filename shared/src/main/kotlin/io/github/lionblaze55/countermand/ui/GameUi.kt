@@ -37,6 +37,8 @@ import io.github.lionblaze55.countermand.core.game.MapEdit
 import io.github.lionblaze55.countermand.core.game.MapStore
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
+import io.github.lionblaze55.countermand.core.game.NetHud
+import io.github.lionblaze55.countermand.core.game.NetLast
 import io.github.lionblaze55.countermand.core.game.Item
 import io.github.lionblaze55.countermand.core.net.Release
 import io.github.lionblaze55.countermand.core.sim.Rules
@@ -124,7 +126,7 @@ interface UpdateView {
         // a multiplayer battle starts when the host says so, and everyone in the room goes to it from the lobby
         val room = s.net
         LaunchedEffect(room?.phase) { if (room?.phase == "play" && nav.screen != "play") { nav.panel = ""; nav.paused = false; nav.testing = false; nav.screen = "play" } }
-        if (nav.screen == "menu") { MainMenu(host, nav, map, level, rules, start, cleared.value, play, openEdit)
+        if (nav.screen == "menu") { MainMenu(host, nav, s.net, s.found, s.last, map, level, rules, start, cleared.value, play, openEdit)
             // the first time the game is opened it asks for a name tag
             var named by remember { mutableStateOf(host.playerName != "") }
             if (!named && nav.panel == "") NamePrompt(host) { host.playerName = it; named = true } else UpdateDialog(host)
@@ -263,7 +265,7 @@ interface UpdateView {
 }
 
 /** The main menu: the game's name and a button for everything, down the left over the turning board. */
-@Composable private fun MainMenu(host: Host, nav: Nav, map: MutableState<String>, level: MutableState<String>, rules: MutableState<Rules>, start: () -> Unit, cleared: Int, play: (Mission) -> Unit, openEdit: (MapEdit) -> Unit) {
+@Composable private fun MainMenu(host: Host, nav: Nav, room: NetHud?, found: List<Pair<String, String>>, last: NetLast?, map: MutableState<String>, level: MutableState<String>, rules: MutableState<Rules>, start: () -> Unit, cleared: Int, play: (Mission) -> Unit, openEdit: (MapEdit) -> Unit) {
     var tab by remember { mutableStateOf("Battle") }
     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF0060A0F), 0.36f to Color(0xBD060A0F), 0.68f to Color(0x00060A0F)))) {
         Column(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 22.dp, top = 14.dp, bottom = 12.dp).width(340.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
@@ -276,8 +278,8 @@ interface UpdateView {
         }
     }
     when (nav.panel) {
-        "bots" -> Dialog(footer = { TextBtn("Back") { nav.panel = "" }; TextBtn("Start battle", main = true, sound = "execute") { start() } }) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Txt("Play against bots", 22f, bold = true, modifier = Modifier.padding(end = 10.dp)); for (t in listOf("Battle", "Rules")) TextBtn(t, on = tab == t, minHeight = 44.dp) { tab = t } }
+        "bots" -> Dialog(footer = { TextBtn("Back") { nav.panel = "" }; TextBtn("Start battle", main = true, sound = "execute") { start() } }, header = {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Txt("Play against bots", 22f, bold = true, modifier = Modifier.padding(end = 10.dp)); for (t in listOf("Battle", "Rules")) TextBtn(t, on = tab == t, minHeight = 44.dp) { tab = t } } }) {
             if (tab == "Rules") RulesTab(rules) else BattleTab(map, level)
         }
         "campaign" -> Dialog(660, footer = { TextBtn("Back") { nav.panel = "" }; Campaign.MISSIONS.getOrNull(cleared)?.let { m -> TextBtn(if (cleared == 0) "Start: ${m.name}" else "Continue: ${m.name}", main = true, sound = "execute") { play(m) } } }) {
@@ -293,7 +295,7 @@ interface UpdateView {
                 } }
         }
         "editor" -> EditorList(host, { nav.panel = "" }, openEdit)
-        "multi" -> MultiPanel(host, host.hud(), rules) { nav.panel = "" }
+        "multi" -> MultiPanel(host, room, found, last, rules) { nav.panel = "" }
         "settings" -> Dialog(560, footer = { TextBtn("Done", main = true) { nav.panel = "" } }) { Txt("Settings", 22f, bold = true); SettingsTab(host) }
         "help" -> Dialog(620, footer = { TextBtn("Done", main = true) { nav.panel = "" } }) {
             Txt("How to play", 22f, bold = true)
@@ -380,9 +382,11 @@ interface UpdateView {
 }
 
 /** A panel in the middle of a dimmed screen. What doesn't fit scrolls; the buttons in [footer] always stay in reach. Touches outside it do nothing. */
-@Composable internal fun Dialog(width: Int = 700, footer: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) =
+/** A panel in the middle of the screen. [header] stays put at the top and [footer] at the bottom; what is between them scrolls if the screen is too short for it. */
+@Composable internal fun Dialog(width: Int = 700, footer: @Composable RowScope.() -> Unit, header: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
     Box(Modifier.fillMaxSize().background(Color(0xB305080C)).clickable(remember { MutableInteractionSource() }, null) { }.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp), Alignment.Center) {
         Column(Modifier.widthIn(max = width.dp).panel(Look.shape).padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 14.dp), Arrangement.spacedBy(10.dp)) {
+            if (header != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = header)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), content = content)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(9.dp, Alignment.End), content = footer)
         }
