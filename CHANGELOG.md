@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.0.4
+
+A pass over every tile, plant and prop on every map, looked at from four sides close up and from far away.
+
+- **Station maps follow the tiles.** Walls, pits and the map's edge used to be cut from a square grid, which
+  left jagged outlines and black spiky sides. They are now built tile by tile: each wall is a block the shape
+  of its tile with a sloped rim, pits and edges drop straight down, and the deck is plates the shape of the
+  tiles instead of square panels that fought with the grid.
+- **Level ground under pads and teleporters.** A cliff beside a building pad no longer creeps over it, and a
+  teleporter by the water no longer hangs off the bank.
+- **Cliffs keep to their own tile** more than before, with fewer spikes and slits on their faces and along
+  banks. The ground mesh is finer.
+- **No grid lines on cliff faces**, where they were only streaks.
+- **Trees keep inside their tile**, and grass and stones no longer sit on a cliff or in the water.
+- For checking this again later: `./gradlew :desktop:run --args="look"` photographs every kind of tile on
+  every map from four directions (add `far` for the zoomed-out view).
+
 ## 3.0.3
 
 - **A main menu.** The game opens on it, over a slowly turning view of a map: Play against bots, Settings and
