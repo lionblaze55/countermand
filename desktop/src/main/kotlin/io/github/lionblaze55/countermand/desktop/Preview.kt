@@ -161,4 +161,19 @@ fun main(args: Array<String>) {
     io.github.lionblaze55.countermand.core.data.Data.register(host.maps.save(draft)); shot("18-editor-list", menu = "editor")
     game.newMatch("u_edit", "easy"); frames(10); check(game.hud.edit == null && game.hud.energy > 0) { "trying the map out did not start a battle" }; turn(); game.backToEdit(); frames(2); check(game.hud.edit != null) { "did not get back to the editor" }
     game.closeEdit(); frames(2); println("map editor: ok")
+    // multiplayer on this machine: this game hosts on the local network, a second player joins from another thread\'s session, and two turns are played
+    game.attract = true; shot("19-multiplayer", menu = "multi")
+    game.hostRoom("lan", "Ann"); frames(5); check(game.hud.net?.state == "online") { "hosting did not come up: ${game.hud.net}" }
+    val gid = io.github.lionblaze55.countermand.core.net.Net.newId(); val guest = io.github.lionblaze55.countermand.core.net.Session(io.github.lionblaze55.countermand.core.net.LanGuest("127.0.0.1", gid), gid, "Ben")
+    var gsim: io.github.lionblaze55.countermand.core.sim.Sim? = null; var gturns = 0
+    guest.onStart = { cfg, _ -> gsim = io.github.lionblaze55.countermand.core.sim.Sim.create(cfg) }; guest.turn = { gsim!!.s.turn }; guest.alive = { true }
+    guest.onTurn = { b -> val g = gsim!!; g.begin(b); repeat(g.ticks) { g.step() }; g.end(); gturns++; guest.turnEnded(g.s.turn, g.hash()) }
+    fun both(n: Int) = repeat(n) { guest.pump(); frames(1); Thread.sleep(4) }
+    both(150); check(game.hud.net!!.slots.count { it.kind == "human" } == 2) { "the second player did not get a base: ${game.hud.net!!.slots}" }; shot("20-lobby", menu = "multi")
+    game.net { it.start() }; both(30); check(gsim != null && game.hud.net!!.phase == "play") { "the battle did not start on both sides" }; game.attract = false
+    repeat(2) { game.execute(); both(3); check(game.hud.phase == "Waiting") { "after Execute the host should wait for the other player: ${game.hud.phase}" }; if (it == 0) shot("21-waiting")
+        guest.lock(io.github.lionblaze55.countermand.core.sim.Orders()); both(20); frames((5.2f * 60).toInt()); both(30) }
+    check(gturns == 2 && game.sim.s.turn == 3 && game.sim.hash() == gsim!!.hash()) { "after two turns the two sides differ: turns $gturns, ${game.sim.s.turn}, ${game.sim.hash()} and ${gsim!!.hash()}" }
+    check(game.hud.net!!.note == "") { "the host called someone out of step: ${game.hud.net!!.note}" }
+    guest.close(); game.leaveNet(); frames(2); println("multiplayer: ok")
 }

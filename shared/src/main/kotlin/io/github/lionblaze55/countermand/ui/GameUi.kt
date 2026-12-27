@@ -59,6 +59,8 @@ interface Host {
     fun sound(name: String)
     /** How many campaign missions have been won, counted from the first: the next one is the one to play. Kept between runs. */
     var cleared: Int get() = 0; set(_) {}
+    /** The name other players see in a multiplayer battle. Kept between runs. */
+    var playerName: String get() = "Player"; set(_) {}
     /** Where the player's own maps are kept; null where they cannot be kept. */
     val maps: MapStore? get() = null
     /** Closes the game, where a game can close itself (a phone's own Back and Home do that there). */
@@ -104,13 +106,16 @@ interface UpdateView {
     remember { host.maps?.all()?.forEach(Data::register); 0 }
     val openEdit = { e: MapEdit -> host.game { it.editMap(e) }; nav.panel = ""; nav.paused = false; nav.testing = false; nav.screen = "edit" }
     // leaving a battle: to the main menu, or back to the editor if the battle was a try-out of its map
-    val leave = { nav.paused = false; if (nav.testing) { nav.testing = false; host.game { it.backToEdit() }; nav.screen = "edit" } else nav.screen = "menu" }
+    val leave = { nav.paused = false; host.game { it.leaveNet() }; if (nav.testing) { nav.testing = false; host.game { it.backToEdit() }; nav.screen = "edit" } else nav.screen = "menu" }
     val play = { m: Mission -> host.game { it.newMission(m) }; nav.panel = ""; nav.paused = false; nav.screen = "play" }
     val s = h ?: return
     val up = host.updates
     CompositionLocalProvider(LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound) {
         val c = LocalAccent.current; val tap = LocalTap.current
         if (nav.screen == "menu") { MainMenu(host, nav, map, level, rules, start, cleared.value, play, openEdit); UpdateDialog(host); return@CompositionLocalProvider }
+        // a multiplayer battle starts when the host says so, wherever this player is at that moment; and a room that closes takes its lobby with it
+        val room = s.net
+        LaunchedEffect(room?.phase) { if (room?.phase == "play" && nav.screen != "play") { nav.panel = ""; nav.paused = false; nav.testing = false; nav.screen = "play" } }
         if (nav.screen == "edit") { Box(Modifier.fillMaxSize()) { board?.invoke(); EditorHud(host, s, leave = { host.game { it.closeEdit() }; nav.screen = "menu" },
             test = { val l = level.value; val r = rules.value; host.game { it.newMatch("u_edit", l, r) }; nav.testing = true; nav.screen = "play" }) }; return@CompositionLocalProvider }
         // a mission won opens the next one
@@ -233,6 +238,7 @@ interface UpdateView {
                 }
                 when (tab) { "New battle" -> BattleTab(map, level); "Rules" -> RulesTab(rules); else -> SettingsTab(host) }
             }
+            if (room != null && room.phase == "closed" && s.result == "") Dialog(460, footer = { TextBtn("Main menu", main = true) { leave() } }) { Txt("The battle has ended", 20f, bold = true); Txt(room.note.ifEmpty { "The connection to the other players was lost." }, 14.5f, Look.Dim) }
             UpdateDialog(host)
         }
     }
@@ -245,7 +251,7 @@ interface UpdateView {
         Column(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 22.dp, top = 14.dp, bottom = 12.dp).width(340.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             Txt("Countermand", 40f, bold = true, lineHeight = 1.05f, modifier = Modifier.padding(bottom = 6.dp))
             MenuBtn("Play against bots", "", main = true, modifier = Modifier.fillMaxWidth()) { nav.panel = "bots" }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Campaign", if (cleared >= Campaign.MISSIONS.size) "all ${Campaign.MISSIONS.size} missions won" else "mission ${cleared + 1} of ${Campaign.MISSIONS.size}", modifier = Modifier.weight(1f)) { nav.panel = "campaign" }; MenuBtn("Multiplayer", "not built yet", enabled = false, modifier = Modifier.weight(1f)) {} }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Campaign", if (cleared >= Campaign.MISSIONS.size) "all ${Campaign.MISSIONS.size} missions won" else "mission ${cleared + 1} of ${Campaign.MISSIONS.size}", modifier = Modifier.weight(1f)) { nav.panel = "campaign" }; MenuBtn("Multiplayer", "", modifier = Modifier.weight(1f)) { nav.panel = "multi" } }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Map editor", "", modifier = Modifier.weight(1f)) { nav.panel = "editor" }; MenuBtn("How to play", "", modifier = Modifier.weight(1f)) { nav.panel = "help" } }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Settings", "", modifier = Modifier.weight(1f)) { nav.panel = "settings" }; host.quit?.let { q -> MenuBtn("Quit", "", modifier = Modifier.weight(1f)) { q() } } }
             Txt("version ${host.version}", 12.5f, Color(0xFF7B8EA0), modifier = Modifier.padding(top = 4.dp))
@@ -269,6 +275,7 @@ interface UpdateView {
                 } }
         }
         "editor" -> EditorList(host, { nav.panel = "" }, openEdit)
+        "multi" -> MultiPanel(host, host.hud(), rules) { nav.panel = "" }
         "settings" -> Dialog(560, footer = { TextBtn("Done", main = true) { nav.panel = "" } }) { Txt("Settings", 22f, bold = true); SettingsTab(host) }
         "help" -> Dialog(620, footer = { TextBtn("Done", main = true) { nav.panel = "" } }) {
             Txt("How to play", 22f, bold = true)
@@ -303,7 +310,7 @@ interface UpdateView {
 
 /** The settings of a battle that can be changed: how long the action lasts, energy, orbital strikes. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun RulesTab(state: MutableState<Rules>) {
+@Composable internal fun RulesTab(state: MutableState<Rules>) {
     var rules by state
     @Composable fun <T> choice(label: String, options: List<Pair<T, String>>, now: T, set: (T) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
         Txt(label, 14.5f, modifier = Modifier.width(150.dp)); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((v, name) in options) TextBtn(name, on = v == now, minHeight = 44.dp) { set(v) } }

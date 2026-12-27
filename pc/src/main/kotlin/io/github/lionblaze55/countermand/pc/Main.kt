@@ -91,6 +91,7 @@ fun main() {
         }
         override fun sound(name: String) = sound.play(name, 0f, 1f)
         override val maps = io.github.lionblaze55.countermand.core.game.MapStore(java.io.File(System.getProperty("user.home"), ".local/share/countermand/maps"))
+        override var playerName: String get() = prefs.get("name", System.getProperty("user.name")?.take(12)?.replaceFirstChar { it.uppercase() } ?: "Player"); set(v) { prefs.put("name", v) }
         override var cleared: Int get() = prefs.getInt("cleared", 0); set(v) { prefs.putInt("cleared", v) }
         override val quit: (() -> Unit) = { quitting = true }
     }

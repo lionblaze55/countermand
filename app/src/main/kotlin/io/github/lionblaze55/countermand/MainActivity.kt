@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity(), Host {
     }
     override fun sound(name: String) = sfx.play(name, 0f, 1f)
     override val maps by lazy { io.github.lionblaze55.countermand.core.game.MapStore(java.io.File(filesDir, "maps")) }
+    override var playerName: String get() = prefs.getString("name", null) ?: "Player"; set(v) { prefs.edit().putString("name", v).apply() }
     override var cleared: Int get() = prefs.getInt("cleared", 0); set(v) { prefs.edit().putInt("cleared", v).apply() }
     override val updates: UpdateView get() = updater
     override val version: String get() = BuildConfig.VERSION_NAME
