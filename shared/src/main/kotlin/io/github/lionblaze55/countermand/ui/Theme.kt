@@ -1,7 +1,8 @@
 /*
- * The look of everything around the board, taken from the browser version's HUD (reference/web/src/index.html):
- * dark glass panels with a hairline edge, round icon buttons, pills, and the player's colour for the things
- * that act. Sizes are the browser version's CSS pixels, read as dp.
+ * The look of everything around the board: flat and quiet, so the board stays the thing you look at.
+ * Panels are one dark see-through colour with a hairline edge and slightly rounded corners; buttons are flat
+ * blocks; the player's colour marks the things that act. The layout and the icons are the browser version's
+ * (reference/web/src/index.html). Sizes are its CSS pixels, read as dp.
  */
 package io.github.lionblaze55.countermand.ui
 
@@ -42,11 +43,13 @@ import androidx.compose.ui.unit.sp
 
 object Look {
     val Ink = Color(0xFFEEF4FA); val Dim = Color(0xFF9DB0C2); val Energy = Color(0xFFFFC85A); val Bad = Color(0xFFFF6257); val Ok = Color(0xFF56E39A); val Shield = Color(0xFF7FDCFF)
-    val Line = Color(0x1AFFFFFF)
-    val Panel = Brush.verticalGradient(listOf(Color(0xED1E2A38), Color(0xF00E141C)))
-    val Button = Brush.verticalGradient(listOf(Color(0xFF34485C), Color(0xFF243240)))
-    val ButtonOff = Brush.verticalGradient(listOf(Color(0xCC18212B), Color(0xCC18212B)))
-    val Card = Color(0x0BFFFFFF); val CardLine = Color(0x14FFFFFF)
+    val Line = Color(0x1FFFFFFF)
+    val Panel = Color(0xE00C131A); val Button = Color(0xF01B2631); val ButtonDown = Color(0xFF2A3A4A); val ButtonOff = Color(0xB3131B23)
+    val Card = Color(0x0AFFFFFF); val CardLine = Color(0x14FFFFFF)
+    /** How round corners are, everywhere. */
+    var radius = 7.dp
+    val shape: Shape get() = RoundedCornerShape(radius)
+    val small: Shape get() = RoundedCornerShape(radius * 0.6f)
 }
 
 /** The player's colour, which lights up the things that act; the game's typeface; and the size of a round button. */
@@ -58,8 +61,8 @@ val LocalTap = compositionLocalOf { 46.dp }
     BasicText(text, modifier, TextStyle(color = color, fontSize = size.sp, fontFamily = LocalFont.current, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, textAlign = if (center) TextAlign.Center else TextAlign.Start,
         letterSpacing = spacing.sp, lineHeight = (size * lineHeight).sp), maxLines = lines, overflow = TextOverflow.Ellipsis)
 
-/** A dark glass panel. */
-fun Modifier.panel(shape: Shape = RoundedCornerShape(16.dp)) = this.shadow(10.dp, shape, clip = false).clip(shape).background(Look.Panel).border(1.dp, Look.Line, shape)
+/** A flat dark panel. */
+fun Modifier.panel(shape: Shape = Look.shape) = this.clip(shape).background(Look.Panel).border(1.dp, Look.Line, shape)
 
 /** The icons, drawn from the same outlines the browser version used (24 x 24, stroked unless [filled]). */
 object Icons {
@@ -74,20 +77,19 @@ object Icons {
     Canvas(Modifier.size(size)) { scale(this.size.width / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawPath(p, color, style = if (filled) Fill else Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
 }
 
-/** A button: it shrinks a little while a finger is on it. [main] is the one in the player's colour, [on] is a lit one. */
-@Composable fun Btn(modifier: Modifier = Modifier, enabled: Boolean = true, main: Boolean = false, on: Boolean = false, shape: Shape = RoundedCornerShape(14.dp), minHeight: Dp = 48.dp, pad: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 9.dp), onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+/** A button: a flat block that darkens while a finger is on it. [main] is the one in the player's colour, [on] is a lit one. */
+@Composable fun Btn(modifier: Modifier = Modifier, enabled: Boolean = true, main: Boolean = false, on: Boolean = false, shape: Shape = Look.shape, minHeight: Dp = 48.dp, pad: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 9.dp), onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val src = remember { MutableInteractionSource() }; val down by src.collectIsPressedAsState(); val c = LocalAccent.current
-    val fill = when { !enabled -> Look.ButtonOff; main -> Brush.verticalGradient(listOf(lerp(c, Color.White, 0.1f), lerp(c, Color.Black, 0.24f))); on -> Brush.verticalGradient(listOf(lerp(Color(0xFF1B2733), c, 0.32f), lerp(Color(0xFF1B2733), c, 0.32f))); else -> Look.Button }
-    val edge = when { !enabled -> Color(0x0FFFFFFF); main -> lerp(c, Color.White, 0.45f); on -> c; else -> Color(0x24FFFFFF) }
-    Row(modifier.scale(if (down && enabled) 0.95f else 1f).then(if (main && enabled) Modifier.shadow(12.dp, shape, clip = false, ambientColor = c, spotColor = c) else Modifier).heightIn(min = minHeight).clip(shape).background(fill).border(1.dp, edge, shape)
-        .clickable(src, null, enabled, onClick = onClick).padding(pad), Arrangement.Center, Alignment.CenterVertically, content)
+    val fill = when { !enabled -> Look.ButtonOff; main -> if (down) lerp(c, Color.Black, 0.18f) else c; on -> lerp(Color(0xFF16202A), c, 0.26f); down -> Look.ButtonDown; else -> Look.Button }
+    val edge = when { !enabled -> Color(0x0DFFFFFF); main -> Color.Transparent; on -> c; else -> Look.Line }
+    Row(modifier.heightIn(min = minHeight).clip(shape).background(fill).border(1.dp, edge, shape).clickable(src, null, enabled, onClick = onClick).padding(pad), Arrangement.Center, Alignment.CenterVertically, content)
 }
 /** A button with words on it. */
 @Composable fun TextBtn(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, main: Boolean = false, on: Boolean = false, size: Float = 15f, minHeight: Dp = 48.dp, onClick: () -> Unit) =
     Btn(modifier, enabled, main, on, minHeight = minHeight, onClick = onClick) { Txt(text, size, if (!enabled) Color(0xFF6C7F91) else if (main) Color(0xFF04121E) else Look.Ink, bold = true, spacing = 0.2f) }
-/** A round button with an icon. */
-@Composable fun IconBtn(icon: String, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, size: Dp = LocalTap.current, glyph: Dp = 24.dp, filled: Boolean = false, onClick: () -> Unit) =
-    Btn(modifier.size(size), enabled, shape = CircleShape, minHeight = 0.dp, pad = PaddingValues(0.dp), onClick = onClick) { Icon(icon, glyph, if (enabled) Look.Ink else Color(0xFF5F7183), filled) }
+/** A square button with an icon. */
+@Composable fun IconBtn(icon: String, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, size: Dp = LocalTap.current, glyph: Dp = 22.dp, filled: Boolean = false, onClick: () -> Unit) =
+    Btn(modifier.size(size), enabled, minHeight = 0.dp, pad = PaddingValues(0.dp), onClick = onClick) { Icon(icon, glyph, if (enabled) Look.Ink else Color(0xFF5F7183), filled) }
 
 /** A small section label inside a panel. */
 @Composable fun Section(text: String) = Txt(text.uppercase(), 13f, Look.Dim, spacing = 1f, modifier = Modifier.padding(top = 8.dp))

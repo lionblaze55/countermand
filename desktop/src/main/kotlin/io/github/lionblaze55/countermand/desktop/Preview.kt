@@ -103,6 +103,15 @@ fun main(args: Array<String>) {
     // tap the factory, order tanks for three turns
     repeat(3) { tapUnit(mine("factory").first().id); check(game.hud.menuTitle == "Build a vehicle") { "tapping the factory did not open its list" }; game.choose("tank"); if (it == 0) shot("5-tank-ordered"); turn() }
     println("tanks: ${mine("tank").size}")
+    // a drone and its orbital strike: the Special button aims, a tap inside the outline sets it, and the turn charges for it
+    val played = ArrayList<String>(); game.sound = { n, _, _ -> played.add(n) }
+    tapUnit(mine("factory").first().id); game.choose("drone"); turn(); turn(); turn()
+    val drone = mine("drone").firstOrNull() ?: error("no drone was built")
+    tapUnit(drone.id); check(game.hud.selected == "Drone") { "tapping the drone selected ${game.hud.selected}" }
+    check(game.hud.canSpecial) { "the drone's special is not offered" }
+    val e0 = game.hud.energy; game.special(); frames(2); check(game.hud.specialOn && game.hud.hint.startsWith("Tap a tile")) { "Special did not start aiming" }; shot("5b-aiming")
+    tapTile(drone.x + 2, drone.y); check(game.hud.energy == e0 - 300) { "setting the strike did not cost 300 (${e0} to ${game.hud.energy})" }; shot("5c-strike-set")
+    turn(); check("orbital" in played) { "no orbital strike went off: $played" }; println("orbital strike: ok; sounds this turn: ${played.distinct().sorted()}")
     // send the first tank towards the middle of the map by tapping it and then a tile; the others by dragging
     val tanks = mine("tank"); check(tanks.isNotEmpty()) { "no tanks were built" }
     tapUnit(tanks[0].id); check(game.hud.selected == "Walker Tank") { "tapping a tank did not select it" }

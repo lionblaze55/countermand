@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity(), Host {
     /** Game picture pixels per screen pixel: the game is drawn a little smaller than a sharp screen and stretched, which costs nothing to look at and saves a lot of work. */
     private var scale = 1f
     private lateinit var updater: Updater
+    private lateinit var sfx: Sfx
     override val updates: UpdateView get() = updater
     override val version: String get() = BuildConfig.VERSION_NAME
     override val font by lazy { FontFamily(Font("fonts/Saira-Medium.ttf", assets, FontWeight.Medium), Font("fonts/Saira-Bold.ttf", assets, FontWeight.Bold)) }
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity(), Host {
         val density = resources.displayMetrics.density
         scale = (1.6f / density).coerceAtMost(1f) // at most 1.6 pixels per dp, as the browser version did on Medium
         updater = Updater(this)
+        sfx = Sfx(this)
 
         surface = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
@@ -78,7 +80,7 @@ class MainActivity : ComponentActivity(), Host {
                 override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
                     // the first time, start a battle; after Android has taken the graphics memory away, rebuild it and carry on
                     val g = game
-                    if (g == null) game = GameScreen(AndroidGl()).also { it.slop = 12f * density * scale } else g.reload(AndroidGl())
+                    if (g == null) game = GameScreen(AndroidGl()).also { it.slop = 12f * density * scale; it.sound = sfx::play } else g.reload(AndroidGl())
                     last = 0L
                 }
                 override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height; android.opengl.GLES30.glViewport(0, 0, width, height); game?.resize(width, height) }
@@ -114,7 +116,7 @@ class MainActivity : ComponentActivity(), Host {
         }
     }
 
-    override fun onResume() { super.onResume(); surface.onResume() }
-    override fun onPause() { super.onPause(); surface.onPause() }
-    override fun onDestroy() { super.onDestroy(); updater.close() }
+    override fun onResume() { super.onResume(); surface.onResume(); sfx.resume() }
+    override fun onPause() { super.onPause(); surface.onPause(); sfx.pause() }
+    override fun onDestroy() { super.onDestroy(); updater.close(); sfx.release() }
 }
