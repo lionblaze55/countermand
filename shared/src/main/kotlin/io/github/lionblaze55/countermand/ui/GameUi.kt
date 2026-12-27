@@ -65,7 +65,7 @@ interface Host {
      *  with '\b' for Backspace and '\n' for Enter, until it is given null. Null where the system brings up its own keyboard for a text box (Android). */
     val typing: ((((Char) -> Unit)?) -> Unit)? get() = null
     /** A folder of the game's own to keep small things in between runs; null where there is none. */
-    val dataDir: java.io.File? get() = null
+    val saveDir: java.io.File? get() = null
     /** Where the player's own maps are kept; null where they cannot be kept. */
     val maps: MapStore? get() = null
     /** Closes the game, where a game can close itself (a phone's own Back and Home do that there). */
@@ -112,7 +112,7 @@ interface UpdateView {
     val start = { val m = map.value; val l = level.value; val r = rules.value; host.game { it.newMatch(m, l, r) }; nav.panel = ""; nav.paused = false; nav.screen = "play" }
     val cleared = remember { mutableStateOf(host.cleared) }
     // the player's own maps are read once, so they are there to pick for a battle
-    remember { host.maps?.all()?.forEach(Data::register); host.dataDir?.let { d -> host.game { it.netStore(java.io.File(d, "last-room.json")) } }; 0 }
+    remember { host.maps?.all()?.forEach(Data::register); host.saveDir?.let { d -> host.game { it.netStore(java.io.File(d, "last-room.json")) } }; 0 }
     val openEdit = { e: MapEdit -> host.game { it.editMap(e) }; nav.panel = ""; nav.paused = false; nav.testing = false; nav.screen = "edit" }
     // leaving a battle: to the main menu, or back to the editor if the battle was a try-out of its map
     val leave = { nav.paused = false; host.game { it.leaveNet() }; if (nav.testing) { nav.testing = false; host.game { it.backToEdit() }; nav.screen = "edit" } else nav.screen = "menu" }

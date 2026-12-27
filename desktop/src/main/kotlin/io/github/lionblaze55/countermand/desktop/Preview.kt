@@ -64,7 +64,7 @@ fun main(args: Array<String>) {
         override fun sound(name: String) {}
         override var cleared = 0
         override var playerName = ""
-        override val dataDir = java.nio.file.Files.createTempDirectory("countermand-data").toFile()
+        override val saveDir = java.nio.file.Files.createTempDirectory("countermand-data").toFile()
         override val maps = io.github.lionblaze55.countermand.core.game.MapStore(java.nio.file.Files.createTempDirectory("countermand-maps").toFile())
         override fun picture(kind: String): ImageBitmap? = pictures[kind] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures[kind] = it } }
     }
@@ -191,7 +191,7 @@ fun main(args: Array<String>) {
     check(gturns == 2 && game.sim.s.turn == 3 && game.sim.hash() == gsim!!.hash()) { "after two turns the two sides differ: turns $gturns, ${game.sim.s.turn}, ${game.sim.hash()} and ${gsim!!.hash()}" }
     check(game.hud.net!!.note == "") { "the host called someone out of step: ${game.hud.net!!.note}" }
     // the game is closed by mistake in the middle of the battle: the note it kept offers Rejoin, and rejoining lands on the same turn and state
-    val kept = File(host.dataDir, "last-room.json"); check(kept.exists()) { "the battle under way was not written down" }; val copy = kept.readText(); val turnWas = game.sim.s.turn; val hashWas = game.sim.hash()
+    val kept = File(host.saveDir, "last-room.json"); check(kept.exists()) { "the battle under way was not written down" }; val copy = kept.readText(); val turnWas = game.sim.s.turn; val hashWas = game.sim.hash()
     guest.close(); game.leaveNet(); frames(2); check(!kept.exists()) { "leaving on purpose should forget the battle" }
     kept.writeText(copy); game.netStore(kept); game.attract = true; frames(2); check(game.hud.last?.host == true) { "nothing to rejoin was offered: ${game.hud.last}" }; shot("22-rejoin", menu = "multi")
     game.rejoin(); frames(3); game.attract = false; check(game.hud.net?.phase == "play" && game.sim.s.turn == turnWas && game.sim.hash() == hashWas) { "rejoining did not bring the battle back: ${game.hud.net?.phase}, turn ${game.sim.s.turn} for $turnWas" }
