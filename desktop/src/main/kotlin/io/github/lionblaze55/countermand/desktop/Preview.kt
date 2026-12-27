@@ -201,7 +201,7 @@ fun main(args: Array<String>) {
     game.addStop(); frames(1); tapTile(mid[0] + 2, mid[1] - 1); check(game.hud.stops == 2) { "the second tile was not added as a stop: ${game.hud.stops}" }
     game.addStop(); tapTile(mid[0], mid[1]); check(game.hud.stops == 1) { "with Stops off a tap should replace the path: ${game.hud.stops}" }
     game.selectKind(); frames(1); check(game.hud.picked == tanks.size) { "All did not pick every tank: ${game.hud.picked} of ${tanks.size}" }
-    tapTile(mid[0], mid[1] + 1); frames(1); check(tanks.all { t -> game.sim.byId[t.id] == null || game.hud.picked > 0 }) { "group order failed" }
+    val dry = Hex.around(mid[0], mid[1]).first { sim.tile(it[0], it[1]) == Tile.OPEN }; tapTile(dry[0], dry[1]); frames(1); check(!game.hud.alert && game.hud.idle == 0) { "an order to the whole group left ${game.hud.idle} without one: '${game.hud.hint}'" }
     game.saveGroup(0); game.deselect(); frames(1); check(game.hud.groups[0] == tanks.size && game.hud.picked == 0) { "the group was not saved: ${game.hud.groups}" }
     game.pickGroup(0); frames(1); check(game.hud.picked == tanks.size) { "picking group 1 did not pick it: ${game.hud.picked}" }; shot("6b-group")
     println("stops and groups: ok")

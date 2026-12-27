@@ -121,7 +121,7 @@ import io.github.lionblaze55.countermand.core.game.Item
                     Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
                         Txt(u.name, 15f, bold = true, lines = 1, lineHeight = 1.15f)
                         if (s.picked > 1) Txt("and ${s.picked - 1} more", Type.Small, c, lines = 1, lineHeight = 1.1f)
-                        if (u.tag != "") Txt(u.tag, Type.Small, if (u.mine) Look.Dim else Color(0xFF000000 or u.color.toLong()), lines = 2, lineHeight = 1.15f)
+                        else if (u.tag != "") Txt(u.tag, Type.Small, if (u.mine) Look.Dim else Color(0xFF000000 or u.color.toLong()), lines = 2, lineHeight = 1.15f)
                         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(1.dp)).background(Color(0x80000000))) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth(u.health).clip(RoundedCornerShape(1.dp)).background(Look.Ok))
                             if (u.shield >= 0) Box(Modifier.height(3.dp).fillMaxWidth(u.shield.coerceIn(0f, 1f)).background(Look.Shield)) } }

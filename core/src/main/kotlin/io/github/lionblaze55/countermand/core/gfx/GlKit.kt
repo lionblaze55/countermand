@@ -16,18 +16,6 @@ object Buffers {
     fun bytes(n: Int): ByteBuffer = ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder())
 }
 
-/** Vertex attribute locations shared by every shader (declared with layout(location = N) in GLSL). */
-object Attr {
-    const val POS = 0
-    const val NRM = 1
-    /** Colour slot (models), vertex colour (scenery) or extra data, depending on the shader. */
-    const val COL = 2
-    const val UV = 3
-    /** Per-instance data for instanced effects. */
-    const val INST = 4
-    const val INST2 = 5
-}
-
 /**
  * A compiled shader program. Uniform locations are looked up once and cached.
  * Every shader gets the [PRELUDE] (version, precision and the fog helper) prepended.
@@ -59,7 +47,6 @@ class Program(private val gl: Gl, val name: String, vs: String, fs: String) {
     fun i1(u: String, v: Int) { val l = loc(u); if (l >= 0) gl.uniform1i(l, v) }
     fun f3(u: String, a: Float, b: Float, c: Float) { val l = loc(u); if (l >= 0) gl.uniform3f(l, a, b, c) }
     fun rgb(u: String, rgb: Int, k: Float = 1f) = f3(u, ((rgb shr 16) and 255) / 255f * k, ((rgb shr 8) and 255) / 255f * k, (rgb and 255) / 255f * k)
-    fun f4(u: String, a: Float, b: Float, c: Float, d: Float) { val l = loc(u); if (l >= 0) gl.uniform4f(l, a, b, c, d) }
     fun m4(u: String, m: FloatArray) { val l = loc(u); if (l >= 0) gl.uniformMatrix4fv(l, m) }
 
     companion object {
@@ -115,20 +102,6 @@ class GpuMesh(private val gl: Gl, val layout: List<Pair<Int, Int>>, data: FloatA
     }
 
     fun delete() { gl.deleteVertexArray(vao); gl.deleteBuffer(vbo); if (ibo != 0) gl.deleteBuffer(ibo) }
-
-    companion object {
-        /** Interleaves per-vertex arrays: each pair is (array, floats per vertex). */
-        fun interleave(vararg parts: Pair<FloatArray, Int>): FloatArray {
-            val n = parts[0].first.size / parts[0].second
-            val stride = parts.sumOf { it.second }
-            val out = FloatArray(n * stride)
-            for (v in 0 until n) {
-                var o = v * stride
-                for ((a, k) in parts) { for (j in 0 until k) out[o + j] = a[v * k + j]; o += k }
-            }
-            return out
-        }
-    }
 }
 
 /** Texture helpers. */
@@ -148,5 +121,3 @@ object Tex {
     }
 }
 
-/** Uploads a vec3 array uniform (such as a cycle's palette). */
-fun Program.v3(gl: Gl, u: String, v: FloatArray) { val l = loc(u); if (l >= 0) gl.uniform3fv(l, v.size / 3, v) }

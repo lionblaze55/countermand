@@ -21,10 +21,6 @@ interface Gl {
     fun disable(cap: Int)
     fun blendFunc(src: Int, dst: Int)
     fun depthMask(on: Boolean)
-    fun depthFunc(func: Int)
-    fun cullFace(mode: Int)
-    /** Which winding counts as the front of a triangle ([CCW] normally, [CW] when drawing mirrored). */
-    fun frontFace(mode: Int)
     fun getString(name: Int): String?
 
     // shaders and programs
@@ -36,7 +32,6 @@ interface Gl {
     fun deleteShader(shader: Int)
     fun createProgram(): Int
     fun attachShader(program: Int, shader: Int)
-    fun bindAttribLocation(program: Int, index: Int, name: String)
     fun linkProgram(program: Int)
     fun getProgramLinked(program: Int): Boolean
     fun getProgramInfoLog(program: Int): String
@@ -65,13 +60,11 @@ interface Gl {
     fun enableVertexAttribArray(index: Int)
     fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int)
     fun vertexAttribDivisor(index: Int, divisor: Int)
-    fun vertexAttrib4f(index: Int, a: Float, b: Float, c: Float, d: Float)
 
     // drawing
     fun drawArrays(mode: Int, first: Int, count: Int)
     fun drawElements(mode: Int, count: Int, type: Int, offset: Int)
     fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int)
-    fun drawElementsInstanced(mode: Int, count: Int, type: Int, offset: Int, instances: Int)
 
     // textures
     fun genTexture(): Int
@@ -87,7 +80,6 @@ interface Gl {
     fun genFramebuffer(): Int
     fun bindFramebuffer(target: Int, fb: Int)
     fun framebufferTexture2D(target: Int, attachment: Int, texTarget: Int, tex: Int, level: Int)
-    fun checkFramebufferStatus(target: Int): Int
     fun deleteFramebuffer(fb: Int)
     fun readPixels(x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, out: Buffer)
 
@@ -95,24 +87,18 @@ interface Gl {
         // the GL constants used, with their standard values
         const val DEPTH_BUFFER_BIT = 0x0100
         const val COLOR_BUFFER_BIT = 0x4000
-        const val POINTS = 0x0000
-        const val LINES = 0x0001
         const val TRIANGLES = 0x0004
         const val ONE = 1
         const val SRC_ALPHA = 0x0302
         const val ONE_MINUS_SRC_ALPHA = 0x0303
-        const val FRONT = 0x0404
         const val BACK = 0x0405
         const val CULL_FACE = 0x0B44
         const val DEPTH_TEST = 0x0B71
         const val BLEND = 0x0BE2
-        const val LESS = 0x0201
         const val LEQUAL = 0x0203
         const val CW = 0x0900
         const val CCW = 0x0901
         const val TEXTURE_2D = 0x0DE1
-        const val TEXTURE_CUBE_MAP = 0x8513
-        const val TEXTURE_CUBE_MAP_POSITIVE_X = 0x8515
         const val UNSIGNED_BYTE = 0x1401
         const val UNSIGNED_INT = 0x1405
         const val FLOAT = 0x1406
@@ -120,7 +106,6 @@ interface Gl {
         const val RGBA = 0x1908
         const val R8 = 0x8229
         const val RGBA8 = 0x8058
-        const val RENDERER = 0x1F01
         const val VERSION = 0x1F02
         const val NEAREST = 0x2600
         const val LINEAR = 0x2601

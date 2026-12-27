@@ -158,7 +158,6 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private val team get() = sim.s.players[me].team
     /** Pictures of the unit types for the build list, as they become ready: 116 x 96 pixels at twice that detail, 0xAARRGGBB. */
     val portraits = java.util.concurrent.ConcurrentHashMap<String, IntArray>()
-    private var portraitFor = ""
     /** While the main menu is up: the board turns slowly with everything in view, and fingers do nothing to it. */
     @Volatile var attract = false
     /** Asked to play a sound effect (see core/audio/Sounds): its name, where between the left (-1) and right (1) speaker, and how loud (0 to 1). */

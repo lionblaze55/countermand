@@ -32,9 +32,6 @@ class LwjglGl : Gl {
     override fun disable(cap: Int) = GLES30.glDisable(cap)
     override fun blendFunc(src: Int, dst: Int) = GLES30.glBlendFunc(src, dst)
     override fun depthMask(on: Boolean) = GLES30.glDepthMask(on)
-    override fun depthFunc(func: Int) = GLES30.glDepthFunc(func)
-    override fun cullFace(mode: Int) = GLES30.glCullFace(mode)
-    override fun frontFace(mode: Int) = GLES30.glFrontFace(mode)
     override fun getString(name: Int): String? = GLES30.glGetString(name)
 
     override fun createShader(type: Int) = GLES30.glCreateShader(type)
@@ -45,7 +42,6 @@ class LwjglGl : Gl {
     override fun deleteShader(shader: Int) = GLES30.glDeleteShader(shader)
     override fun createProgram() = GLES30.glCreateProgram()
     override fun attachShader(program: Int, shader: Int) = GLES30.glAttachShader(program, shader)
-    override fun bindAttribLocation(program: Int, index: Int, name: String) = GLES30.glBindAttribLocation(program, index, name)
     override fun linkProgram(program: Int) = GLES30.glLinkProgram(program)
     override fun getProgramLinked(program: Int) = GLES30.glGetProgrami(program, GLES30.GL_LINK_STATUS) != 0
     override fun getProgramInfoLog(program: Int): String = GLES30.glGetProgramInfoLog(program)
@@ -71,14 +67,10 @@ class LwjglGl : Gl {
     override fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int) =
         GLES30.glVertexAttribPointer(index, size, type, normalized, stride, offset.toLong())
     override fun vertexAttribDivisor(index: Int, divisor: Int) = GLES30.glVertexAttribDivisor(index, divisor)
-    override fun vertexAttrib4f(index: Int, a: Float, b: Float, c: Float, d: Float) = GLES30.glVertexAttrib4f(index, a, b, c, d)
 
     override fun drawArrays(mode: Int, first: Int, count: Int) = GLES30.glDrawArrays(mode, first, count)
     override fun drawElements(mode: Int, count: Int, type: Int, offset: Int) = GLES30.glDrawElements(mode, count, type, offset.toLong())
     override fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int) = GLES30.glDrawArraysInstanced(mode, first, count, instances)
-    override fun drawElementsInstanced(
-        mode: Int, count: Int, type: Int, offset: Int, instances: Int,
-    ) = GLES30.glDrawElementsInstanced(mode, count, type, offset.toLong(), instances)
 
     override fun genTexture() = GLES30.glGenTextures()
     override fun bindTexture(target: Int, tex: Int) = GLES30.glBindTexture(target, tex)
@@ -94,7 +86,6 @@ class LwjglGl : Gl {
     override fun genFramebuffer() = GLES30.glGenFramebuffers()
     override fun bindFramebuffer(target: Int, fb: Int) = GLES30.glBindFramebuffer(target, fb)
     override fun framebufferTexture2D(target: Int, attachment: Int, texTarget: Int, tex: Int, level: Int) = GLES30.glFramebufferTexture2D(target, attachment, texTarget, tex, level)
-    override fun checkFramebufferStatus(target: Int) = GLES30.glCheckFramebufferStatus(target)
     override fun deleteFramebuffer(fb: Int) = GLES30.glDeleteFramebuffers(fb)
     override fun readPixels(x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, out: Buffer) = GLES30.nglReadPixels(x, y, w, h, format, type, addr(out))
 }

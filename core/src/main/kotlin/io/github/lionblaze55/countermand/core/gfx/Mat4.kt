@@ -83,14 +83,6 @@ object Mat4 {
         return m
     }
 
-    /** Transforms the point (x, y, z) by [m]; the result is written to [out] (3 floats). */
-    fun transformPoint(m: FloatArray, x: Float, y: Float, z: Float, out: FloatArray): FloatArray {
-        out[0] = m[0] * x + m[4] * y + m[8] * z + m[12]
-        out[1] = m[1] * x + m[5] * y + m[9] * z + m[13]
-        out[2] = m[2] * x + m[6] * y + m[10] * z + m[14]
-        return out
-    }
-
     /** [out] = the inverse of [m] (any invertible 4x4). Returns [out]; identity if [m] can't be inverted. */
     fun invert(out: FloatArray, m: FloatArray): FloatArray {
         val a00 = m[0]; val a01 = m[1]; val a02 = m[2]; val a03 = m[3]

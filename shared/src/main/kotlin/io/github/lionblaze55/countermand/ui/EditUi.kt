@@ -122,9 +122,18 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
     LaunchedEffect(backs) { if (backs > before) { if (e.changed) asking = "leave" else leave() } }
     fun save() { val store = host.maps ?: return; host.game { g -> g.edit?.let { Data.register(store.save(it)) } }; note = "Saved. It is in the list of maps for a battle." }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)) {
-        Row(Modifier.align(Alignment.TopStart).height(tap).panel().clickable { typed = e.name; asking = "name" }.padding(horizontal = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.Center) { Txt(e.name, 16f, bold = true, lineHeight = 1.15f, lines = 1); Txt("${e.w} by ${e.h}, ${e.bases} ${if (e.bases == 1) "base" else "bases"}", 11.5f, Look.Dim, lineHeight = 1.15f) }
-            Txt("Rename", 12.5f, c)
+        // the name gives way to the buttons where there is little room
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) { Row(Modifier.height(tap).panel().clickable { typed = e.name; asking = "name" }.padding(horizontal = 11.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f, fill = false), Arrangement.Center) { Txt(e.name, 16f, bold = true, lineHeight = 1.15f, lines = 1); Txt("${e.w} by ${e.h}, ${e.bases} ${if (e.bases == 1) "base" else "bases"}", 11.5f, Look.Dim, lineHeight = 1.15f, lines = 1) }
+                Txt("Rename", 12.5f, c, lines = 1)
+            } }
+            IconBtn(Icons.UNDO, "Undo", enabled = e.canUndo) { host.game { it.editUndo() } }
+            TextBtn("Mirror", on = e.mirror, minHeight = tap) { host.game { it.editMirror() } }
+            TextBtn("Map: ${landName(e.theme)}", minHeight = tap) { val t = MapEdit.THEMES; host.game { it.editTheme(t[(t.indexOf(e.theme) + 1) % t.size]) } }
+            TextBtn("Try it", enabled = e.problems.isEmpty(), minHeight = tap, sound = "execute") { test() }
+            TextBtn("Save", enabled = host.maps != null && e.problems.isEmpty(), main = e.changed && e.problems.isEmpty(), minHeight = tap, sound = "buy") { save() }
+            IconBtn(Icons.X, "Close") { if (e.changed) asking = "leave" else leave() }
         }
         // what a finger paints. With Look picked, one finger moves the view; two fingers always do
         Column(Modifier.align(Alignment.TopStart).padding(top = tap + 8.dp).width(170.dp).panel().padding(5.dp), Arrangement.spacedBy(4.dp)) {
@@ -132,14 +141,6 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
                 for (b in two) Btn(Modifier.weight(1f), on = e.brush == b.ch, minHeight = 34.dp, pad = PaddingValues(horizontal = 4.dp), onClick = { host.game { it.editBrush(b.ch) } }) { Txt(b.name, 13f, bold = true, lines = 1) }
                 repeat(2 - two.size) { Spacer(Modifier.weight(1f)) }
             }
-        }
-        Row(Modifier.align(Alignment.TopEnd), Arrangement.spacedBy(6.dp)) {
-            IconBtn(Icons.UNDO, "Undo", enabled = e.canUndo) { host.game { it.editUndo() } }
-            TextBtn("Mirror", on = e.mirror, minHeight = tap) { host.game { it.editMirror() } }
-            TextBtn("Map: ${landName(e.theme)}", minHeight = tap) { val t = MapEdit.THEMES; host.game { it.editTheme(t[(t.indexOf(e.theme) + 1) % t.size]) } }
-            TextBtn("Try it", enabled = e.problems.isEmpty(), minHeight = tap, sound = "execute") { test() }
-            TextBtn("Save", enabled = host.maps != null && e.problems.isEmpty(), main = e.changed && e.problems.isEmpty(), minHeight = tap, sound = "buy") { save() }
-            IconBtn(Icons.X, "Close") { if (e.changed) asking = "leave" else leave() }
         }
         val line = e.problems.firstOrNull() ?: note.ifEmpty { "Ready to play. Save it to use it in battles, or try it against bots first." }
         LaunchedEffect(e.changed) { if (e.changed) note = "" }
