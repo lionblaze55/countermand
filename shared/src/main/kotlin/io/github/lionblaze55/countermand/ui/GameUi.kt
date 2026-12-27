@@ -158,10 +158,11 @@ interface UpdateView {
                     }
                 }
                 // the selected unit, above the bottom row
-                s.sel?.let { u -> if (s.menuKind == "") Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 66.dp).panel().padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                s.sel?.let { u -> if (s.menuKind == "") Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 66.dp).panel().padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 8.dp), Arrangement.spacedBy(7.dp)) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Portrait(host, u.kind, 62, 52)
                     Column(Modifier.widthIn(min = 150.dp).padding(end = 6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) { Txt(u.name, 16f, bold = true, lineHeight = 1.15f); if (u.tag != "") Txt(u.tag, 12.5f, Color(0xFF000000 or u.color.toLong()), lineHeight = 1.15f) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) { Txt(u.name, 16f, bold = true, lineHeight = 1.15f); if (u.tag != "") Txt(u.tag, 12.5f, Color(0xFF000000 or u.color.toLong()), lineHeight = 1.15f)
+                            if (s.picked > 1) Txt("and ${s.picked - 1} more", 12.5f, c, lineHeight = 1.15f) }
                         Box(Modifier.padding(top = 5.dp, bottom = 4.dp).width(190.dp).height(6.dp).clip(RoundedCornerShape(1.dp)).background(Color(0x80000000))) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth(u.health).clip(RoundedCornerShape(1.dp)).background(Look.Ok))
                             if (u.shield >= 0) Box(Modifier.height(3.dp).fillMaxWidth(u.shield.coerceIn(0f, 1f)).background(Look.Shield))
@@ -170,7 +171,20 @@ interface UpdateView {
                     }
                     if (s.hasOrder) IconBtn(Icons.STOP, "Cancel order", size = 46.dp, glyph = 20.dp) { host.game { it.clearOrder() } }
                     IconBtn(Icons.X, "Close", size = 46.dp, glyph = 20.dp) { host.game { it.deselect() } }
+                }
+                    // for your own vehicles: pick all of the kind, add stops to the path, or save what is picked as a group
+                    if (s.picked > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (s.ofKind > 1) TextBtn("All ${s.ofKind}", on = s.picked == s.ofKind && s.picked > 1, size = 13.5f, minHeight = 40.dp, sound = null) { host.game { it.selectKind() } }
+                        TextBtn(if (s.stops > 1) "Stops: ${s.stops}" else "Stops", on = s.adding, size = 13.5f, minHeight = 40.dp, sound = null) { host.game { it.addStop() } }
+                        Txt("Save as group", 12.5f, Look.Dim, modifier = Modifier.padding(start = 6.dp))
+                        for (i in 0 until 3) TextBtn("${i + 1}", size = 13.5f, minHeight = 40.dp, sound = null) { host.game { it.saveGroup(i) } }
+                    }
                 } }
+                // bottom left: every fighting vehicle at once, and the groups that have been saved
+                if (s.planning && s.result == "" && s.menuKind == "") Row(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(6.dp)) {
+                    TextBtn("Army", minHeight = tap, sound = null) { host.game { it.selectArmy() } }
+                    s.groups.forEachIndexed { i, n -> if (n > 0) Btn(minHeight = tap, pad = PaddingValues(horizontal = 14.dp), sound = null, onClick = { host.game { it.pickGroup(i) } }) { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("${i + 1}", 15f, bold = true); Txt("$n", 12f, Look.Dim) } } }
+                }
                 // the list a button opened, down the right-hand side
                 if (s.menuKind != "") Column(Modifier.align(Alignment.TopEnd).padding(top = tap + 10.dp, bottom = 66.dp).width(290.dp).panel().padding(10.dp), Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt(s.menuTitle, 17f, bold = true); IconBtn(Icons.X, "Close", size = 42.dp, glyph = 18.dp) { host.game { it.closeMenu() } } }

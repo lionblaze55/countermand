@@ -131,6 +131,14 @@ fun main(args: Array<String>) {
     tapUnit(tanks[0].id); check(game.hud.selected == "Walker Tank") { "tapping a tank did not select it" }
     val mid = intArrayOf(sim.w / 2, sim.h / 2); tapTile(mid[0], mid[1]); check(game.hud.hasOrder) { "tapping a tile did not order the tank there" }
     shot("6-tank-ordered")
+    // stops: with Stops on, a second tile is added to the path instead of replacing it. Then all tanks at once, saved as group 1
+    game.addStop(); frames(1); tapTile(mid[0] + 2, mid[1] - 1); check(game.hud.stops == 2) { "the second tile was not added as a stop: ${game.hud.stops}" }
+    game.addStop(); tapTile(mid[0], mid[1]); check(game.hud.stops == 1) { "with Stops off a tap should replace the path: ${game.hud.stops}" }
+    game.selectKind(); frames(1); check(game.hud.picked == tanks.size) { "All did not pick every tank: ${game.hud.picked} of ${tanks.size}" }
+    tapTile(mid[0], mid[1] + 1); frames(1); check(tanks.all { t -> game.sim.byId[t.id] == null || game.hud.picked > 0 }) { "group order failed" }
+    game.saveGroup(0); game.deselect(); frames(1); check(game.hud.groups[0] == tanks.size && game.hud.picked == 0) { "the group was not saved: ${game.hud.groups}" }
+    game.pickGroup(0); frames(1); check(game.hud.picked == tanks.size) { "picking group 1 did not pick it: ${game.hud.picked}" }; shot("6b-group")
+    println("stops and groups: ok")
     repeat(6) { turn(); if (it == 2) shot("7-on-the-way") }
     shot("8-later"); game.zoom(2.2f); frames(60); shot("9-zoomed-out"); game.zoom(0.45f); frames(60)
     game.build(); shot("10-build-list"); game.closeMenu(); shot("11-menu", paused = true)
