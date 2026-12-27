@@ -86,7 +86,7 @@ import io.github.lionblaze55.countermand.core.sim.Rules
             "Rules" -> RulesTab(rules)
             else -> {
                 if (room.slots.isEmpty()) Txt("Waiting for the host to answer.", 14f, Look.Dim)
-                else Txt("${room.mapName}, ${room.rules.len.toInt()} s turns, ${room.rules.start} energy to start. " + (if (room.host) "Bases with the same team number fight together, and the sides need not be even." else "Tap Ready when it looks right: the host can start once everyone is ready."), 13f, Look.Dim)
+                else Txt("${room.mapName}, ${room.rules.len.toInt()} s turns, ${room.rules.start} energy to start, ${if (room.rules.plan == 0) "no limit on planning" else "${room.rules.plan} s to plan"}. " + (if (room.host) "Bases with the same team number fight together, and the sides need not be even." else "Tap Ready when it looks right: the host can start once everyone is ready."), 13f, Look.Dim)
                 room.slots.forEachIndexed { i, s ->
                     Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).clip(Look.small).background(Color(0xFF000000 or Data.COLORS[i % Data.COLORS.size].toLong()).copy(alpha = if (s.kind == "human" || s.kind == "ai") 1f else 0.25f)))

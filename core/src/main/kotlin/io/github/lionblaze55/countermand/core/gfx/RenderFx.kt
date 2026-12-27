@@ -83,19 +83,19 @@ fun Renderer.events(list: List<Ev>, sim: Sim, see: (Int, Int) -> Boolean, sfx: (
             "hit" -> {
                 if (!see(q.tx, q.ty)) continue
                 val X = wx(q.x); val Z = wx(q.y); val tv = if (q.tg != 0) views[q.tg] else null; val Y = if (tv != null) tv.y + 0.5f else 0.3f
-                if (q.w == "shell" || q.w == "bolt") { spark(X, Y, Z, 0f, 0f, 0f, 0.12f, if (q.w == "shell") 0.8f else 0.45f, Renderer.FIRE); for (i in 0 until 6) spark(X, Y, Z, rand(-4f, 4f), rand(1f, 5f), rand(-4f, 4f), rand(0.2f, 0.45f), 0.07f, Renderer.SPARK, 12f); if (q.w == "shell") puff(X, Y, Z, 0f, 0.8f, 0f, 0.7f, 0.4f, Renderer.SMOKE, 0.35f) }
+                if (q.w == "shell" || q.w == "bolt") { spark(X, Y, Z, 0f, 0f, 0f, 0.12f, if (q.w == "shell") 0.8f else 0.45f, Renderer.FIRE); for (i in 0 until 6) spark(X, Y, Z, rand(-4f, 4f), rand(1f, 5f), rand(-4f, 4f), rand(0.2f, 0.45f), 0.07f, Renderer.SPARK, 12f); if (q.w == "shell") puff(X, Y, Z, 0f, 0.8f, 0f, 0.7f, 0.4f, Renderer.SMOKE, 0.35f); sfx(if (q.w == "shell") "clang" else "zap", X, Z) }
                 else if (q.w == "fist") { boom(X, Y, Z, 0.55f, Renderer.SPARK); rig.shake += 0.06f; sfx("punch", X, Z) }
                 else { boom(X, if (q.w == "rocket") Y else 0.4f, Z, when (q.w) { "missile" -> 2.2f; "arty" -> 1.5f; "plasma" -> 2.6f; "fire" -> 1.1f; else -> 0.75f }, if (q.w == "plasma") Renderer.ORB else Renderer.FIRE)
                     if (q.w == "fire" || q.w == "plasma") for (i in 0 until 16) fire(X + rand(-1f, 1f), 0.3f, Z + rand(-1f, 1f), rand(0.4f, 0.9f))
                     sfx(when (q.w) { "missile", "plasma" -> "boom3"; "arty" -> "boom2"; "fire" -> "burst"; else -> "boom1" }, X, Z) }
             }
             "dmg" -> if (v != null) v.flash = min(1f, v.flash + 0.5f)
-            "shield" -> if (v != null) v.shot = 1f
+            "shield" -> if (v != null) { v.shot = 1f; if (v.vis) sfx("shield", v.x, v.z) }
             "die" -> {
                 if (!(v?.vis ?: see(q.tx, q.ty))) continue
                 val X = v?.x ?: wx(q.x); val Z = v?.z ?: wx(q.y); val Y = (v?.y ?: 0f) + 0.5f
                 val big = when (q.w) { "hq" -> 3.4f; "mech" -> 2.2f; "plasma" -> 2.4f; "factory" -> 2.2f; "silo" -> 2f; "drone" -> 0.7f; else -> 1.3f }
-                boom(X, Y, Z, big); wreck(X, Y, Z, col(q.o), if (q.w == "hq") 30 else (big * 6).toInt(), if (big > 2) 1.5f else 1f); sfx(if (big > 1.8f) "boom3" else "boom2", X, Z)
+                boom(X, Y, Z, big); wreck(X, Y, Z, col(q.o), if (q.w == "hq") 30 else (big * 6).toInt(), if (big > 2) 1.5f else 1f); if (q.w == "drone") sfx("pop", X, Z) else { sfx(if (big > 1.8f) "boom3" else "boom2", X, Z); sfx(if (Data.T[q.w]?.cls == "s") "collapse" else "wreck", X, Z) }
                 if (q.w == "hq" || q.w == "mech") for (i in 1 until (if (q.w == "hq") 9 else 4)) late.add(Late(i * 0.16f) { boom(X + rand(-2f, 2f) * big / 4, Y + rand(0f, 1.4f), Z + rand(-2f, 2f) * big / 4, rand(0.8f, 1.7f)); sfx("boom2", X, Z) })
             }
             "shock" -> if (v != null && e != null) { v.slam = 1f; rings.add(Ring(v.x, 0.25f, v.z, 0.3f, 2 * S, 0.6f, 0.6f, col(e.o)))
@@ -105,15 +105,15 @@ fun Renderer.events(list: List<Ev>, sim: Sim, see: (Int, Int) -> Boolean, sfx: (
                 for (i in 0 until 8) late.add(Late(i * 0.07f) { boom(X + rand(-3.6f, 3.6f), 0.4f, Z + rand(-3.6f, 3.6f), 1.2f, Renderer.ORB) })
                 rings.add(Ring(X, 0.3f, Z, 0.5f, Data.ORBITAL.radius * S * 1.7f, 0.8f, 0.8f, Renderer.ORB)); rig.shake = 0.9f; sfx("orbital", X, Z) }
             "beam" -> sfx("charge", wx(q.x), wx(q.y))
-            "pd" -> if (v != null && e != null) { beams.add(Beam(V.of(v.x, 1f, v.z), V.of(v.x + rand(-2f, 2f), 3f, v.z + rand(-2f, 2f)), col(e.o), 0.18f, 0.18f, 0.08f)); sfx("laser", v.x, v.z) }
-            "emp" -> if (v != null) rings.add(Ring(v.x, pY, v.z, 0.2f, 1.8f, 0.4f, 0.4f, Renderer.ORB))
-            "heal" -> if (v != null && v.vis) spark(v.x + rand(-0.5f, 0.5f), pY, v.z + rand(-0.5f, 0.5f), 0f, 1.4f, 0f, 0.7f, 0.16f, Renderer.HEAL)
+            "pd" -> if (v != null && e != null) { beams.add(Beam(V.of(v.x, 1f, v.z), V.of(v.x + rand(-2f, 2f), 3f, v.z + rand(-2f, 2f)), col(e.o), 0.18f, 0.18f, 0.08f)); sfx("pd", v.x, v.z) }
+            "emp" -> if (v != null) { if (v.vis) sfx("emp", v.x, v.z); rings.add(Ring(v.x, pY, v.z, 0.2f, 1.8f, 0.4f, 0.4f, Renderer.ORB)) }
+            "heal" -> if (v != null && v.vis) { sfx("heal", v.x, v.z); spark(v.x + rand(-0.5f, 0.5f), pY, v.z + rand(-0.5f, 0.5f), 0f, 1.4f, 0f, 0.7f, 0.16f, Renderer.HEAL) }
             "capture" -> { val X = wx(q.x); val Z = wx(q.y); rings.add(Ring(X, 0.3f, Z, 0.4f, 4f, 0.8f, 0.8f, col(q.o)))
                 for (i in 0 until 24) spark(X + rand(-0.8f, 0.8f), rand(0f, 2f), Z + rand(-0.8f, 0.8f), 0f, rand(1f, 4f), 0f, 0.9f, 0.16f, col(q.o)); if (see(q.tx, q.ty)) sfx("capture", X, Z) }
-            "upgrade", "over" -> if (v != null && e != null && v.vis) { for (i in 0 until 14) { val a = i / 14f * 2 * PIf; spark(v.x + sin(a) * 0.9f, 0.2f, v.z + cos(a) * 0.9f, 0f, rand(1.5f, 3f), 0f, 0.7f, 0.14f, col(e.o)) }; if (q.k == "over") v.shot = 1f }
-            "miss" -> if (v != null && v.vis) for (i in 0 until 6) puff(v.x + rand(-0.9f, 0.9f), 0.2f, v.z + rand(-0.9f, 0.9f), rand(-0.5f, 0.5f), 1f, rand(-0.5f, 0.5f), 0.7f, 0.25f, dustC, 0.5f)
+            "upgrade", "over" -> if (v != null && e != null && v.vis) { sfx(if (q.k == "over") "shieldup" else "upgrade", v.x, v.z); for (i in 0 until 14) { val a = i / 14f * 2 * PIf; spark(v.x + sin(a) * 0.9f, 0.2f, v.z + cos(a) * 0.9f, 0f, rand(1.5f, 3f), 0f, 0.7f, 0.14f, col(e.o)) }; if (q.k == "over") v.shot = 1f }
+            "miss" -> if (v != null && v.vis) { sfx("whiff", v.x, v.z); for (i in 0 until 6) puff(v.x + rand(-0.9f, 0.9f), 0.2f, v.z + rand(-0.9f, 0.9f), rand(-0.5f, 0.5f), 1f, rand(-0.5f, 0.5f), 0.7f, 0.25f, dustC, 0.5f) }
             "warp" -> { for ((a, b) in listOf(wx(q.x) to wx(q.y), wx(Hex.planeX(q.tx, q.ty)) to wx(Hex.planeY(q.ty)))) { beam(V.of(a, 0f, b), V.of(a, 5f, b), 0.8f, Renderer.ORB, 1f); beams.add(Beam(V.of(a, 0f, b), V.of(a, 7f, b), Renderer.ORB, 0.5f, 0.5f, 0.9f)); rings.add(Ring(a, 0.3f, b, 0.2f, 2f, 0.4f, 0.4f, Renderer.ORB)) }
-                v?.legs = null; sfx("ready", wx(Hex.planeX(q.tx, q.ty)), wx(Hex.planeY(q.ty))) }
+                v?.legs = null; sfx("warp", wx(Hex.planeX(q.tx, q.ty)), wx(Hex.planeY(q.ty))) }
             "build" -> { views.remove(q.id); born.add(q.id) }
             "ready" -> if (v != null && e != null && v.vis) { rings.add(Ring(v.x, 0.2f, v.z, 0.3f, 2f, 0.45f, 0.45f, col(e.o))); sfx("ready", v.x, v.z) }
         }

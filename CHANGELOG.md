@@ -9,18 +9,30 @@
 - **A dropped player is waited for.** When someone's connection goes, the turn waits up to 30 seconds for them
   to come back. After that a bot plays for them, and steps aside again if they return. A player who leaves
   on purpose is replaced at once.
+- **A planning timer**, set on the Rules tab: unlimited (the default), 30, 60, 90 or 120 seconds. The clock at
+  the top counts it down, and when it runs out whatever you have planned so far is what happens. It works
+  against bots too, where it stands still while the menu is open. In multiplayer the host does not wait much
+  longer than the time for a device that sends nothing.
 - **Resign**, in the menu during a battle. It takes two taps. Against bots it ends the battle; in multiplayer
   your side shuts down, the others play on, and you can watch with the whole map in view.
 - Against several bots, losing your headquarters now ends the battle as lost instead of leaving you to click
   through the bots' turns.
 - Teams in multiplayer need not be even, which the room now says: the host can set three against one.
-- **Crackle taken out of the sound effects.** Shots and blasts began with noise that leapt from one sample to
-  the next, which is heard as a click, and blasts had clicks added on purpose as falling debris. The loudest
-  effects were also pushed past full volume, which flattened their peaks. Now every effect starts with a short
-  rise, has nothing above about 7 kHz, and is turned down to fit instead of squeezed. A test measures each
-  effect for these things.
-- On Android more effects can play at once before an older one is cut off, and effects leave room for the
-  music so the two together do not overload. On Linux the sound buffer is larger, against drop-outs.
+- **The sound effects are rebuilt.** They are heavier and rougher, and they stop instead of trailing off. Each
+  one is made from what the thing on screen is: the Walker Tank's cannon has its breech clacking shut, the
+  Rocket Battery spits three rockets, the Mech's punch is plate ringing and metal crumpling. The weight of a
+  bang now sits where a phone speaker can make it.
+- Thirteen actions that were silent or borrowed a sound have their own: a shell on armour, a bolt landing, a
+  shield taking the shot, a dodge, a missile shot down, a drone going, a vehicle's wreckage, a building
+  coming down, the teleporter, repairs, being stunned, an upgrade, and Overshield.
+- **Crackle taken out.** The old effects were pushed past full volume, which flattened their peaks, and some
+  began or ended with a click. Every effect now starts and ends at rest and is set to a level of its own, a
+  volley landing at once is turned down a little each, and a test measures every effect for these things.
+- Effects are timed to what is on screen: the Rocket Battery's three spits fall with its three rockets, the
+  flamethrower burns as long as its flame, and the whine of an orbital strike peaks as it lands.
+- On Android more effects can play at once before an older one is cut off. On Linux the sound buffer is
+  larger, against drop-outs, and each effect plays a touch higher or lower every time, as it already did on
+  Android.
 
 ## 3.1.0
 

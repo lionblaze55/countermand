@@ -53,7 +53,9 @@ data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Bo
           /** The multiplayer room, while this device is in one; and the hosts heard on the local network while looking for one. */
           val net: NetHud? = null, val found: List<Pair<String, String>> = emptyList(),
           /** The last multiplayer battle this device was in, if it may still be going: something to rejoin. */
-          val last: NetLast? = null)
+          val last: NetLast? = null,
+          /** Seconds left to plan this turn, or -1 where there is no planning timer running. */
+          val planLeft: Int = -1)
 
 /** A multiplayer battle to go back to: how it was reached, the code or address, and whether this device was its host. */
 data class NetLast(val kind: String, val info: String, val host: Boolean)
@@ -105,6 +107,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Asked to play a sound effect (see core/audio/Sounds): its name, where between the left (-1) and right (1) speaker, and how loud (0 to 1). */
     var sound: (String, Float, Float) -> Unit = { _, _, _ -> }
     private val lastPlayed = HashMap<String, Float>()
+    /** When the last few sounds from the board started: a volley landing all at once is turned down a little each, so that together they do not add up past what the speaker can take. */
+    private val lately = ArrayDeque<Float>()
     /** How far the music should lean into its action layer: 0 while planning, easing to 1 while a turn plays out. */
     @Volatile var heat = 0f; private set
     /** A sound from the buttons or the planner: straight ahead, full strength. */
@@ -113,7 +117,9 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private fun world(name: String, x: Float, z: Float) {
         val gap = io.github.lionblaze55.countermand.core.audio.Sounds.gap(name); if (time - (lastPlayed[name] ?: -9f) < gap) return
         val r = view.rig; val gain = (1.15f - hypot(x - r.x, z - r.z) / (r.dist * 1.4f)).coerceIn(0f, 1f); if (gain < 0.03f) return
-        lastPlayed[name] = time; sound(name, ((view.project(x, 0.5f, z)[0] / view.vw) * 2 - 1).coerceIn(-0.8f, 0.8f), gain)
+        while (lately.isNotEmpty() && (time - lately.first() > 0.12f || time < lately.first())) lately.removeFirst()
+        val crowd = 1f / (1f + 0.22f * lately.size); lately.addLast(time)
+        lastPlayed[name] = time; sound(name, ((view.project(x, 0.5f, z)[0] / view.vw) * 2 - 1).coerceIn(-0.8f, 0.8f), gain * crowd)
     }
 
     // --- the match clock ---
@@ -192,7 +198,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         s.onResume = { cfg, seat, turns -> // back in a battle: work it out again from its first turn, without drawing any of it
             me = seat.coerceAtLeast(0); mission = null; netTurns.clear(); begin(cfg)
             for (b in turns) { if (sim.s.over != null) break; sim.begin(b); var k = 0; while (k++ < sim.ticks && sim.s.over == null) sim.step(); if (sim.s.over == null) sim.end() }
-            sim.ev = ArrayList(); view.fog(sim.vis[team], 0f, true); remember() }
+            sim.ev = ArrayList(); view.fog(sim.vis[team], 0f, true); planLeft = cfg.rules.plan.toFloat(); remember() }
         s.onTurn = { b -> netTurns.add(b) }
         s.botOrders = { i -> bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i]) }
         s.alive = { sim.s.players.getOrNull(it)?.alive == true }; s.turn = { sim.s.turn }
@@ -240,6 +246,11 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private fun tint(ch: Char) = when (ch) { '#' -> Rgb.of(0.35f, 0.33f, 0.36f); '~' -> Rgb.of(0.15f, 0.5f, 0.85f); 't' -> Rgb.of(0.2f, 0.6f, 0.25f); 'c' -> Rgb.of(0.6f, 0.45f, 0.3f); 'o' -> Rgb.of(0.75f, 0.75f, 0.78f)
         'H' -> Renderer.YELLOW; 'N' -> Rgb.of(1f, 0.55f, 0.15f); ' ' -> Rgb.of(0.02f, 0.02f, 0.03f); in '1'..'9' -> Rgb.of(0.35f, 0.88f, 1f); else -> Rgb.of(0.6f, 0.62f, 0.5f) }
 
+    /** Seconds left to plan this turn, where the battle's rules set a planning time. */
+    private var planLeft = 0f
+    /** Set while the game is paused behind a menu: the planning time stands still. Multiplayer does not stop for one player's menu. */
+    @Volatile var hold = false
+
     /** The campaign mission being played, or null in an ordinary battle; and which of its guided steps the player is on. */
     var mission: Mission? = null; private set
     private var step = 0
@@ -260,7 +271,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     }
 
     private fun begin(cfg: Cfg) {
-        edit = null; attract = false; sim = Sim.create(cfg)
+        edit = null; attract = false; sim = Sim.create(cfg); planLeft = cfg.rules.plan.toFloat()
         memory = sim.s.players.map { BotMemory() }
         view.load(sim); portraits.clear(); plan = Plan(); undo.clear(); selected = 0; group.clear(); adding = false; for (i in saved.indices) saved[i] = emptyList(); placing = null; aiming = false; menu = ""; running = false; before.clear(); announced = false
         view.onArrive = { x, z -> world("ready", x, z) }; view.onStep = { kind, x, z -> if (kind == "mech") world("step", x, z) }
@@ -372,6 +383,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         sim.s.players.forEachIndexed { i, p -> if (i != me && p.alive && sim.s.cfg.players[i].kind == "ai") bundle[i] = bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i]) }
         run(bundle)
     }
+    /** Is a planning timer running right now? Not in the guided mission, which waits for the player, and not for someone who is out. */
+    private fun timed() = sim.s.cfg.rules.plan > 0 && !running && !attract && edit == null && sim.s.over == null && !waiting() && sim.s.players[me].alive && mission?.steps.isNullOrEmpty() && (net == null || net!!.phase == "play")
     /** Plays out a turn with everyone's orders. */
     private fun run(bundle: Map<Int, Orders>) {
         sim.begin(bundle)
@@ -535,10 +548,12 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
                 val happened = sim.step(); view.events(happened, sim, ::see, ::world)
                 if (happened.any { it.k == "capping" && it.o == me }) ui("alarm")   // someone has started taking one of this player's stations
                 done++
-                if (sim.s.over != null || done >= sim.ticks) { if (sim.s.over == null) sim.end(); running = false; acc = 0f; before.clear()
+                if (sim.s.over != null || done >= sim.ticks) { if (sim.s.over == null) sim.end(); running = false; acc = 0f; before.clear(); planLeft = sim.s.cfg.rules.plan.toFloat()
                     net?.let { if (it.phase == "play") { it.turnEnded(sim.s.turn, sim.hash(), sim.s.over != null); if (sim.s.over != null) forgetRoom() else if (it.host) remember() } } }
             }
         }
+        // the planning timer, where the rules have one: when it runs out, what is planned so far is what happens
+        if (timed()) { if (!(hold && net == null)) planLeft -= dt; if (planLeft <= 0f) { planLeft = sim.s.cfg.rules.plan.toFloat(); ui("alarm"); execute() } }
         if (sim.byId[selected] == null) selected = 0
         heat += ((if (running) 1f else 0f) - heat) * (1 - kotlin.math.exp(-dt * (if (running) 3f else 1.2f)))
         val planning = !running && sim.s.over == null && !waiting(); val alpha = if (running) acc * Data.TPS else 1f
@@ -635,7 +650,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             if (planning && e != null && mobile(e)) crew().size else 0, if (e != null && mobile(e)) s.ents.count { mobile(it) && it.t == e.t } else 0,
             plan.units[selected]?.p?.size ?: 0, adding, saved.map { g -> g.count { id -> sim.byId[id]?.let { mobile(it) } == true } },
             net = netHud(), found = scan?.list()?.map { it.address to it.name } ?: emptyList(),
-            last = if (net == null) lastHud() else null)
+            last = if (net == null) lastHud() else null, planLeft = if (timed()) kotlin.math.ceil(planLeft).toInt().coerceAtLeast(0) else -1)
     }
 
     // last, so that everything above exists before the first battle is set up

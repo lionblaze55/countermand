@@ -127,6 +127,22 @@ class NetTest {
         host2.s.close(); g.s.close()
     }
 
+    @Test fun withAPlanningTimerTheTurnDoesNotWaitForeverForASlowPlayer() {
+        val h = LanHost("Host", 47930, announce = false); val gid = Net.newId()
+        val host = Session(h, Net.newId(), "Ann").also { it.slack = 400 }; val all = listOf(Device(host, 50), Device(Session(LanGuest("127.0.0.1:${h.port}", gid), gid, "Slow"), 51))
+        host.setMap("gulch"); host.setRules(Rules(len = 2.0, plan = 1)); assertTrue(until(8000, all) { host.slots.count { it.kind == "human" } == 2 && all[1].s.rules.plan == 1 })
+        all[1].s.ready(true); assertTrue(until(3000, all) { host.canStart() == "" }); host.start(); assertTrue(until(5000, all) { all.all { it.sim != null } })
+        // the host plans and locks; the other player never does. Without a timer this would wait for ever
+        val began = System.currentTimeMillis()
+        assertTrue("the turn never started", until(6000, all) { all[0].act(); all[1].turns >= 1 })
+        val took = System.currentTimeMillis() - began; assertTrue("the turn started after $took ms, before the planning time was up", took >= 1000)
+        assertEquals(all[0].sim!!.hash(), all[1].sim!!.hash()); assertEquals("", host.note)
+        // with no timer set, nothing of the kind happens
+        assertEquals(0, Rules().plan); assertEquals(1, Wire.rules(Wire.rules(Rules(plan = 1))).plan)
+        println("planning timer: a turn went ahead ${took} ms after it began, without the slow player's orders")
+        all.forEach { it.s.close() }
+    }
+
     @Test fun aRoomCodeWorksThroughTwoRelaysAtOnceAndCarriesAMapFromTheEditor() {
         val brokers = List(2) { Broker() }; val relays = brokers.map { Relay("127.0.0.1", it.port, tls = false) }
         val code = Net.makeCode(); assertEquals(6, code.length); assertEquals(code, Net.cleanCode(code.lowercase().chunked(3).joinToString("-")))

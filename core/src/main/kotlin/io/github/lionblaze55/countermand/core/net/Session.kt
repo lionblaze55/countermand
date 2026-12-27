@@ -42,6 +42,8 @@ class Session(val room: Room, val myId: String, val name: String) {
     var onResume: (Cfg, Int, List<Map<Int, Orders>>) -> Unit = { _, _, _ -> }
     /** How long the host waits for a player who dropped out before a bot takes their place, in milliseconds. */
     var grace = 30_000L
+    /** With a planning timer: how long past the time the host still waits for a device's own plan before going on without it, in milliseconds. */
+    var slack = 8_000L
     /** A rejoin was turned down: the battle is over, or was never this player's. */
     var refused = false; private set
     /** Host only: a bot's orders for a player, whether they are still in the battle, and the turn being planned. */
@@ -54,6 +56,7 @@ class Session(val room: Room, val myId: String, val name: String) {
     private val got = HashMap<Int, Pair<Int, Orders>>(); private val off = HashSet<Int>(); private val hashes = HashMap<Int, Long>(); private val claims = HashMap<String, Pair<Int, Long>>()
     private val gone = HashMap<Int, Long>()             // players whose connection dropped, and when: still waited for
     private val history = ArrayList<JsonObject>()       // every turn's orders, for players who come back
+    private var planFrom = 0L                           // when planning for this turn began, for the planning timer
     private var onlineAt = 0L; private val unanswered = if (room.kind == "code") "Nobody has answered yet. Check the code with the host." else "The host has not answered yet."
     private var lockedSeats = setOf<Int>(); private var busy = false; private var greeted = false; private var lastHello = 0L
 
@@ -68,6 +71,8 @@ class Session(val room: Room, val myId: String, val name: String) {
         val now = System.currentTimeMillis()
         if (!host && phase == "lobby" && !greeted && room.state == "online" && now - lastHello > 2000) { lastHello = now; room.send(null, buildJsonObject { put("k", "hello"); put("n", name) }) }
         if (!host && room.state == "failed" && phase != "closed") { note = room.error; phase = "closed" }
+        // the planning timer: each device sends its plan when the time is up. A device that does not (asleep, stuck) is not waited for much longer
+        if (host && phase == "play" && !busy && rules.plan > 0 && now - planFrom > rules.plan * 1000L + slack) { for (i in humans()) if (got[i]?.first != turn()) got[i] = turn() to Orders(); check() }
         if (host && phase == "play") for ((seat, at) in gone.toList()) if (now - at > grace) { gone.remove(seat); off.add(seat); say("${cfg!!.players[seat].name} did not come back. A bot plays on for them."); check() }
         // a wrong code connects fine and then hears nothing: say so rather than wait in silence
         if (!host && phase == "lobby" && room.state == "online") { if (onlineAt == 0L) onlineAt = now; if (slots.isEmpty() && now - onlineAt > 10_000 && note == "") note = unanswered } else if (room.state != "online") onlineAt = 0L
@@ -107,7 +112,7 @@ class Session(val room: Room, val myId: String, val name: String) {
         val players = ArrayList<PlayerCfg>(); val who = ArrayList<String>()
         slots.forEachIndexed { seat, s -> if (s.kind == "human" || s.kind == "ai") { val ai = s.kind == "ai"
             players.add(PlayerCfg(s.name, if (ai) "ai" else "human", s.team, seat, seat, if (ai) Bot.BONUS[s.level] ?: 0.0 else 0.0, if (ai) s.level else null)); who.add(s.id) } }
-        val c = Cfg(map, System.nanoTime(), null, false, players, rules); cfg = c; ids = who; me = who.indexOf(myId); phase = "play"; got.clear(); off.clear(); busy = false; locked = false
+        val c = Cfg(map, System.nanoTime(), null, false, players, rules); cfg = c; ids = who; me = who.indexOf(myId); phase = "play"; got.clear(); off.clear(); busy = false; locked = false; planFrom = System.currentTimeMillis()
         room.send(null, buildJsonObject { put("k", "start"); put("cfg", Wire.cfg(c)); put("ids", JsonArray(who.map { JsonPrimitive(it) })); mapText()?.let { put("mt", it) } })
         onStart(c, me)
     }
@@ -132,7 +137,7 @@ class Session(val room: Room, val myId: String, val name: String) {
     fun restore(j: JsonObject) {
         if (!host) return
         val c = Wire.cfg(j["cfg"]!!.jsonObject); Data.map(c.map); cfg = c; map = c.map; rules = c.rules; ids = j["ids"]!!.jsonArray.map { it.jsonPrimitive.content }; me = ids.indexOf(myId)
-        history.clear(); history.addAll(j["turns"]!!.jsonArray.map { it.jsonObject }); phase = "play"; got.clear(); off.clear(); gone.clear(); busy = false; locked = false
+        history.clear(); history.addAll(j["turns"]!!.jsonArray.map { it.jsonObject }); phase = "play"; got.clear(); off.clear(); gone.clear(); busy = false; locked = false; planFrom = System.currentTimeMillis()
         val now = System.currentTimeMillis(); for (i in c.players.indices) if (c.players[i].kind == "human" && i != me) gone[i] = now
         onResume(c, me, history.map(::bundle))
     }
@@ -148,7 +153,7 @@ class Session(val room: Room, val myId: String, val name: String) {
     }
     /** The turn has been played out on this device. [t] is the turn that now begins and [hash] the battle's checksum. [over]: the battle has ended. */
     fun turnEnded(t: Int, hash: Long, over: Boolean = false) {
-        locked = false; lockedSeats = emptySet(); busy = false
+        locked = false; lockedSeats = emptySet(); busy = false; planFrom = System.currentTimeMillis()
         if (!host) { room.send(null, buildJsonObject { put("k", "done"); put("t", t); put("h", hash) }); return }
         hashes[t] = hash; hashes.remove(t - 8)
         for ((id, c) in claims) compare(id, c.first, c.second)

@@ -14,7 +14,8 @@ import javax.sound.sampled.SourceDataLine
 import kotlin.concurrent.thread
 
 class PcSound {
-    private class Voice(val pcm: ShortArray, val l: Float, val r: Float) { var pos = 0 }
+    /** [step]: how fast it is read, a little over or under 1, so the same effect twice running is never quite the same sound. */
+    private class Voice(val pcm: ShortArray, val l: Float, val r: Float, val step: Float) { var pos = 0f }
     private val effects = ConcurrentHashMap<String, ShortArray>()
     private val voices = ConcurrentLinkedQueue<Voice>()
     @Volatile private var calm: ShortArray? = null
@@ -37,7 +38,9 @@ class PcSound {
                 if (a != null && b != null && mv > 0f) for (i in 0 until n) { val v = (a[(at + i) % a.size] * (1 - 0.3f * h) + b[(at + i) % b.size] * h * 0.9f) * mv; mix[i * 2] += v; mix[i * 2 + 1] += v }
                 at = (at + n) % Music.LENGTH
                 val it = voices.iterator()
-                while (it.hasNext()) { val v = it.next(); val m = minOf(n, v.pcm.size - v.pos); for (i in 0 until m) { val s = v.pcm[v.pos + i]; mix[i * 2] += s * v.l * 0.8f; mix[i * 2 + 1] += s * v.r * 0.8f }; v.pos += m; if (v.pos >= v.pcm.size) it.remove() }
+                while (it.hasNext()) { val v = it.next(); var i = 0; val last = v.pcm.size - 1
+                    while (i < n && v.pos < last) { val k = v.pos.toInt(); val f = v.pos - k; val s = v.pcm[k] * (1 - f) + v.pcm[k + 1] * f; mix[i * 2] += s * v.l * 0.8f; mix[i * 2 + 1] += s * v.r * 0.8f; v.pos += v.step; i++ }
+                    if (v.pos >= last) it.remove() }
                 for (i in 0 until n * 2) { val s = (kotlin.math.tanh(mix[i] / 32768f) * 32767f).toInt(); out[i * 2] = s.toByte(); out[i * 2 + 1] = (s shr 8).toByte() }
                 line.write(out, 0, out.size)
             }
@@ -46,6 +49,6 @@ class PcSound {
     }
 
     /** [pan] -1 (left) to 1 (right), [gain] 0 to 1. Effects that aren't worked out yet are skipped. */
-    fun play(name: String, pan: Float, gain: Float) { val p = effects[name] ?: return; val g = gain * effectsVolume; if (g > 0f && voices.size < 24) voices.add(Voice(p, g * (1 - pan.coerceAtLeast(0f)), g * (1 + pan.coerceAtMost(0f)))) }
+    fun play(name: String, pan: Float, gain: Float) { val p = effects[name] ?: return; val g = gain * effectsVolume; if (g > 0f && voices.size < 24) voices.add(Voice(p, g * (1 - pan.coerceAtLeast(0f)), g * (1 + pan.coerceAtMost(0f)), 0.94f + kotlin.random.Random.nextFloat() * 0.12f)) }
     fun close() { running = false }
 }

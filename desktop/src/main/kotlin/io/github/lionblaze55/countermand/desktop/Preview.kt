@@ -95,7 +95,7 @@ fun main(args: Array<String>) {
             out.putShort(((calm[i % calm.size] * (1 - 0.3f * h) + heat[i % heat.size] * h * 0.9f) * 0.8f * end).toInt().coerceIn(-32767, 32767).toShort()) }
         File("desktop/out").mkdirs(); File("desktop/out/score-demo.wav").writeBytes(out.array()) }
     run { // every sound effect once, a third of a second apart, to listen through
-        val names = listOf("click", "select", "order", "attack", "buy", "deny", "execute", "tick", "ready", "capture", "alarm", "lost", "win", "lose", "laser", "shell", "bolt", "arty", "missile", "rocket", "flame", "fist", "fire", "plasma", "punch", "burst", "shock", "charge", "orbital", "step", "boom1")
+        val names = io.github.lionblaze55.countermand.core.audio.Sounds.names.toList()
         val all = names.map { io.github.lionblaze55.countermand.core.audio.Sounds.render(it) }; val gap = io.github.lionblaze55.countermand.core.audio.Sounds.RATE / 3; val n = all.sumOf { it.size + gap }
         val out = java.nio.ByteBuffer.allocate(44 + n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN); val rate = io.github.lionblaze55.countermand.core.audio.Sounds.RATE
         out.put("RIFF".toByteArray()).putInt(36 + n * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(n * 2)
@@ -198,5 +198,9 @@ fun main(args: Array<String>) {
     game.leaveNet(); frames(2); check(game.hud.last == null) { "the battle should be forgotten after leaving it" }
     // resigning against bots ends the battle as lost
     game.newMatch("fords", "easy"); frames(5); game.resign(); frames(30); check(game.hud.result == "You lost") { "resigning did not end the battle: '${game.hud.result}'" }; shot("23-resigned")
-    println("multiplayer, rejoin and resign: ok")
+    // a planning timer of two seconds: the clock counts down, and when it is up the turn runs by itself
+    game.newMatch("fords", "easy", io.github.lionblaze55.countermand.core.sim.Rules(plan = 2)); frames(20); check(game.hud.planLeft in 1..2) { "the planning clock is not running: ${game.hud.planLeft}" }; shot("24-planning-timer")
+    frames(130); check(game.hud.phase == "Combat" || game.hud.turn == 2) { "the turn did not start when the planning time ran out: ${game.hud.phase}, turn ${game.hud.turn}" }
+    game.newMatch("fords", "easy", io.github.lionblaze55.countermand.core.sim.Rules()); frames(200); check(game.hud.planLeft == -1 && game.hud.turn == 1) { "without a timer the game should wait" }
+    println("multiplayer, rejoin, resign and the planning timer: ok")
 }

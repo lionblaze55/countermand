@@ -107,6 +107,8 @@ interface UpdateView {
     var tab by remember { mutableStateOf("Settings") }; var sure by remember { mutableStateOf(false) }
     // behind the main menu the board turns slowly with everything in view; in a battle it is the player's
     LaunchedEffect(nav.screen) { val menu = nav.screen == "menu"; host.game { it.attract = menu } }
+    // a planning timer stands still while the menu is open (against bots; a multiplayer battle does not wait)
+    LaunchedEffect(nav.paused) { val p = nav.paused; host.game { it.hold = p } }
     val start = { val m = map.value; val l = level.value; val r = rules.value; host.game { it.newMatch(m, l, r) }; nav.panel = ""; nav.paused = false; nav.screen = "play" }
     val cleared = remember { mutableStateOf(host.cleared) }
     // the player's own maps are read once, so they are there to pick for a battle
@@ -154,13 +156,16 @@ interface UpdateView {
                 // top right: energy, the clock, a way back to the starting view, the menu
                 Row(Modifier.align(Alignment.TopEnd), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     if (s.viewMoved) IconBtn(Icons.NORTH, "Reset view") { host.game { it.resetView() } }
-                    val run = !s.planning && s.result == ""; val t = if (run) s.clock.coerceAtLeast(0f) else s.length
+                    val run = !s.planning && s.result == ""; val timed = !run && s.planLeft >= 0   // while planning against a timer, the clock counts that down instead
+                    val t = if (run) s.clock.coerceAtLeast(0f) else if (timed) s.planLeft.toFloat() else s.length
                     Row(Modifier.height(tap).panel().padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         Icon(Icons.BOLT, 18.dp, Look.Energy, filled = true); Txt("${s.energy}", 21f, Look.Energy, bold = true, lineHeight = 1f); Txt("+${s.income}", 13.5f, Look.Ok, lineHeight = 1f)
                         Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(Look.Line))
                         Row(Modifier.widthIn(min = 48.dp), Arrangement.Center, Alignment.CenterVertically) {
-                            Txt("%02d".format(t.toInt()), 21f, if (run) c else Look.Ink, bold = true, lineHeight = 1f)
-                            Txt("%02d".format(((t * 100).toInt() % 100)), 13f, Look.Dim, bold = true, lineHeight = 1f, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
+                            // planning against a timer reads as minutes and seconds; the action, which is over in seconds, shows hundredths as well
+                            if (timed) { val left = kotlin.math.ceil(t).toInt(); Txt("%d:%02d".format(left / 60, left % 60), 21f, if (s.planLeft <= 10) Look.Bad else Look.Energy, bold = true, lineHeight = 1f) }
+                            else { Txt("%02d".format(t.toInt()), 21f, if (run) c else Look.Ink, bold = true, lineHeight = 1f)
+                                Txt("%02d".format(((t * 100).toInt() % 100)), 13f, Look.Dim, bold = true, lineHeight = 1f, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)) }
                         }
                     }
                     IconBtn(Icons.MENU, "Menu") { paused = true }
@@ -328,12 +333,13 @@ interface UpdateView {
     @Composable fun <T> choice(label: String, options: List<Pair<T, String>>, now: T, set: (T) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
         Txt(label, 14.5f, modifier = Modifier.width(150.dp)); FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((v, name) in options) TextBtn(name, on = v == now, minHeight = 44.dp) { set(v) } }
     }
-    Txt("These apply to the next battle you start. The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station.", 13f, Look.Dim)
+    Txt("These apply to the next battle you start. The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station, with no limit on planning.", 13f, Look.Dim)
     choice("Action each turn", listOf(3.0 to "3 s", 5.0 to "5 s", 8.0 to "8 s", 10.0 to "10 s"), rules.len) { rules = rules.copy(len = it) }
     choice("Starting energy", listOf(300 to "300", 500 to "500", 750 to "750", 1000 to "1000", 2000 to "2000"), rules.start) { rules = rules.copy(start = it) }
     choice("Energy a turn", listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.base) { rules = rules.copy(base = it) }
     choice("Energy a station", listOf(50 to "50", 100 to "100", 150 to "150", 200 to "200"), rules.node) { rules = rules.copy(node = it) }
     choice("Orbital strikes", listOf(true to "Allowed", false to "Off"), rules.orbital) { rules = rules.copy(orbital = it) }
+    choice("Time to plan", listOf(0 to "Unlimited", 30 to "30 s", 60 to "60 s", 90 to "90 s", 120 to "2 min"), rules.plan) { rules = rules.copy(plan = it) }
     if (rules != Rules()) TextBtn("Back to the standard game", minHeight = 44.dp) { rules = Rules() }
 }
 

@@ -66,8 +66,12 @@ only if the drone is still alive and still within five tiles.
 ## Rules for a battle
 
 The **Rules** tab, when you set up a battle, changes the next battle you start: how many seconds the action lasts, the energy everyone
-starts with, the energy a headquarters and a power station make each turn, and whether orbital strikes are
-allowed.
+starts with, the energy a headquarters and a power station make each turn, whether orbital strikes are
+allowed, and how long everyone gets to plan a turn.
+
+**Time to plan** is unlimited unless you set it. With a limit, the clock at the top counts down while you
+plan, and when it reaches zero your orders so far are carried out. In multiplayer the host sets it for
+everyone.
 
 ## Groups and stops
 
