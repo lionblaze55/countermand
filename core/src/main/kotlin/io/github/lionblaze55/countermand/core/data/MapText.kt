@@ -17,7 +17,10 @@ import io.github.lionblaze55.countermand.core.sim.Hex
  */
 object MapText {
     fun isBase(ch: Char) = ch == 'H' || ch in 'A'..'F'
-    fun parse(id: String, name: String, theme: String, rows: List<String>): GameMap {
+    /** The kinds of land a single tile can be given the look of, and the letter each has in a map's second grid. A station is all or nothing: its floor is built differently. */
+    val LANDS = listOf("jungle", "desert", "ice", "lava"); const val LAND_CHARS = "jdil"
+    /** [lands], if given, is a second grid the same shape as [rows]: a land's letter where a tile has the look of another land than the map's, anything else where it has not. */
+    fun parse(id: String, name: String, theme: String, rows: List<String>, lands: List<String>? = null): GameMap {
         val h = rows.size; val w = rows.maxOf { it.length }; val t = IntArray(w * h) { Tile.OUT }
         val starts = ArrayList<IntArray>(); val nodes = ArrayList<IntArray>(); val gates = ArrayList<Int>(); val ends = HashMap<Char, ArrayList<Int>>(); val seated = ArrayList<Pair<Char, IntArray>>()
         for (y in 0 until h) for (x in 0 until w) {
@@ -37,8 +40,13 @@ object MapText {
         }
         val tele = HashMap<Int, Int>(); for (i in 0 until gates.size / 2) { tele[gates[i * 2]] = gates[i * 2 + 1]; tele[gates[i * 2 + 1]] = gates[i * 2] }
         for (e in ends.values) if (e.size == 2) { tele[e[0]] = e[1]; tele[e[1]] = e[0] }
-        return GameMap(id, name, theme, w, h, t, starts, nodes, zone, tele)
+        val biome = if (lands == null || theme == "station") null else IntArray(w * h) { k -> val i = LAND_CHARS.indexOf(lands.getOrNull(k / w)?.getOrNull(k % w) ?: '.'); if (i >= 0 && LANDS[i] != theme && t[k] != Tile.OUT) i + 1 else 0 }.takeIf { b -> b.any { it != 0 } }
+        return GameMap(id, name, theme, w, h, t, starts, nodes, zone, tele, biome)
     }
+    /** A map's second grid, the way [parse] reads it, or null if all its land is the map's own. */
+    fun lands(m: GameMap): List<String>? = m.biome?.let { b -> (0 until m.h).map { y -> String(CharArray(m.w) { x -> b[y * m.w + x].let { if (it > 0) LAND_CHARS[it - 1] else '.' } }) } }
+    /** A whole map as one piece of text. */
+    fun text(m: GameMap) = write(m.name, m.theme, format(m), lands(m))
 
     /** A map as text again, the way [parse] reads it. Pads that a base or station gets anyway are left out. */
     fun format(m: GameMap): List<String> {
@@ -50,12 +58,15 @@ object MapText {
     }
 
     /** A map as one piece of text, to keep in a file or send to another player: its name, its theme, then its rows. */
-    fun write(name: String, theme: String, rows: List<String>) = "name=${name.replace("\n", " ")}\ntheme=$theme\n" + rows.joinToString("\n") { it.replace(' ', '_') }
+    fun write(name: String, theme: String, rows: List<String>, lands: List<String>? = null) = "name=${name.replace("\n", " ")}\ntheme=$theme\n" + rows.joinToString("\n") { it.replace(' ', '_') } +
+        (if (lands != null && lands.any { r -> r.any { it in LAND_CHARS } }) "\nlands\n" + lands.joinToString("\n") else "")
     /** Reads what [write] wrote. Null if it is not a map. */
     fun read(id: String, text: String): GameMap? {
         val lines = text.lines().filter { it.isNotEmpty() }; if (lines.size < 4 || !lines[0].startsWith("name=") || !lines[1].startsWith("theme=")) return null
-        val rows = lines.drop(2).map { it.replace('_', ' ') }; if (rows.size > 40 || rows.any { it.length > 40 }) return null
-        return runCatching { parse(id, lines[0].substring(5).take(40), lines[1].substring(6), rows) }.getOrNull()
+        val body = lines.drop(2); val cut = body.indexOf("lands")
+        val rows = (if (cut < 0) body else body.take(cut)).map { it.replace('_', ' ') }; if (rows.size > 40 || rows.any { it.length > 40 }) return null
+        val lands = if (cut < 0) null else body.drop(cut + 1).take(rows.size)
+        return runCatching { parse(id, lines[0].substring(5).take(40), lines[1].substring(6), rows, lands) }.getOrNull()
     }
 
     /** The campaign's own maps. Their ids start with "c_" and they are not offered for ordinary battles. */

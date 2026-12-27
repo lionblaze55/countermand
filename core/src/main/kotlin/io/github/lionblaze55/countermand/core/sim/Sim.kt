@@ -156,6 +156,8 @@ class Sim(val s: State) {
         for (p in Hex.disc(f.x, f.y, 2)) {
             if (!inside(p[0], p[1])) continue
             val k = key(p[0], p[1]); if (g[k] != 0 || !walk(k, fly) || (t[k] == Tile.WATER && !fly)) continue
+            // an aircraft does not come out over a building or a power station, its own factory least of all: it would sit on the roof, hard to see and hard to pick
+            if (fly) { val o = gnd[k]; if (o < 0 || (o > 0 && byId[o]?.let { Data.T.getValue(it.t).cls == "s" } == true)) continue }
             val sc = dist(p[0], p[1], f.x, f.y) * 100 + (if (t[k] == Tile.PAD) 30 else 0) + dist(p[0], p[1], to[0], to[1])
             if (sc < bs) { bs = sc; best = p }
         }
@@ -609,7 +611,7 @@ class Sim(val s: State) {
         }
     }
 
-    private fun siege(): Double { val n = s.turn - Data.SIEGE_TURN; return if (!s.cfg.siege || n <= 0) 1.0 else min(3.0, 1 + n * 0.07) }
+    private fun siege(): Double { val n = s.turn - Data.SIEGE_TURN; return if (!(s.cfg.siege || s.cfg.rules.siege) || n <= 0) 1.0 else min(3.0, 1 + n * 0.07) }
 
     private fun applyHits() {
         val siege = siege()

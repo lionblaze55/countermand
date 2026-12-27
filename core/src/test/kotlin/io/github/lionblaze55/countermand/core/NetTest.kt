@@ -21,12 +21,12 @@ class NetTest {
     private class Device(val s: Session, seed: Int) {
         var sim: Sim? = null; val bot = Bot(Random(seed)); var mem = listOf<BotMemory>(); val hashes = ArrayList<Long>(); var turns = 0
         /** The battle's checksum at the start of each turn, as this device saw it. */
-        val byTurn = HashMap<Int, Long>()
+        val byTurn = HashMap<Int, Long>(); val log = ArrayList<kotlinx.serialization.json.JsonObject>()
         init {
             s.onResume = { cfg, _, played -> val g = Sim.create(cfg); sim = g; mem = cfg.players.map { BotMemory() }
-                for (b in played) { g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end() }; byTurn[g.s.turn] = g.hash() }
+                log.clear(); log.addAll(played); for (b in played.map(Wire::bundle)) { g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end() }; byTurn[g.s.turn] = g.hash() }
             s.onStart = { cfg, _ -> sim = Sim.create(cfg); mem = cfg.players.map { BotMemory() } }
-            s.onTurn = { b -> val g = sim!!; g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end(); hashes.add(g.hash()); byTurn[g.s.turn] = g.hash(); turns++; s.turnEnded(g.s.turn, g.hash(), g.s.over != null) }
+            s.onTurn = { b -> log.add(Wire.bundle(b)); val g = sim!!; g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end(); hashes.add(g.hash()); byTurn[g.s.turn] = g.hash(); turns++; s.turnEnded(g.s.turn, g.hash(), g.s.over != null) }
             s.botOrders = { i -> bot.orders(sim!!, i, sim!!.s.cfg.players[i].diff ?: "normal", mem[i]) }
             s.alive = { sim!!.s.players[it].alive }; s.turn = { sim!!.s.turn }
         }
@@ -58,7 +58,12 @@ class NetTest {
         // a guest leaves: the host is told, and a bot plays on for them
         val leaver = all.last(); leaver.s.close()
         assertTrue("the host did not notice a player leaving: '${host.note}'", until(30_000, all.dropLast(1)) { "left" in host.note })
-        val before = all[0].turns; val stay = all.dropLast(1); val t2 = System.currentTimeMillis() + 15_000
+        val before = all[0].turns; val stay = all.dropLast(1)
+        // everyone still there is asked whether they stop too, and nothing moves until all of them have said they play on
+        assertTrue("nobody was asked whether to stop too", until(5000, stay) { stay.all { it.s.notice?.what == "pause" } }); host.keep()
+        val still = System.currentTimeMillis() + 600; while (System.currentTimeMillis() < still) { stay.forEach { it.act() }; Thread.sleep(2) }; assertEquals("the battle went on before everyone had answered", before, all[0].turns)
+        stay.drop(1).forEach { it.s.keep() }
+         val t2 = System.currentTimeMillis() + 15_000
         while (System.currentTimeMillis() < t2 && all[0].turns < before + 3 && all[0].sim!!.s.over == null) { stay.forEach { it.act() }; Thread.sleep(2) }
         assertTrue("the battle stalled after a player left", all[0].turns >= before + 3 || all[0].sim!!.s.over != null)
         stay.forEach { it.s.close() }
@@ -114,17 +119,62 @@ class NetTest {
         assertTrue("no bot took over: '${host.note}'", "did not come back" in host.note); play(here, 2); agree(here)
 
         // the host's game is closed and opened again. It picks the battle up from what it kept, and a guest rejoins it there
-        val kept = kotlinx.serialization.json.Json.parseToJsonElement(host.snapshot()!!.toString()) as kotlinx.serialization.json.JsonObject
+        val kept = kotlinx.serialization.json.Json.parseToJsonElement(host.about().toString()) as kotlinx.serialization.json.JsonObject; val log = all[0].log.toList()
         val turnWas = all[0].sim!!.s.turn; val hashWas = all[0].sim!!.hash()
         h.close(); assertTrue("the guest should see the host go", until(5000, listOf(all[1])) { all[1].s.phase == "closed" })
-        val h2 = LanHost("Host", h.port, announce = false); val host2 = Device(Session(h2, hid, "Ann").also { it.grace = 2500 }, 40); host2.s.restore(kept)
+        val h2 = LanHost("Host", h.port, announce = false); val host2 = Device(Session(h2, hid, "Ann").also { it.grace = 2500 }, 40); host2.s.restore(kept, log)
         assertEquals(turnWas, host2.sim!!.s.turn); assertEquals("the host came back to a different battle", hashWas, host2.sim!!.hash())
         val g = Device(Session(LanGuest("127.0.0.1:${h2.port}", ids[0]), ids[0], "Guest 0"), 41)
         assertTrue("the guest could not rejoin the host that came back: ${g.s.phase} '${g.s.note}'", until(8000, listOf(host2, g)) { g.sim != null })
         assertEquals(host2.sim!!.hash(), g.sim!!.hash())
-        play(listOf(host2, g), 3); agree(listOf(host2, g))
+        // a battle that was opened again waits for everyone without end, until somebody says to go on without them
+        var stop = now() + 4000; val stood = host2.turns; while (now() < stop) { host2.act(); g.act(); Thread.sleep(2) }; assertEquals("it did not wait for the player who is not back", stood, host2.turns); assertEquals(listOf("Guest 1"), g.s.missing())
+        g.s.playOn(); play(listOf(host2, g), 3); agree(listOf(host2, g))
+        // everyone stops for now. Another day somebody who was only a guest is there first: they open it from their own copy
+        val seed = 0L + (kept["cfg"] as kotlinx.serialization.json.JsonObject)["seed"].toString().toLong(); g.s.close(); assertTrue(until(5000, listOf(host2)) { host2.s.notice?.by == "Guest 0" }); host2.s.close()
+        val h3 = LanHost("Host", h2.port, announce = false); val first = Device(Session(h3, ids[0], "Guest 0"), 42); first.s.restore(kept, log)   // from an older copy, which is behind
+        val late = Device(Session(LanGuest("127.0.0.1:${h3.port}", hid, setOf(ids[0])), hid, "Ann", Session.Back(seed, host2.log.toList())), 43)
+        assertTrue("the longer battle did not win: ${first.log.size} ${late.log.size} for ${host2.log.size}", until(8000, listOf(first, late)) { late.sim != null && first.log.size == host2.log.size && late.log.size == host2.log.size })
+        assertEquals(host2.sim!!.hash(), first.sim!!.hash()); assertEquals(first.sim!!.hash(), late.sim!!.hash()); assertEquals(listOf("Guest 1"), first.s.missing()); first.s.playOn(); play(listOf(first, late), 2); agree(listOf(first, late))
+        // somebody on the way back to another battle is not taken in
+        val lost = Session(LanGuest("127.0.0.1:${h3.port}", ids[1]), ids[1], "Guest 1", Session.Back(seed + 1, emptyList())); assertTrue(until(5000, listOf(first, late)) { lost.pump(); lost.phase == "closed" }); assertTrue(lost.note, "another battle" in lost.note)
+        // giving up: the other is told so
+        late.s.close("end"); assertTrue(until(5000, listOf(first)) { first.s.notice?.what == "end" }); first.s.close()
         println("dropped, waited for, rejoined, replaced by a bot, and the host came back: turn ${host2.sim!!.s.turn}, checksums equal throughout")
-        host2.s.close(); g.s.close()
+    }
+
+    @Test fun alliesTalkOrdersCanBeTakenBackAndTheRoomPlaysAgain() {
+        val h = LanHost("Host", 47940, announce = false); val ids = List(2) { Net.newId() }; val host = Session(h, Net.newId(), "Ann")
+        // one after the other, so that Ben has the second base and Cy the third
+        val all = arrayListOf(Device(host, 60)); host.setMap("keep")
+        ids.forEachIndexed { i, id -> all += Device(Session(LanGuest("127.0.0.1:${h.port}", id), id, "Guest $i"), 61 + i); assertTrue(until(8000, all) { host.slots[i + 1].id == id && all.drop(1).all { d -> d.s.slots.getOrNull(i + 1)?.id == id } }) }
+        val (ann, ben, cy) = all; host.cycle(3)
+        // a colour is the next one nobody has; a guest may change their own and nobody else's
+        val was = host.slots[1].color; ben.s.color(1); assertTrue(until(3000, all) { host.slots[1].color != was && ben.s.slots[1].color == host.slots[1].color }); assertEquals(4, host.slots.map { it.color }.distinct().size)
+        val annWas = host.slots[0].color; ben.s.color(0); until(400, all) { false }; assertEquals("a guest changed the host's colour", annWas, host.slots[0].color)
+        // Ann and Ben against Cy and a bot
+        while (host.slots[1].team != 0) host.team(1); while (host.slots[2].team != 1) host.team(2); while (host.slots[3].team != 1) host.team(3); host.setRules(Rules(len = 2.0, siege = true))
+        assertTrue(until(3000, all) { all.all { it.s.rules.siege } }); listOf(ben, cy).forEach { it.s.ready(true) }; assertTrue(until(3000, all) { host.canStart() == "" }); host.start(); assertTrue(until(5000, all) { all.all { it.sim != null } })
+        assertTrue(ann.sim!!.s.cfg.rules.siege && cy.sim!!.s.cfg.rules.siege); assertEquals(host.slots.map { it.color }, ben.sim!!.s.cfg.players.map { it.color })
+        // what is said to allies reaches allies only; what is said to everyone reaches everyone
+        val heard = List(3) { ArrayList<String>() }; all.forEachIndexed { i, d -> d.s.onTalk = { who, kind, data -> heard[i].add("$who $kind ${data["x"]}") } }
+        fun said(x: Int) = kotlinx.serialization.json.JsonObject(mapOf("x" to kotlinx.serialization.json.JsonPrimitive(x)))
+        ben.s.talk("plan", said(1)); ann.s.talk("ping", said(2)); cy.s.talk("ping", said(3)); cy.s.talk("chat", said(4)); assertTrue(until(4000, all) { heard[0].size == 2 && heard[1].size == 2 }); until(300, all) { false }
+        assertEquals(listOf("1 plan 1", "2 chat 4"), heard[0].sorted()); assertEquals(listOf("0 ping 2", "2 chat 4"), heard[1].sorted()); assertEquals(emptyList<String>(), heard[2])
+        // orders taken back: the turn waits again until they are given once more
+        ben.s.lock(Orders()); assertTrue(until(3000, all) { "Guest 0" !in host.waiting() }); ben.s.unlock(); assertTrue(until(3000, all) { "Guest 0" in host.waiting() }); ann.s.lock(Orders()); cy.s.lock(Orders()); until(500, all) { false }; assertEquals(0, ann.turns)
+        ann.s.unlock(); assertTrue("Ann" in host.waiting()); ann.s.lock(Orders()); ben.s.lock(Orders(quit = true)); assertTrue(until(4000, all) { all.all { it.turns == 1 } })
+        // the battle ends, and the host takes everyone back to the room with everything as it was
+        host.again(); assertEquals("a battle that is not over must not be broken off", "play", host.phase)
+        ann.s.lock(Orders(quit = true)); cy.s.lock(Orders()); assertTrue(until(4000, all) { all.all { it.sim!!.s.over != null } }); host.again()
+        assertTrue(until(4000, all) { all.all { it.s.phase == "lobby" && it.s.slots.count { s -> s.kind == "human" } == 3 } }); assertEquals(listOf(0, 0, 1, 1), cy.s.slots.map { it.team }); assertTrue(host.canStart().startsWith("Waiting for"))
+        listOf(ben, cy).forEach { it.s.ready(true) }; assertTrue(until(3000, all) { host.canStart() == "" }); all.forEach { it.sim = null; it.turns = 0 }; host.start(); assertTrue(until(5000, all) { all.all { it.sim != null && it.s.phase == "play" } })
+        val end = System.currentTimeMillis() + 15_000; while (System.currentTimeMillis() < end && all.minOf { it.turns } < 2) { all.forEach { it.act() }; Thread.sleep(2) }; assertTrue("the second battle does not run", all.minOf { it.turns } >= 2); assertEquals(ann.sim!!.hash(), cy.sim!!.hash())
+        all.forEach { it.s.close() }
+        // a player the host takes out of the room is told so, and the base is free again
+        val h2 = LanHost("Host", 47945, announce = false); val a = Session(h2, Net.newId(), "Ann"); val id = Net.newId(); val g = Session(LanGuest("127.0.0.1:${h2.port}", id), id, "Eve"); val two = listOf(Device(a, 70), Device(g, 71))
+        assertTrue(until(5000, two) { a.slots[1].kind == "human" }); a.remove(1); assertTrue(until(3000, two) { g.phase == "closed" }); assertTrue(g.note, "took you out" in g.note); assertEquals("open", a.slots[1].kind); a.close()
+        println("colours, talk between allies, orders taken back, another battle in the same room and removing a player: ok")
     }
 
     @Test fun withAPlanningTimerTheTurnDoesNotWaitForeverForASlowPlayer() {
@@ -156,6 +206,9 @@ class NetTest {
         // someone with the wrong code hears nothing
         val stray = Session(CodeRoom(Net.makeCode(), false, Net.newId(), relays), Net.newId(), "Stray"); val t = System.currentTimeMillis() + 2500
         while (System.currentTimeMillis() < t) { stray.pump(); Thread.sleep(20) }; assertTrue(stray.slots.isEmpty()); stray.close()
+        // two who open the same room at the same moment hear of each other
+        val two = List(2) { CodeRoom(code, true, ids[it], relays) }; val until = System.currentTimeMillis() + 12_000; while (System.currentTimeMillis() < until && two.any { it.rivals().isEmpty() }) Thread.sleep(50)
+        assertEquals(setOf(ids[1]), two[0].rivals()); assertEquals(setOf(ids[0]), two[1].rivals()); two.forEach { it.close() }
         brokers.forEach { it.close() }; Data.forget(own.id); Data.forget("u_net")
     }
 

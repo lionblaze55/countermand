@@ -1,5 +1,61 @@
 # Changelog
 
+## 3.2.0
+
+Saved battles
+- **Every battle is saved after each turn**, against bots, in the campaign and with other people. **Continue** on the
+  main menu goes straight back into the last one; the button beside it lists them all.
+- **One button to stop: Save and exit.** In multiplayer the others are asked whether they stop too, or keep playing
+  with a bot in your place until you are back. If everyone stops, the battle waits for all of you.
+- **One button to stop for good: Abandon.** The others can end the battle or keep playing with a bot. It takes the
+  place of Resign.
+- **Anyone can open a multiplayer battle again.** Every device keeps all of it, so whoever picks Continue first opens
+  it and the others find them, on a local network even if addresses have changed. The board is there at once, with a
+  line saying who is still missing and a button to play on with bots.
+- A battle no longer ends when the host leaves or loses the connection: the others can go on.
+
+Menus
+- **The menus are rebuilt.** Every panel has one row at the top that never scrolls (what it is, its tabs, a close
+  button) and one at the bottom that never scrolls (where things stand, and the one button that goes ahead).
+- **The menu during a battle has a first page of its own**: go on, save and exit, settings, how to play, and how every
+  side is doing. Settings and How to play are the same pages as on the main menu, with a way back.
+- **A tap outside a menu closes it.** The exception is a multiplayer room, so that a stray tap cannot drop you out.
+- **Maps are shown as pictures**, from above, with the bases in their colours and the power stations.
+- **Everything typed uses your device's own keyboard.** The built-in keypads are gone.
+- The action bar across the top moves smoothly.
+- On tablets and in big windows the buttons and panels grow with the screen. On narrow phones nothing overlaps any more.
+- The card of a selected unit is on the right, so it no longer covers the middle of the board.
+
+Planning
+- **Watch the last turn again** with the button beside Undo, or from the end screen.
+- **Fire at a tile**: artillery can be told to fire at a place instead of a unit.
+- **Drag a stop** of a path to move it. A label beside your finger says what letting go will do.
+- **Pick units by drawing a box**, and go to the next vehicle without orders with one tap.
+- **Playback speed**: normal, twice as fast, or half as fast against bots.
+
+Playing together
+- **Pass one device round**: a battle can have several players on the same device, each planning unseen.
+- **Allies see each other's plans** as they are made, and can mark a spot for each other.
+- Say something to everyone in the battle.
+- **Change orders** takes back what you have sent, as long as the turn has not begun.
+- Pick your colour, and take a player out of your room. After a battle the host can take everyone back to the room.
+- New battle against bots: choose teams, colours and a level for each bot, not only for all of them.
+
+Settings
+- **Graphics: Low, Medium or High**, and the game can lower them by itself when a device cannot keep up. High adds a
+  glow to beams, explosions and lights. There are stars under the space station again.
+- Always show health bars, an overview map in a corner, shaking on explosions, vibration, and full screen on Linux.
+- **Export and import all your data** as one file: settings, saved battles, maps and campaign progress.
+- A rule for longer battles: with **Siege from turn 26** on, structures take more damage every turn from then on.
+
+Map editor
+- **Mix kinds of land on one map** with the Land brushes, and **export and import maps** as files.
+
+Fixes
+- Aircraft no longer come out on their factory's roof, and one of your vehicles standing against a building gets a
+  small pointer over it while you plan, so it can be found and picked.
+- Everyone in a battle needs the same version of the game. A room says so instead of letting two versions drift apart.
+
 ## 3.1.2
 
 - **Hosting and joining open the room at once.** Pressing Host or Join did nothing you could see until you

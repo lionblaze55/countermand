@@ -76,9 +76,10 @@ internal class Batch(gl: Gl, private val cap: Int) {
     }
     fun full(extra: Int) = n + extra > cap
     fun reset() { n = 0 }
-    fun draw() {
+    /** Draws what was collected. With [keep] it can be drawn once more. */
+    fun draw(keep: Boolean = false) {
         if (n == 0) return
-        buf.clear(); buf.put(f, 0, n * 10); buf.flip(); mesh.update(buf, 0, n * 10); mesh.count = n; mesh.draw(); n = 0
+        buf.clear(); buf.put(f, 0, n * 10); buf.flip(); mesh.update(buf, 0, n * 10); mesh.count = n; mesh.draw(); if (!keep) n = 0
     }
 }
 
@@ -145,6 +146,11 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
     private val shadowSize = if (quality > 1) 2048 else 1024
     private var shadowTex = 0; private var shadowFbo = 0
     private val lightVP = FloatArray(16)
+    // the glow of High graphics: two small pictures to blur back and forth between
+    private val blurProg = if (quality > 1) Program(gl, "blur", Shaders.FULL_VS, Shaders.BLUR_FS) else null
+    private val fullMesh = if (quality > 1) GpuMesh(gl, listOf(0 to 3), floatArrayOf(-1f, -1f, 0f, 3f, -1f, 0f, -1f, 3f, 0f), null) else null
+    private val glowTex = IntArray(2); private val glowFbo = IntArray(2); private var glowDepth = 0; private var glowW = 0; private var glowH = 0
+    private var stars = FloatArray(0)   // under a space station: x, y, z of each
 
     internal val views = HashMap<Int, View>(); internal val born = HashSet<Int>()
     internal var parts = ArrayList<Particle>(); internal var beams = ArrayList<Beam>(); internal var rings = ArrayList<Ring>(); internal var chunks = ArrayList<Chunk>(); internal var decals = ArrayList<Decal>(); internal var late = ArrayList<Late>()
@@ -184,6 +190,7 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.LINEAR); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.LINEAR)
         gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, Gl.CLAMP_TO_EDGE); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE)
         rig.td = 30f; rig.dist = 30f
+        val rnd = Random(7); stars = if (terrain.th.hard) FloatArray(1500) { i -> when (i % 3) { 0 -> (rnd.nextFloat() * 1.6f - 0.3f) * m.w * S; 1 -> -7f - rnd.nextFloat() * 22f; else -> (rnd.nextFloat() * 1.6f - 0.3f) * m.h * S } } else FloatArray(0)
     }
     /** Eases the fog of war towards what [vis] says the team can see (null: everything). */
     fun fog(vis: ByteArray?, dt: Float, instant: Boolean = false) {
@@ -191,6 +198,28 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         gl.bindTexture(Gl.TEXTURE_2D, fogTex); gl.texSubImage2D(Gl.TEXTURE_2D, 0, 0, 0, terrain.fogW, terrain.fogH, Gl.RGBA, Gl.UNSIGNED_BYTE, terrain.fogPixels)
     }
     fun resize(w: Int, h: Int) { vw = max(1, w); vh = max(1, h); fov = if (vw < vh) 46f else 32f }
+    /** Gives back the graphics memory this renderer holds: the landscape, the shadow map and the small pictures. Call it before making another in its place. */
+    fun dispose() {
+        groundMesh?.delete(); sceneryMesh?.delete(); castMesh?.delete(); waterMesh?.delete(); groundMesh = null; sceneryMesh = null; castMesh = null; waterMesh = null; fullMesh?.delete(); dropGlow()
+        for (t in intArrayOf(fogTex, shadowTex, picTex, picDepth)) if (t != 0) gl.deleteTexture(t); fogTex = 0; shadowTex = 0; picTex = 0; picDepth = 0
+        if (shadowFbo != 0) gl.deleteFramebuffer(shadowFbo); shadowFbo = 0; if (picFbo != 0) gl.deleteFramebuffer(picFbo); picFbo = 0
+        for (pr in listOf(partProg, worldProg, waterProg, batchProg, shadowPart, shadowWorld, blurProg)) if (pr != null) gl.deleteProgram(pr.id)
+    }
+    private fun dropGlow() { for (i in 0..1) { if (glowTex[i] != 0) gl.deleteTexture(glowTex[i]); if (glowFbo[i] != 0) gl.deleteFramebuffer(glowFbo[i]); glowTex[i] = 0; glowFbo[i] = 0 }; if (glowDepth != 0) gl.deleteTexture(glowDepth); glowDepth = 0; glowW = 0 }
+    private fun sizeGlow(w: Int, h: Int) { if (w == glowW && h == glowH) return; dropGlow(); glowW = w; glowH = h
+        fun tex(format: Int, layout: Int, type: Int): Int { val t = gl.genTexture(); gl.bindTexture(Gl.TEXTURE_2D, t); gl.texImage2D(Gl.TEXTURE_2D, 0, format, w, h, layout, type, null); val f = if (layout == Gl.RGBA) Gl.LINEAR else Gl.NEAREST
+            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, Gl.CLAMP_TO_EDGE); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE); return t }
+        glowDepth = tex(0x81A6 /* DEPTH_COMPONENT24 */, 0x1902 /* DEPTH_COMPONENT */, Gl.UNSIGNED_INT)
+        for (i in 0..1) { glowTex[i] = tex(Gl.RGBA8, Gl.RGBA, Gl.UNSIGNED_BYTE); glowFbo[i] = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, glowFbo[i]); gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.COLOR_ATTACHMENT0, Gl.TEXTURE_2D, glowTex[i], 0); if (i == 0) gl.framebufferTexture2D(Gl.FRAMEBUFFER, 0x8D00 /* DEPTH_ATTACHMENT */, Gl.TEXTURE_2D, glowDepth, 0) } }
+    /** Beams, sparks, lights and new arrivals shine a little past their edges. Models stand in front of what is behind them, which is why they are drawn here too. */
+    private fun shine() { val pr = blurProg ?: return; sizeGlow(max(1, vw / 4), max(1, vh / 4))
+        gl.bindFramebuffer(Gl.FRAMEBUFFER, glowFbo[0]); gl.viewport(0, 0, glowW, glowH); gl.clearColor(0f, 0f, 0f, 1f); gl.depthMask(true); gl.disable(Gl.BLEND); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
+        partProg.use(); partProg.f1("uGhost", 0f); partProg.f1("uBloom", 1f); for (p in pools.values) p.draw(); partProg.f1("uBloom", 0f)
+        gl.enable(Gl.BLEND); gl.depthMask(false); gl.blendFunc(Gl.SRC_ALPHA, Gl.ONE); batchProg.use(); glow.draw()
+        gl.disable(Gl.BLEND); gl.disable(Gl.DEPTH_TEST); pr.use(); pr.i1("uTex", 0); gl.activeTexture(Gl.TEXTURE0)
+        for (k in 0 until 4) { val to = 1 - k % 2; val r = 1f + (k / 2) * 1.3f; gl.bindFramebuffer(Gl.FRAMEBUFFER, glowFbo[to]); gl.bindTexture(Gl.TEXTURE_2D, glowTex[1 - to]); pr.f3("uStep", if (to == 1) r / glowW else 0f, if (to == 0) r / glowH else 0f, 1f); fullMesh!!.draw() }
+        gl.bindFramebuffer(Gl.FRAMEBUFFER, screenFbo); gl.viewport(0, 0, vw, vh); gl.enable(Gl.BLEND); gl.blendFunc(Gl.SRC_ALPHA, Gl.ONE); gl.bindTexture(Gl.TEXTURE_2D, glowTex[0]); pr.f3("uStep", 0f, 0f, 0.42f); fullMesh!!.draw()
+        gl.enable(Gl.DEPTH_TEST); batchProg.use() }
 
     // --- camera ---
     /** Moves the view by a drag of dx, dy screen pixels. */
@@ -366,6 +395,11 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         time += dt
         val th = terrain.th; val sun = V.norm(V.of(-26f, 50f, -20f)); val fogc = th.fog
         for (p in pools.values) p.upload(); for (p in ghosts.values) p.upload()
+        // stars stay the same size on the screen however far the view is zoomed out
+        val dot = rig.dist * 0.0011f; val starC = Rgb.of(0.67f, 0.8f, 1f)
+        for (i in stars.indices step 3) { val x = stars[i]; val y = stars[i + 1]; val z = stars[i + 2]
+            fun c(a: Float, b: Float) = V.of(x + (camR[0] * a + camU[0] * b) * dot, y + (camR[1] * a + camU[1] * b) * dot, z + (camR[2] * a + camU[2] * b) * dot)
+            flat.quad(c(-1f, -1f), c(1f, -1f), c(1f, 1f), c(-1f, 1f), starC, 0.35f + 0.5f * ((i * 37) % 17) / 17f) }
         gl.enable(Gl.DEPTH_TEST); gl.depthMask(true); gl.disable(Gl.BLEND); gl.disable(Gl.CULL_FACE)
         if (quality > 0) { // what the sun sees
             gl.bindFramebuffer(Gl.FRAMEBUFFER, shadowFbo); gl.viewport(0, 0, shadowSize, shadowSize); gl.clear(Gl.DEPTH_BUFFER_BIT)
@@ -374,7 +408,8 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
             gl.bindFramebuffer(Gl.FRAMEBUFFER, screenFbo)
         }
         gl.viewport(0, 0, vw, vh)
-        gl.clearColor(((fogc shr 16) and 255) / 255f, ((fogc shr 8) and 255) / 255f, (fogc and 255) / 255f, 1f); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
+        val back = if (th.hard) th.bed else fogc   // round and under a station there is only space
+        gl.clearColor(((back shr 16) and 255) / 255f, ((back shr 8) and 255) / 255f, (back and 255) / 255f, 1f); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
         fun light(p: Program) {
             p.m4("uVP", vp); p.m4("uLVP", lightVP); p.f3("uSunDir", sun[0], sun[1], sun[2]); p.f3("uEye", eye[0], eye[1], eye[2]); p.f1("uTime", time)
             val sc = Rgb.hex(th.sun); p.f3("uSunCol", sc.r * th.sunI, sc.g * th.sunI, sc.b * th.sunI)
@@ -400,7 +435,7 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         flat.draw()
         partProg.use(); partProg.f1("uGhost", 1f); for (p in ghosts.values) p.draw()
         batchProg.use(); smoke.draw()
-        gl.blendFunc(Gl.SRC_ALPHA, Gl.ONE); glow.draw()
+        gl.blendFunc(Gl.SRC_ALPHA, Gl.ONE); glow.draw(keep = quality > 1); if (quality > 1) shine()
         gl.blendFunc(Gl.SRC_ALPHA, Gl.ONE_MINUS_SRC_ALPHA); gl.disable(Gl.DEPTH_TEST); bars.draw()
         gl.enable(Gl.DEPTH_TEST); gl.depthMask(true); gl.disable(Gl.BLEND); gl.bindVertexArray(0)
     }

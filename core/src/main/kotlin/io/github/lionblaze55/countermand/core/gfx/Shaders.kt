@@ -61,7 +61,7 @@ void main() {
   vC = aCol; vT = iTeam; vK = aKind; vF = iFx; gl_Position = uVP * w;
 }"""
     const val PART_FS = """
-in vec3 vC, vT, vO, vP, vN, vN2; in vec2 vK; in vec4 vF; uniform float uGhost;
+in vec3 vC, vT, vO, vP, vN, vN2; in vec2 vK; in vec4 vF; uniform float uGhost, uBloom;
 $LIGHT
 void main() {
   if (vF.y < 90. && vP.y > vF.y) discard;
@@ -70,6 +70,7 @@ void main() {
   vec2 pl = abs(fract(pq * 3.1 + .27) - .5); float seam = smoothstep(.482, .497, max(pl.x, pl.y)) * (1. - vK.y);
   float fwp = fwidth(pq.x) + fwidth(pq.y); alb *= 1. - seam * .34 * smoothstep(.06, .015, fwp);
   alb *= (.9 + .16 * fract(sin(dot(floor(pq * 3.1 + .27), vec2(12.9, 78.2))) * 4375.5)) * (1. - vF.w);
+  if (uBloom > .5) { vec3 e = (vT * 1.2) * vK.y * vF.z + vec3(1., .92, .8) * vF.x * .5; if (vF.y < 90.) e += vT * 1.6 * smoothstep(.34, 0., vF.y - vP.y); fragColor = vec4(e, 1.); return; }
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
   vec3 c = lit(alb, n, vP, .42, .55, uEnv, shadow(vP, n));
   c += (vT * 1.7 + .12) * vK.y * vF.z + vec3(1., .92, .8) * vF.x * .8;
@@ -146,6 +147,19 @@ void main() {
   else if (k == 5.) { a *= step(.42, fract(vU.x - uTime * 1.4)); }
   if (a < .004) discard;
   fragColor = vec4(pow(max(col, 0.), vec3(1. / 2.2)), a);
+}"""
+
+    // --- glow, on High graphics: everything that shines, drawn small, blurred and laid over the picture
+    const val FULL_VS = """
+layout(location = 0) in vec3 aPos; out vec2 vUv;
+void main() { vUv = aPos.xy * .5 + .5; gl_Position = vec4(aPos.xy, 0., 1.); }"""
+    const val BLUR_FS = """
+in vec2 vUv; uniform sampler2D uTex; uniform vec3 uStep;
+void main() {
+  vec3 c = texture(uTex, vUv).rgb * .227;
+  c += (texture(uTex, vUv + uStep.xy * 1.385).rgb + texture(uTex, vUv - uStep.xy * 1.385).rgb) * .316;
+  c += (texture(uTex, vUv + uStep.xy * 3.231).rgb + texture(uTex, vUv - uStep.xy * 3.231).rgb) * .070;
+  fragColor = vec4(c * uStep.z, 1.);
 }"""
 
     // --- shadows: the same shapes drawn from the sun, keeping only how far away they are

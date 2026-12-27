@@ -55,4 +55,36 @@ class MapEditTest {
         store.delete(back); assertTrue(store.all().isEmpty()); Data.forget(back.id)
         assertEquals(null, MapText.read("u_x", "not a map"))
     }
+
+    @Test fun aTileCanBeGivenAnotherLandsLookAndTheMapKeepsItThroughAFile() {
+        val e = MapEdit.blank("Mix", "jungle", 15, 11)
+        e.brush = 'd'; e.stroke(); assertTrue(e.paint(5, 5)); assertEquals('d', e.landAt(5, 5))
+        e.brush = 'j'; assertTrue("the map's own land paints a tile back", e.paint(5, 5)); assertEquals('.', e.landAt(5, 5))
+        e.brush = 'i'; e.stroke(); assertTrue(e.paint(6, 5)); assertEquals(false, e.paint(6, 5))
+        val m = e.map("u_t"); assertEquals("ice", m.land(5 * 15 + 6)); assertEquals("jungle", m.land(0))
+        // the look is all that changes: the tiles, and so the rules, are the same map
+        assertTrue(m.t.contentEquals(MapEdit.blank("Mix", "jungle", 15, 11).map("u_p").t))
+        val back = MapText.read("u_b", MapText.text(m))!!; assertEquals("ice", back.land(5 * 15 + 6)); assertEquals("Mix", back.name)
+        assertEquals("ice", MapEdit.from(back).map("u_c").land(5 * 15 + 6))
+        // the ground is really drawn differently, and trees on a painted tile are that land's trees
+        val plain = io.github.lionblaze55.countermand.core.gfx.Terrain(MapEdit.blank("Mix", "jungle", 15, 11).map("u_p"), 1).ground; val mixed = io.github.lionblaze55.countermand.core.gfx.Terrain(m, 1).ground
+        assertEquals(plain.size, mixed.size); assertTrue("the painted land did not change the ground's colours", (0 until plain.size).any { plain[it] != mixed[it] })
+        // undo takes a painted land back like anything else
+        assertTrue(e.undo()); assertEquals('.', e.landAt(6, 5))
+        // a station is all of one kind
+        val s = MapEdit.blank("S", "station", 15, 11); s.brush = 'd'; assertEquals(false, s.paint(5, 5)); assertEquals(false, s.canMix)
+        // a map with nothing painted is written exactly as before, so an older version of the game reads it
+        assertEquals(false, "lands" in MapEdit.blank("P", "jungle", 15, 11).text())
+        // maps brought in from files: kept under their own name, or that name with a number; anything that is not a map is turned away
+        val dir = java.nio.file.Files.createTempDirectory("maps").toFile(); val store = io.github.lionblaze55.countermand.core.game.MapStore(dir)
+        assertEquals("Mix", store.add(MapText.text(m))!!.name); val two = store.add(MapText.text(m).replace("\n", "\r\n"))!!; assertEquals("Mix 2", two.name); assertEquals("ice", two.land(5 * 15 + 6))
+        assertEquals(null, store.add("hello")); assertEquals(2, store.all().size)
+    }
+
+    @Test fun settingsAreReadBackAsTheyWereWritten() {
+        val f = java.io.File.createTempFile("options", ".json"); f.writeText("""{"quality":0,"auto":false,"bars":true,"mini":true,"shake":false,"haptic":false}""")
+        assertEquals(io.github.lionblaze55.countermand.core.game.Options(0, false, true, true, false, false), io.github.lionblaze55.countermand.core.game.Options.read(f))
+        f.writeText("""{"quality":9}"""); assertEquals(io.github.lionblaze55.countermand.core.game.Options(2), io.github.lionblaze55.countermand.core.game.Options.read(f))
+        f.writeText("nonsense"); assertEquals(null, io.github.lionblaze55.countermand.core.game.Options.read(f))
+    }
 }

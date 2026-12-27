@@ -68,9 +68,32 @@ class MainActivity : ComponentActivity(), Host {
     override fun hud(): Hud? = game?.hud
     private val pictures = HashMap<String, ImageBitmap>()
     /** The game draws the small unit pictures; here they become something the buttons can show. */
-    override fun picture(kind: String): ImageBitmap? = pictures[kind] ?: game?.portraits?.get(kind)?.let { Bitmap.createBitmap(it, 232, 192, Bitmap.Config.ARGB_8888).asImageBitmap().also { b -> pictures[kind] = b } }
+    override fun picture(kind: String): ImageBitmap? = pictures["$kind ${game?.hud?.color}"] ?: game?.portraits?.get(kind)?.let { Bitmap.createBitmap(it, 232, 192, Bitmap.Config.ARGB_8888).asImageBitmap().also { b -> pictures["$kind ${game?.hud?.color}"] = b } }
 
     override fun game(f: (GameScreen) -> Unit) { surface.queueEvent { game?.let(f) } }
+
+    // --- settings that reach the device ---
+    /** How much of a sharp screen's detail the game is drawn at, by graphics level: about 1.15, 1.6 and 2.5 of the game's pixels to a dp, and never more than the screen has. */
+    private fun scaleFor(level: Int) = (floatArrayOf(1.15f, 1.6f, 2.5f)[level.coerceIn(0, 2)] / resources.displayMetrics.density).coerceAtMost(1f)
+    override fun graphics(level: Int) { runOnUiThread { val s = scaleFor(level); if (s == scale || !::surface.isInitialized) return@runOnUiThread; scale = s
+        if (s < 1f) surface.holder.setFixedSize((surface.width * s).toInt(), (surface.height * s).toInt()) else surface.holder.setSizeFromLayout()
+        val slop = 12f * resources.displayMetrics.density * s; surface.queueEvent { game?.slop = slop } } }
+    private val vibrator by lazy { if (Build.VERSION.SDK_INT >= 31) (getSystemService(VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator else @Suppress("DEPRECATION") (getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator) }
+    override val vibrates: Boolean get() = runCatching { vibrator.hasVibrator() }.getOrDefault(false)
+    private fun buzz(ms: Int) { runCatching { vibrator.vibrate(android.os.VibrationEffect.createOneShot(ms.toLong(), android.os.VibrationEffect.DEFAULT_AMPLITUDE)) } }
+
+    // --- map files, through the system's own file chooser ---
+    private var outName = ""; private var outText = ""; private var outDone: ((String) -> Unit)? = null
+    private val saveMap = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val done = outDone; outDone = null
+        done?.invoke(if (uri == null) "" else runCatching { contentResolver.openOutputStream(uri)!!.use { it.write(outText.toByteArray()) }; "Exported $outName." }.getOrElse { "The file could not be written." }) }
+    private var inDone: ((String?) -> Unit)? = null
+    private val openMap = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val done = inDone; inDone = null
+        done?.invoke(if (uri == null) null else runCatching { contentResolver.openInputStream(uri)!!.use { s -> val b = ByteArray(8_000_001); var n = 0; while (n < b.size) { val k = s.read(b, n, b.size - n); if (k < 0) break; n += k }; if (n > 8_000_000) "" else String(b, 0, n) } }.getOrElse { "" }) }
+    override val saveFile: ((String, String, (String) -> Unit) -> Unit) = { name, text, done -> outName = name; outText = text; outDone = done
+        runCatching { saveMap.launch(name.filter { it.isLetterOrDigit() || it in " _-" }.trim().ifEmpty { "map" } + ".countermand.txt") }.onFailure { outDone = null; done("This device has no way to save a file.") } }
+    override val openFile: (((String?) -> Unit) -> Unit) = { done -> inDone = done; runCatching { openMap.launch(arrayOf("*/*")) }.onFailure { inDone = null; done(null) } }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,7 +108,8 @@ class MainActivity : ComponentActivity(), Host {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val density = resources.displayMetrics.density
-        scale = (1.6f / density).coerceAtMost(1f) // at most 1.6 pixels per dp, as the browser version did on Medium
+        // how sharp the game is drawn goes by the graphics level in Settings: 1.6 pixels to a dp on Medium, as the browser version did
+        scale = scaleFor(io.github.lionblaze55.countermand.core.game.Options.read(java.io.File(filesDir, "options.json"))?.quality ?: 1)
         updater = Updater(this)
         sfx = Sfx(this); music = MusicOut(this)
         volumes.master = prefs.getFloat("volMaster", 1f); volumes.music = prefs.getFloat("volMusic", 0.6f); volumes.effects = prefs.getFloat("volEffects", 0.8f); sfx.volume = volumes.master * volumes.effects
@@ -99,7 +123,7 @@ class MainActivity : ComponentActivity(), Host {
                 override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
                     // the first time, start a battle; after Android has taken the graphics memory away, rebuild it and carry on
                     val g = game
-                    if (g == null) game = GameScreen(AndroidGl()).also { it.slop = 12f * density * scale; it.sound = sfx::play } else g.reload(AndroidGl())
+                    if (g == null) game = GameScreen(AndroidGl()).also { it.slop = 12f * density * scale; it.sound = sfx::play; it.buzz = ::buzz } else g.reload(AndroidGl())
                     last = 0L
                 }
                 override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height; android.opengl.GLES30.glViewport(0, 0, width, height); game?.resize(width, height) }

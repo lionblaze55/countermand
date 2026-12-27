@@ -27,20 +27,23 @@ import io.github.lionblaze55.countermand.ui.Nav
 import java.io.File
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, frames: (Int) -> Unit) {
+internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, key: (Char) -> Unit, sentOut: () -> String, frames: (Int) -> Unit) {
     val probe = java.util.LinkedHashMap<Any, Pair<String, Rect>>(); val nav = Nav("menu")
-    game.leaveNet(); game.forgetRoom(); game.attract = true; frames(2); host.playerName = ""
-    val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { CompositionLocalProvider(LocalProbe provides probe) { GameUi(host, nav) } }
+    game.leaveNet(); game.hud.battles.forEach { game.forget(it.id) }; game.attract = true; frames(2); host.playerName = ""
+    // as on a phone: the screens are up a moment before the game is, and whatever is asked of it until then is lost
+    var up = false; val late = object : Host by host { override fun hud() = if (up) game.hud else null; override fun game(f: (GameScreen) -> Unit) { if (up) f(game) } }
+    game.setOpt(game.opt.copy(mini = false)); File(host.saveDir, "options.json").writeText("{\"quality\":2,\"mini\":true}"); game.attract = false
+    val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { CompositionLocalProvider(LocalProbe provides probe) { GameUi(late, nav) } }
     var t = 0L; val others = ArrayList<Session>()
     /** Another device in the battle, which works it out for itself the way a real one does. */
     fun player(o: Session): Session { var sim: io.github.lionblaze55.countermand.core.sim.Sim? = null
         o.onStart = { cfg, _ -> sim = io.github.lionblaze55.countermand.core.sim.Sim.create(cfg) }; o.turn = { sim?.s?.turn ?: 1 }; o.alive = { true }
         o.onTurn = { b -> val g = sim!!; g.begin(b); repeat(g.ticks) { g.step() }; g.end(); o.turnEnded(g.s.turn, g.hash()) }; others += o; return o }
-    fun step(n: Int = 4) { repeat(n) { for (o in others) o.pump(); frames(1); OnThisThread.runWaiting(); scene.render(t).close(); t += 16_000_000 } }
+    fun step(n: Int = 4) { repeat(n) { for (o in others) o.pump(); frames(1); OnThisThread.runWaiting(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); scene.render(t).close(); t += 16_000_000 } }
     fun shown(r: Rect) = r.width > 1f && r.height > 1f
     /** The piece of text with these words: the last one put on screen, which is the one on top, or the [nth] from the top of the screen when several are meant. */
     fun on(text: String, nth: Int = -1) = probe.values.filter { it.first == text && shown(it.second) }.let { if (nth < 0) it.lastOrNull() else it.sortedBy { r -> r.second.top }.getOrNull(nth) }
-    fun screen() = probe.values.filter { shown(it.second) }.map { it.first }.distinct().joinToString(" | ").take(700)
+    fun screen() = probe.values.filter { shown(it.second) }.map { it.first }.distinct().joinToString(" | ").take(700) + " (screen '${nav.screen}', page '${nav.panel}', room ${game.hud.net?.phase}, turn ${game.hud.turn}, battles ${game.hud.battles.size})"
     fun sees(text: String, part: Boolean = false) = probe.values.any { (if (part) text in it.first else it.first == text) && shown(it.second) }
     fun until(what: String, ok: () -> Boolean) { var n = 0; while (!ok() && n++ < 400) { step(1); Thread.sleep(5) }; check(ok()) { "$what. On screen: ${screen()}" } }
     fun expect(text: String, what: String, part: Boolean = false) = until("$what: '$text' never came on screen") { sees(text, part) }
@@ -48,14 +51,27 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     /** Press the button with these words on it. If it is below the fold, scroll to it first, as a player would. */
     fun tap(text: String, nth: Int = -1) { var r = on(text, nth); var n = 0
         while (r == null && n++ < 28) { scene.sendPointerEvent(PointerEventType.Scroll, Offset(w / 2f, h / 2f), scrollDelta = Offset(0f, if (n <= 14) 2f else -2f)); step(2); r = on(text, nth) }
-        if (n > 0) { step(20); r = on(text, nth) }   // let the list come to rest: a press on a list that is still moving only stops it
+        // let whatever is moving come to rest first, as a player does: a press on a list that is still sliding only stops it
+        var rest = 0; while (rest++ < 40) { val was = r?.second; step(2); r = on(text, nth); if (r?.second == was) break }
         val at = checkNotNull(r) { "there is no '$text' to press. On screen: ${screen()}" }.second.center
         scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); step(1); scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); step(4) }
-    fun type(keys: String) { for (k in keys) tap(k.toString()) }
+    /** Type on the keyboard, into whatever box is open for it. */
+    fun type(keys: String) { for (k in keys) { key(k); step(2) } }
+    /** A tap on the dimmed screen beside a panel, which closes it. */
+    fun outside() { val at = Offset(5f, h - 6f); scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); step(1); scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); step(4) }
     /** Scroll down until this text is in view. */
     fun reach(text: String, what: String) { var n = 0; while (!sees(text) && n++ < 14) { scene.sendPointerEvent(PointerEventType.Scroll, Offset(w / 2f, h / 2f), scrollDelta = Offset(0f, 2f)); step(3) }; step(20); check(sees(text)) { "$what: '$text' is not there. On screen: ${screen()}" } }
+    /** Press the button with these words that is on the same line as [beside]: the Delete of one map in a list of several. */
+    fun tapBeside(beside: String, text: String) { reach(beside, "the line to press a button on"); var n = 0
+        // the line may be half below the fold, with its button not on screen yet
+        fun find() = on(beside)?.second?.center?.y?.let { line -> probe.values.filter { it.first == text && shown(it.second) && kotlin.math.abs(it.second.center.y - line) < 24 * density }.minByOrNull { kotlin.math.abs(it.second.center.y - line) } }
+        while (find() == null && n++ < 14) { scene.sendPointerEvent(PointerEventType.Scroll, Offset(w / 2f, h / 2f), scrollDelta = Offset(0f, 2f)); step(3) }; step(20)
+        val at = find()?.second?.center ?: error("there is no '$text' beside '$beside'. On screen: ${screen()}")
+        scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); step(1); scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); step(4) }
+    fun tapMenu() { nav.paused = true; step(4) }
     fun menu() { until("the main menu did not come back") { nav.screen == "menu" && nav.panel == "" && sees("Play against bots") } }
 
+    step(8); up = true; until("the game was not told where its things are kept, or that the main menu is up, because it came up after the screens") { game.opt.mini && game.attract }; game.setOpt(game.opt.copy(mini = false))
     // the first start asks for a name tag; skipping it is allowed, and it is not asked twice
     step(12); expect("Your name tag", "the first start did not ask for a name"); tap("Skip"); gone("Your name tag", "the name prompt stayed"); expect("Multiplayer", "the main menu"); check(host.playerName == "Player") { "skipping should leave the name as Player" }
     host.playerName = "Ann"
@@ -75,7 +91,7 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     val did = Net.newId(); val dee = Session(LanGuest("127.0.0.1", did), did, "Dee"); others += dee
     until("a player was not told the room is full") { dee.phase == "closed" && "full" in dee.note }; dee.close(); others.clear()
     // the button on a base goes all the way round: a bot of each level, closed, and open again
-    tap("Harder"); expect("Bot, hard", "the hardest bot did not show"); tap("Close"); expect("Closed", "closing a base did not show"); tap("Open"); expect("Open for a player", "opening a base did not show")
+    tap("Harder"); expect("Bot, hard", "a harder bot did not show"); tap("Harder"); expect("Bot, insane", "the hardest bot did not show"); tap("Close"); expect("Closed", "closing a base did not show"); tap("Open"); expect("Open for a player", "opening a base did not show")
     // someone joins from another device: they appear, and their Ready shows, without the host touching anything
     val gid = Net.newId(); val ben = player(Session(LanGuest("127.0.0.1", gid), gid, "Ben"))
     expect("Ben", "a player who joined did not appear in the host's room"); expect("Not ready", "the joined player's state did not show")
@@ -83,27 +99,24 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     ben.ready(true); until("the guest's Ready did not show on the host's screen") { probe.values.count { it.first == "Ready" && shown(it.second) } == 2 }; gone("Waiting for Ben", "the host was still told to wait", part = true)
     tap("Play"); until("pressing Play did not start the battle on the host") { nav.screen == "play" && game.hud.net?.phase == "play" }; expect("Execute turn", "the battle's buttons")
     until("the guest's battle did not start") { ben.phase == "play" }
-    // closed by mistake: the battle is offered again under Multiplayer, Disconnect takes the offer away at once, and Rejoin goes back in
-    val kept = File(host.saveDir, "last-room.json"); until("the battle under way was not written down") { kept.exists() }; val copy = kept.readText()
-    // resign from the menu takes two presses, and then the host's orders are in
-    nav.paused = true; expect("Resign", "the menu during a battle"); tap("Resign"); expect("Tap again to resign", "the first press on Resign"); tap("Tap again to resign")
-    until("resigning did nothing") { game.hud.phase != "Planning" || game.hud.result != "" }
-    game.leaveNet(); nav.paused = false; nav.screen = "menu"; nav.panel = ""; ben.close(); others.clear(); menu()
-    kept.writeText(copy); game.netStore(kept); step(4)
-    tap("Multiplayer"); expect("Your last battle may still be going", "the battle that was closed is not offered")
-    // even with that offer on the screen, both ways to host are in full view: nothing a player needs is cut off at the bottom of a phone
-    probe.values.filter { it.first == "Host" && shown(it.second) }.let { check(it.size == 2 && kotlin.math.abs(it[0].second.height - it[1].second.height) < 1f) { "with a battle to rejoin on screen, the Host buttons are cut off: ${it.map { r -> r.second }}" } }
-    tap("Disconnect"); gone("Your last battle may still be going", "Disconnect did not take the offer away")
-    kept.writeText(copy); game.netStore(kept); expect("Your last battle may still be going", "the offer did not come back"); tap("Rejoin")
-    until("Rejoin did not go back into the battle") { nav.screen == "play" && game.hud.net?.phase == "play" }; expect("Execute turn", "the battle's buttons after rejoining")
-    game.leaveNet(); nav.screen = "menu"; nav.panel = ""; menu()
-    println("walk, hosting on this network, the room's buttons, Resign, Disconnect and Rejoin: ok")
+    // Save and exit: the other player is told; then Continue on the main menu goes straight back in, and the battle waits for Ben without anyone being host or guest
+    fun pause() { tapMenu(); expect("Resume", "the menu during a battle") }
+    pause(); check(!sees("Graphics") && sees("Settings") && sees("How to play") && sees("Abandon")) { "the menu should open on its own first page. On screen: ${screen()}" }
+    tap("Save and exit"); menu(); until("the other player was not told that this one stopped for now") { ben.notice?.what == "pause" && ben.phase == "closed" }; ben.close(); others.clear()
+    tap("Multiplayer"); expect("Copper Gulch", "the battle to go back to is not on the multiplayer page")
+    // even with that on the screen, both ways to host are in full view: nothing a player needs is cut off at the bottom of a phone
+    probe.values.filter { it.first == "Host" && shown(it.second) }.let { check(it.size == 2 && kotlin.math.abs(it[0].second.height - it[1].second.height) < 1f) { "with a battle to go back to on screen, the Host buttons are cut off: ${it.map { r -> r.second }}" } }
+    outside(); menu(); tap("Continue"); until("Continue did not go back into the battle") { nav.screen == "play" }; expect("Looking for the other players", "it does not say that it is looking")
+    expect("Waiting for Ben", "it does not say who is missing"); tap("Play on with a bot"); gone("Waiting for Ben", "playing on did not stop the waiting"); tap("Execute turn"); until("the turn did not run with a bot in Ben's place") { game.hud.phase == "Combat" }; until("the turn did not end") { game.hud.planning }
+    // Abandon takes two taps and says what it means
+    pause(); tap("Abandon"); expect("You give up.", "what Abandon means", part = true); tap("Tap again"); menu(); check(!sees("Continue")) { "an abandoned battle is still offered" }
+    println("walk, hosting on this network, the room's buttons, Save and exit, Continue and Abandon: ok")
 
     // --- join on this network by address, as a guest: Ready, then the host starts
     val hid = Net.newId(); val cy = player(Session(LanHost("Cy"), hid, "Cy")); until("the other host did not come up") { cy.room.state == "online" }
     tap("Multiplayer"); expect("On this network", "the multiplayer panel"); tap("Join", 1); expect("Type an address", "the list of battles on this network")
     // by typing the host's address: the room opens, and leaving it goes back to the panel
-    tap("Type an address"); expect("Address", "typing an address"); type("127.0.0.1"); tap("Join"); expect("Connected", "joining by address did not open the room"); expect("Ann (you)", "the guest is not in the room")
+    tap("Type an address"); expect("Address", "typing an address"); type("127,0.0x.1"); expect("127.0.0.1", "an address is not kept to digits and dots as it is typed"); tap("Join"); expect("Connected", "joining by address did not open the room"); expect("Ann (you)", "the guest is not in the room")
     tap("Leave the room"); expect("On this network", "leaving the room did not go back to the panel"); until("the host did not free the base of a player who left") { cy.slots.none { it.kind == "human" && it.name == "Ann" } }
     // by the search: the list fills in while it is open. Cy's own announcement may or may not travel inside this sandbox, so a second battle that cannot have been
     // listed before is announced straight to this machine, and has to show up; then Cy's row is the one joined
@@ -114,28 +127,70 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     expect("Connected", "joining did not open the room"); expect("Ann (you)", "the guest is not in the room"); expect("Cy", "the host is not shown in the room")
     tap("Ready"); expect("Not ready after all", "pressing Ready did not show"); until("the host never saw the guest ready") { cy.canStart() == "" }
     cy.start(); until("the host starting did not take the guest to the battle") { nav.screen == "play" && game.hud.net?.phase == "play" }; expect("Execute turn", "the battle's buttons")
-    // the host goes away for good: the guest is told the battle has ended, and one button leads home
-    cy.close(); expect("The battle has ended", "a guest was not told that the host closed the battle"); tap("Main menu"); others.clear(); menu()
+    // the host stops: this player is asked, and keeps playing. The battle is opened again here, with a bot in the host's place
+    cy.close("end"); others.clear(); expect("Cy has given up", "a guest was not told that the host gave up"); tap("Keep playing"); until("the battle was not opened again without the host") { game.hud.net?.let { it.host && it.phase == "play" && it.missing.isEmpty() } == true }
+    tap("Execute turn"); until("the turn did not run without the host") { game.hud.phase == "Combat" }; until("the turn did not end") { game.hud.planning }
+    tap("Skip replay".takeIf { sees(it) } ?: "Execute turn"); until("the second turn did not run") { game.hud.turn == 3 && game.hud.planning }
+    pause(); tap("Save and exit"); menu(); tap("Saved"); expect("Saved battles", "the list of battles"); tapBeside("Twin Fords", "Delete"); tap("Tap again"); expect("No battle is in progress.", "a deleted battle stayed in the list"); outside(); menu()
     println("walk, joining by address and from the list, leaving, Ready and the host starting: ok")
 
     // --- a room code: the room opens at once (no relay can be reached from here, so it stays at connecting), and leaving goes back to the panel
     tap("Multiplayer"); expect("Over the internet", "the multiplayer panel"); tap("Host", 0); expect("Room code", "pressing Host for a room code did not open the room")
+    outside(); expect("Leave the room", "a tap beside the room closed it, which would drop a player out of a battle by accident")
     tap("Leave the room"); expect("Over the internet", "leaving the room did not go back to the panel")
-    tap("Join", 0); expect("Room code", "typing a code"); type("ABC234"); tap("Join"); expect("Leave the room", "joining with a code did not open the room")
-    tap("Leave the room"); expect("Over the internet", "leaving the room did not go back to the panel"); tap("Back"); menu()
-    println("walk, room codes: ok")
+    // a code is typed with the keyboard; small letters and characters no code has are put right or left out as they are typed, and Join waits for all six
+    tap("Join", 0); expect("Room code", "typing a code"); type("ab!c"); expect("ABC", "what is typed is not shown in capitals without the stray character")
+    tap("Join"); check(!sees("Leave the room")) { "Join went ahead with half a code" }
+    type("234o"); expect("ABC234", "the rest of the code"); tap("Join"); expect("Leave the room", "joining with a code did not open the room")
+    tap("Leave the room"); expect("Over the internet", "leaving the room did not go back to the panel")
+    // the name is changed the same way, and a tap beside the box is the same as Cancel
+    tap("Change name"); expect("Use this name", "changing the name"); type("\b\b\bBea"); tap("Use this name"); expect("Bea", "the new name did not show"); check(host.playerName == "Bea") { "the new name was not kept" }
+    tap("Change name"); expect("Use this name", "changing the name"); outside(); gone("Use this name", "a tap beside the name box did not close it"); check(host.playerName == "Bea") { "closing the name box changed the name" }
+    outside(); menu()
+    println("walk, room codes and typing: ok")
 
-    // --- the rest of the main menu
-    tap("Play against bots"); expect("Start battle", "the bots panel"); tap("Rules"); expect("Action each turn", "the Rules tab"); tap("Start battle")
+    // --- the rest of the main menu. Every panel closes on a tap beside it
+    tap("Play against bots"); expect("Start battle", "the bots panel"); outside(); menu()
+    // who plays: a second person on this device in place of the bot. The board is covered until each says they have the device
+    tap("Play against bots"); expect("Start battle", "the bots panel"); tap("Sides"); expect("Bea (you)", "the list of sides"); if (sees("Player 2")) { tap("Close"); tap("Add a bot") }; while (sees("Harder")) tap("Harder"); tap("Player here"); expect("Player 2", "a second person on this device"); tap("Start battle")
+    expect("Bea, your turn to plan", "the first player is not asked to take the device"); tap("Start planning"); gone("Bea, your turn to plan", "the cover stayed"); tap("Execute turn"); expect("Player 2, your turn to plan", "the device does not go to the second player"); tap("Start planning"); tap("Execute turn")
+    until("the turn did not run after both had planned") { game.hud.phase == "Combat" }; tap("1x"); until("the turn does not play faster") { game.opt.speed == 2f }; until("the turn did not end") { game.hud.handTo == "Bea" }; tap("Start planning"); pause(); expect("Stations", "the scores beside the menu"); tap("Abandon"); tap("Tap again"); menu(); game.setOpt(game.opt.copy(speed = 1f))
+    tap("Play against bots"); tap("Sides"); expect("Player 2", "the sides are not kept for the next battle"); tap("Close"); expect("Needs at least two players or bots", "nothing says why the battle can't start"); tap("Add a bot"); outside(); menu()
+    tap("Play against bots"); expect("Start battle", "the bots panel"); check(sees("Broken Crown") && sees("Insane")) { "every map and every bot level should be in view without scrolling. On screen: ${screen()}" }
+    tap("Rules"); expect("Action each turn", "the Rules tab"); check(sees("Energy a station") && sees("Time to plan") && sees("Siege from turn 26")) { "every rule should be in view without scrolling. On screen: ${screen()}" }; tap("Start battle")
     until("Start battle did not start one") { nav.screen == "play" }; expect("Execute turn", "the battle's buttons"); tap("Build"); expect("Vehicle Factory", "the build menu")
     game.closeMenu(); step(4); tap("Execute turn"); until("Execute turn did not run the turn") { !game.hud.planning }; until("the turn did not end") { game.hud.planning }
-    nav.paused = true; expect("Resign", "the menu during a battle"); tap("Resign"); tap("Tap again to resign"); expect("You lost", "the end of a resigned battle"); tap("Main menu"); menu()
+    // vehicles without orders are offered; the last turn can be watched again and skipped
+    game.replayTurn(); expect("Skip replay", "watching the last turn again"); tap("Skip replay"); expect("Execute turn", "skipping the replay")
+    // the menu during a battle: a tap beside it goes back to the battle, also from a page behind it; Back goes up one page. The settings take effect at once
+    pause(); outside(); until("a tap beside the menu did not go back to the battle") { !nav.paused }
+    pause(); tap("How to play"); expect("The turn", "the help"); nav.back(); expect("Resume", "Back did not go up to the menu"); tap("Settings"); expect("Graphics", "the display settings"); outside(); until("a tap beside the settings did not go back to the battle") { !nav.paused && nav.panel == "" }
+    pause(); tap("Settings"); expect("Graphics", "the display settings")
+    tap("Low"); until("choosing Low did not lower the graphics") { game.opt.quality == 0 }; tap("High"); until("choosing High did not raise the graphics") { game.opt.quality == 2 }; tap("Medium")
+    tap("Overview map in a corner"); until("the overview map did not switch on") { game.opt.mini && game.hud.dots.isNotEmpty() }
+    tap("Always show health bars"); until("health bars did not switch on") { game.opt.bars }
+    check(sees("Shake the view on explosions") && sees("Vibrate on orders")) { "every display setting should be in view without scrolling. On screen: ${screen()}" }
+    check(File(host.saveDir, "options.json").readText().contains("\"mini\":true")) { "the settings were not written down" }
+    tap("Overview map in a corner"); tap("Always show health bars"); tap("Sound"); expect("Music", "the sound settings")
+    nav.back(); expect("Resume", "Back did not go up to the menu"); tap("Save and exit"); menu(); tap("Continue"); until("Continue did not bring the battle back") { nav.screen == "play" && game.hud.turn == 2 }
+    pause(); tap("Start over"); tap("Tap again"); until("Start over did not start over") { game.hud.turn == 1 && !nav.paused }; pause(); tap("Abandon"); tap("Tap again"); menu(); check(!sees("Continue")) { "an abandoned battle is still offered" }
     tap("Campaign"); expect("Start: First orders", "the campaign list"); tap("Start: First orders"); until("the first mission did not start") { nav.screen == "play" && game.hud.mission != "" }
-    nav.paused = true; expect("Main menu", "the menu during a mission"); tap("Main menu"); menu()
+    pause(); tap("Save and exit"); menu()
+    // the editor: a copy of a built-in map, a patch of another land painted on it, saved, sent out as a file, deleted and brought back in from that file
     tap("Map editor"); expect("Start a new map", "the editor's list"); tap("Twin Fords"); until("the editor did not open") { nav.screen == "edit" }; expect("Twin Fords copy", "the map's name in the editor")
+    tap("Desert"); until("picking a land did not take") { game.hud.edit?.brush == 'd' }
+    val e = game.edit!!; val spot = (0 until e.w * e.h).first { e.at(it % e.w, it / e.w) == '.' && it % e.w in 4 until e.w - 4 && it / e.w in 3 until e.h - 3 }; val at = game.view.project(io.github.lionblaze55.countermand.core.gfx.wx(io.github.lionblaze55.countermand.core.sim.Hex.planeX(spot % e.w, spot / e.w)), 0f, io.github.lionblaze55.countermand.core.gfx.wx(io.github.lionblaze55.countermand.core.sim.Hex.planeY(spot / e.w)))
+    game.pointerDown(1, at[0], at[1]); frames(1); game.pointerUp(1, at[0], at[1]); step(4)
+    check(e.landAt(spot % e.w, spot / e.w) == 'd') { "painting with the Desert land did not change the tile" }; check(game.sim.map.land(spot) == "desert") { "the painted land did not reach the map that is drawn" }
     tap("Mirror"); tap("Save"); expect("Saved.", "saving the map did not say so", part = true); nav.backs++; step(6); if (sees("Leave without saving")) tap("Leave without saving"); menu()
-    tap("Map editor"); expect("Start a new map", "the editor's list"); reach("Twin Fords copy", "a saved map is not in the editor's list"); tap("Delete"); gone("Twin Fords copy", "a deleted map stayed in the list"); tap("Back"); menu()
-    tap("Settings"); expect("Music", "the settings", part = true); tap("Done"); menu()
-    tap("How to play"); expect("Done", "the help"); tap("Done"); menu()
+    tap("Map editor"); expect("Start a new map", "the editor's list"); reach("Twin Fords copy", "a saved map is not in the editor's list")
+    tapBeside("Twin Fords copy", "Export"); expect("Exported Twin Fords copy.", "exporting did not say so"); check("\nlands\n" in sentOut() && "d" in sentOut().substringAfter("\nlands\n")) { "the exported map lost its painted land" }
+    tapBeside("Twin Fords copy", "Delete"); gone("Twin Fords copy", "a deleted map stayed in the list")
+    tap("Import a map file"); expect("Imported Twin Fords copy.", "importing did not say so"); reach("Twin Fords copy", "an imported map is not in the list")
+    check(io.github.lionblaze55.countermand.core.data.Data.ownMaps().first { it.name == "Twin Fords copy" }.land(spot) == "desert") { "the imported map lost its painted land" }
+    tapBeside("Twin Fords copy", "Delete"); gone("Twin Fords copy", "a deleted map stayed in the list"); outside(); menu()
+    tap("Settings"); expect("Graphics", "the settings"); tap("Sound"); expect("Music", "the sound settings")
+    tap("Data"); expect("Adds what is in such a file to what is here", "the saved data page"); tap("Export"); expect("Exported Countermand data.", "exporting the data did not say so", part = true); check("options.json" in sentOut()) { "the settings are not in the exported data" }; tap("Import"); expect("Imported.", "importing the data did not say so", part = true); outside(); menu()
+    tap("How to play"); expect("The turn", "the help"); outside(); menu()
     scene.close(); println("walk through every screen: ok")
 }

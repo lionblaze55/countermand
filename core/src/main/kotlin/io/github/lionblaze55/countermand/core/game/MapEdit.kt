@@ -13,9 +13,10 @@ class Brush(val ch: Char, val name: String)
  * through [paint], so there is one place that knows the rules: at most six bases, teleporters in pairs, and
  * nothing painted over by accident that cannot be taken back with [undo].
  */
-class MapEdit(var name: String, var theme: String, rows: List<String>) {
+class MapEdit(var name: String, var theme: String, rows: List<String>, lands: List<String>? = null) {
     val h = rows.size; val w = rows.maxOf { it.length }
-    private val cells = CharArray(w * h) { rows[it / w].getOrElse(it % w) { ' ' } }
+    /** The map itself, and behind it the land each tile looks like: the first w*h characters are tiles (see [MapText]), the next w*h a land's letter or '.' for the map's own. */
+    private val cells = CharArray(w * h * 2) { k -> if (k < w * h) rows[k / w].getOrElse(k % w) { ' ' } else (lands?.getOrNull((k - w * h) / w)?.getOrNull((k - w * h) % w) ?: '.').let { if (it in MapText.LAND_CHARS) it else '.' } }
     private val history = ArrayList<CharArray>()
     /** What a tap paints. '?' is the hand: it paints nothing, so one finger moves the view. */
     var brush = '?'
@@ -27,6 +28,8 @@ class MapEdit(var name: String, var theme: String, rows: List<String>) {
         val BRUSHES = listOf(Brush('?', "Look"), Brush('.', "Ground"), Brush('#', "Cliff"), Brush('~', "Water"), Brush('t', "Trees"), Brush('c', "Cover"), Brush('o', "Pad"),
             Brush('H', "Base"), Brush('N', "Station"), Brush('T', "Gate"), Brush(' ', "Off map"))
         val THEMES = listOf("jungle", "desert", "ice", "lava", "station")
+        /** Brushes that change what a tile looks like and nothing else: one for each kind of land that can be mixed into a map. */
+        val LANDS = MapText.LANDS.mapIndexed { i, n -> Brush(MapText.LAND_CHARS[i], n.replaceFirstChar { it.uppercase() }) }
         val SIZES = listOf(Triple("Small", 15, 11), Triple("Medium", 21, 15), Triple("Large", 27, 19))
         const val MAX_BASES = 6
         /** An empty map: open ground with a base at either end. */
@@ -36,15 +39,20 @@ class MapEdit(var name: String, var theme: String, rows: List<String>) {
             return MapEdit(name, theme, rows.map { String(it) })
         }
         /** A copy of a map to change: a built-in one, or one of the player's own. */
-        fun from(m: GameMap, name: String = m.name) = MapEdit(name, m.theme, MapText.format(m))
+        fun from(m: GameMap, name: String = m.name) = MapEdit(name, m.theme, MapText.format(m), MapText.lands(m))
     }
 
     fun at(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) cells[y * w + x] else ' '
     fun rows() = (0 until h).map { y -> String(cells, y * w, w) }
-    fun text() = MapText.write(name, theme, rows())
-    fun map(id: String = "u_edit"): GameMap = MapText.parse(id, name, theme, rows())
-    fun count(ch: Char) = cells.count { it == ch }
-    fun bases() = cells.count { MapText.isBase(it) }
+    fun lands() = (0 until h).map { y -> String(cells, w * h + y * w, w) }
+    /** The land a tile has been given the look of, or '.' for the map's own. */
+    fun landAt(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) cells[w * h + y * w + x] else '.'
+    /** Whether single tiles can be given another land's look: not on a station, whose floor is all of one kind. */
+    val canMix get() = theme != "station"
+    fun text() = MapText.write(name, theme, rows(), lands())
+    fun map(id: String = "u_edit"): GameMap = MapText.parse(id, name, theme, rows(), lands())
+    fun count(ch: Char) = (0 until w * h).count { cells[it] == ch }
+    fun bases() = (0 until w * h).count { MapText.isBase(cells[it]) }
     val canUndo get() = history.isNotEmpty()
 
     /** Call before a stroke (a tap, or a finger dragged over several tiles), so that undo takes back the whole stroke. */
@@ -58,6 +66,10 @@ class MapEdit(var name: String, var theme: String, rows: List<String>) {
     fun paint(x: Int, y: Int): Boolean { val a = paintOne(x, y); if (!mirror) return a; val o = opposite(x, y); return (if (o[0] != x || o[1] != y) paintOne(o[0], o[1]) else false) || a }
     private fun paintOne(x: Int, y: Int): Boolean {
         if (x !in 0 until w || y !in 0 until h || brush == '?') return false
+        if (brush in MapText.LAND_CHARS) { // a land brush changes the look of ground that is there, and nothing else
+            val k = w * h + y * w + x; val put = if (MapText.LANDS[MapText.LAND_CHARS.indexOf(brush)] == theme) '.' else brush
+            if (!canMix || cells[y * w + x] == ' ' || cells[k] == put) return false
+            cells[k] = put; changed = true; return true }
         val k = y * w + x; val was = cells[k]
         val put = when (brush) {
             'H' -> if (MapText.isBase(was) || bases() >= MAX_BASES) return false else 'H'
@@ -70,20 +82,21 @@ class MapEdit(var name: String, var theme: String, rows: List<String>) {
         cells[k] = put; changed = true
         // a gate that lost one end loses the other too: half a gate goes nowhere
         if (was in '1'..'9' && count(was) == 1 && put !in '1'..'9') cells[cells.indexOf(was)] = '.'
+        if (put == ' ') cells[w * h + k] = '.'
         return true
     }
     fun saved() { changed = false }
 
     /** What stops this map from being played, in plain words. Empty when it is ready. */
     fun problems(): List<String> {
-        val out = ArrayList<String>(); val bases = cells.indices.filter { MapText.isBase(cells[it]) }
+        val out = ArrayList<String>(); val bases = (0 until w * h).filter { MapText.isBase(cells[it]) }
         if (bases.size < 2) out.add("A map needs at least two bases")
         for (d in '1'..'9') if (count(d) == 1) out.add("A gate has only one end: place its other end")
         fun walk(k: Int) = cells[k] != ' ' && cells[k] != '#' && cells[k] != '~'
         if (bases.size >= 2) { // every base must be able to drive to every other
             val seen = HashSet<Int>(); val todo = ArrayDeque(listOf(bases[0])); seen.add(bases[0])
             while (todo.isNotEmpty()) { val k = todo.removeFirst(); val next = Hex.around(k % w, k / w).filter { it[0] in 0 until w && it[1] in 0 until h }.map { it[1] * w + it[0] }.toMutableList()
-                if (cells[k] in '1'..'9') cells.indices.firstOrNull { it != k && cells[it] == cells[k] }?.let { next.add(it) }
+                if (cells[k] in '1'..'9') (0 until w * h).firstOrNull { it != k && cells[it] == cells[k] }?.let { next.add(it) }
                 for (n in next) if (walk(n) && seen.add(n)) todo.add(n) }
             if (bases.any { it !in seen }) out.add("Ground vehicles cannot get from one base to another")
             for (i in bases.indices) for (j in i + 1 until bases.size) if (Hex.dist(bases[i] % w, bases[i] / w, bases[j] % w, bases[j] / w) < 5) { out.add("Two bases are closer than five tiles"); break }
@@ -99,6 +112,10 @@ class MapStore(private val dir: File) {
     fun all(): List<GameMap> = (dir.listFiles { f -> f.name.endsWith(".map") } ?: emptyArray()).sortedBy { it.name }.mapNotNull { f -> runCatching { MapText.read("u_" + f.name.removeSuffix(".map"), f.readText()) }.getOrNull() }
     fun save(e: MapEdit): GameMap { dir.mkdirs(); val f = file(e.name); f.writeText(e.text()); e.saved(); return MapText.read("u_" + f.name.removeSuffix(".map"), f.readText())!! }
     fun delete(m: GameMap) { File(dir, m.id.removePrefix("u_") + ".map").delete() }
+    /** Takes in a map that came from somewhere else as text (see [MapText.text]): kept under its own name, or that name with a number if one of the player's maps has it already. Null if the text is not a map. */
+    fun add(text: String): GameMap? { val m = MapText.read("u_in", text.replace("\r", "").trim()) ?: return null
+        val name = freeName(m.name.ifBlank { "Map" }); dir.mkdirs(); val f = file(name); f.writeText(MapText.write(name, m.theme, MapText.format(m), MapText.lands(m)))
+        return MapText.read("u_" + f.name.removeSuffix(".map"), f.readText()) }
     /** A name no saved map has yet: "My map", "My map 2", ... */
     fun freeName(base: String = "My map"): String { val taken = all().map { it.name.lowercase() }.toSet(); if (base.lowercase() !in taken) return base; var n = 2; while ("$base $n".lowercase() in taken) n++; return "$base $n" }
 }

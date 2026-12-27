@@ -9,7 +9,7 @@ It is built for touch first. Mouse, keyboard and controllers come second.
 The game is moving from a browser version to a native one on the same Kotlin base as Holotrace. Right now:
 
 - `core/` holds the rules and the bots in plain Kotlin. The rules are checked against 117 recorded turns from the browser version and match it exactly. The bots finish matches on every map and their four levels rank in order.
-- `reference/web/` is the complete, playable browser version (version 2.0.0). It is the reference the Kotlin code is checked against, and it goes away when the native game can do everything it can.
+- `reference/web/` is the browser version (2.0.0) the game grew out of. Everything it could do is in the native game now; it stays as the reference the Kotlin rules are checked against.
 - `app/` is the Android app: battles against bots, a campaign, multiplayer by room code or on the local network, and a map editor, with the browser version's models, terrain, lighting and buttons. It updates itself from the releases here.
 - `pc/` is the Linux version: the same game and screens in a window, with mouse, keyboard, sound and its own updater.
 - [docs/Porting.md](docs/Porting.md) has how the pieces fit together and what was checked.
@@ -28,7 +28,9 @@ Downloads and a guide are on the [website](https://lionblaze55.github.io/counter
 - Hex maps with power stations to capture and concrete pads to build on.
 - Six structures and seven vehicles with upgrades. Vehicles come from factories.
 - A campaign of seven missions. The first one teaches the game step by step.
-- Multiplayer for two to six players, in teams or every base for itself: by room code over the internet, or on the local network. Bots fill empty bases.
+- Multiplayer for two to six players, in teams or every base for itself: by room code over the internet, on the local network, or passing one device round. Bots fill empty bases.
+- Every battle is saved after each turn. Go on with it later, with bots or with friends; any player can open a shared battle again.
+- Watch the last turn again, faster or slower.
 - A map editor made for touch, with your maps playable against bots and in multiplayer.
 - Groups of vehicles and paths with several stops.
 

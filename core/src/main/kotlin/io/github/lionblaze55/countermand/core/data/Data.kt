@@ -21,7 +21,12 @@ class Orbital(val cost: Int, val range: Int, val radius: Int, val dmg: Double, v
 
 /** A map, ready to play on. [zone]: for every pad, the base ("hq") or station ("node") it belongs to. */
 class GameMap(val id: String, val name: String, val theme: String, val w: Int, val h: Int, val t: IntArray,
-              val starts: List<IntArray>, val nodes: List<IntArray>, val zone: Map<Int, Pair<String, Int>>, val tele: Map<Int, Int>)
+              val starts: List<IntArray>, val nodes: List<IntArray>, val zone: Map<Int, Pair<String, Int>>, val tele: Map<Int, Int>,
+              /** For maps with more than one kind of land: for each tile, 0 for the map's own or a place in [MapText.LANDS] counted from 1. Only looks differ; the rules never read it. */
+              val biome: IntArray? = null) {
+    /** The kind of land tile [k] looks like. */
+    fun land(k: Int): String = biome?.getOrNull(k)?.takeIf { it > 0 }?.let { MapText.LANDS.getOrNull(it - 1) } ?: theme
+}
 
 /**
  * Every balance number and built-in map. They are read from data.json, which is exported from the

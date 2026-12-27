@@ -22,8 +22,12 @@ object Wire {
             id.toInt() to UnitOrder((u["p"] as? JsonArray)?.take(24)?.map(::pt), (u["t"] as? JsonPrimitive)?.int, u["g"]?.let(::pt), u["s"] != null, u["k"]?.let(::pt), (u["m"] as? JsonPrimitive)?.content) } ?: emptyMap(),
         j["q"] != null)
 
-    fun rules(r: Rules): JsonObject = buildJsonObject { put("len", r.len); put("start", r.start); put("base", r.base); put("node", r.node); put("orb", if (r.orbital) 1 else 0); put("plan", r.plan) }
-    fun rules(j: JsonObject) = Rules(j["len"]!!.jsonPrimitive.double.coerceIn(2.0, 20.0), j["start"]!!.jsonPrimitive.int.coerceIn(0, 9999), j["base"]!!.jsonPrimitive.int.coerceIn(0, 999), j["node"]!!.jsonPrimitive.int.coerceIn(0, 999), j["orb"]!!.jsonPrimitive.int != 0, ((j["plan"] as? JsonPrimitive)?.int ?: 0).coerceIn(0, 600))
+    /** One turn: every side's orders, by seat. */
+    fun bundle(b: Map<Int, Orders>): JsonObject = JsonObject(b.entries.associate { (i, o) -> i.toString() to orders(o) })
+    fun bundle(j: JsonObject): Map<Int, Orders> = j.entries.associate { (i, o) -> i.toInt() to orders(o.jsonObject) }
+
+    fun rules(r: Rules): JsonObject = buildJsonObject { put("len", r.len); put("start", r.start); put("base", r.base); put("node", r.node); put("orb", if (r.orbital) 1 else 0); put("plan", r.plan); if (r.siege) put("siege", 1) }
+    fun rules(j: JsonObject) = Rules(j["len"]!!.jsonPrimitive.double.coerceIn(2.0, 20.0), j["start"]!!.jsonPrimitive.int.coerceIn(0, 9999), j["base"]!!.jsonPrimitive.int.coerceIn(0, 999), j["node"]!!.jsonPrimitive.int.coerceIn(0, 999), j["orb"]!!.jsonPrimitive.int != 0, ((j["plan"] as? JsonPrimitive)?.int ?: 0).coerceIn(0, 600), j["siege"] != null)
 
     fun cfg(c: Cfg): JsonObject = buildJsonObject {
         put("map", c.map); put("seed", c.seed); put("rules", rules(c.rules))

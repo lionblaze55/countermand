@@ -115,7 +115,7 @@ export class Sim {
   /** Free tile next to a factory, closest to where its vehicles are meant to go. */
   exit(f, type, rally) {
     const air = T[type].cls === 'a', g = air ? this.air : this.gnd, to = rally || this.enemyHq(f.o) || [f.x, f.y]; let best = null, bs = 1e9;
-    for (const [x, y] of disc(f.x, f.y, 2)) { if (!this.inside(x, y)) continue; const k = this.key(x, y); if (g[k] || !this.walk(k, air) || (this.t[k] === TILE.WATER && !air)) continue; const s = dist(x, y, f.x, f.y) * 100 + (this.t[k] === TILE.PAD ? 30 : 0) + dist(x, y, to[0], to[1]); if (s < bs) { bs = s; best = [x, y]; } }
+    for (const [x, y] of disc(f.x, f.y, 2)) { if (!this.inside(x, y)) continue; const k = this.key(x, y); if (g[k] || !this.walk(k, air) || (this.t[k] === TILE.WATER && !air)) continue; if (air) { const o = this.gnd[k], b = o > 0 ? this.byId.get(o) : null; if (o < 0 || (b && T[b.t].cls === 's')) continue; } const s = dist(x, y, f.x, f.y) * 100 + (this.t[k] === TILE.PAD ? 30 : 0) + dist(x, y, to[0], to[1]); if (s < bs) { bs = s; best = [x, y]; } }
     return best;
   }
   enemyHq(pid) { let b = null, d = 1e9; const me = this.s.ents.find(e => e.t === 'hq' && e.o === pid); for (const e of this.s.ents) if (e.t === 'hq' && this.s.players[e.o].team !== this.s.players[pid].team) { const q = me ? this.dist(me, e) : 0; if (q < d) { d = q; b = [e.x, e.y]; } } return b; }

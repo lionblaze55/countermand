@@ -21,6 +21,8 @@ class Relay(val host: String, val port: Int, val tls: Boolean = true)
 
 object Net {
     const val PORT = 47800
+    /** Counted up whenever the rules change in a way that makes two versions of the game work a battle out differently. Devices on different numbers cannot share a battle, so a room turns the other kind away. */
+    const val RULES = 2
     /** Public relays. Every one that answers is used at once, so one being down does not matter. */
     val RELAYS = listOf(Relay("broker.emqx.io", 8883), Relay("broker.hivemq.com", 8883), Relay("test.mosquitto.org", 8886), Relay("mqtt.eclipseprojects.io", 8883))
     private const val ALPH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // no look-alikes
@@ -50,12 +52,19 @@ abstract class Room(val host: Boolean, val kind: String) {
     /** Sends to one player, or to everyone if [to] is null. A guest's messages always go to the host. */
     abstract fun send(to: String?, m: JsonObject)
     abstract fun close()
+    /** Host only: the ids of others who have this same room open. That happens when two players go back to a battle at the same moment. */
+    open fun rivals(): Set<String> = emptySet()
 }
+
+/** Nobody to reach: a battle set up on this device alone, against bots or passing it round. */
+class HereRoom : Room(true, "here") { init { state = "online" }
+    override fun send(to: String?, m: JsonObject) {}
+    override fun close() {} }
 
 // ---------------------------------------------------------------- the local network
 
 /** The host on a local network: listens for players and tells the network it is there. */
-class LanHost(private val name: String, port: Int = Net.PORT, private val announce: Boolean = true) : Room(true, "lan") {
+class LanHost(private val name: String, port: Int = Net.PORT, private val announce: Boolean = true, private val myId: String = "") : Room(true, "lan") {
     private class Conn(val socket: Socket) { val out: OutputStream = socket.getOutputStream(); @Volatile var id = "" }
     private val conns = ConcurrentHashMap<String, Conn>()
     private var server: ServerSocket? = null
@@ -71,7 +80,7 @@ class LanHost(private val name: String, port: Int = Net.PORT, private val announ
             state = "online"; info = Net.localAddress() + if (p != Net.PORT) ":$p" else ""
             thread(isDaemon = true, name = "lan-accept") { while (!closed) { val c = runCatching { s.accept() }.getOrNull() ?: break; thread(isDaemon = true, name = "lan-player") { serve(Conn(c)) } } }
             if (announce) thread(isDaemon = true, name = "lan-announce") { runCatching { DatagramSocket().use { d -> d.broadcast = true
-                while (!closed) { val b = "CMND1\t${name.take(24)}\t$p".toByteArray(); for (a in targets()) runCatching { d.send(DatagramPacket(b, b.size, a, Net.PORT + 1)) }; Thread.sleep(1500) } } } }
+                while (!closed) { val b = "CMND1\t${name.take(24)}\t$p\t$myId".toByteArray(); for (a in targets()) runCatching { d.send(DatagramPacket(b, b.size, a, Net.PORT + 1)) }; Thread.sleep(1500) } } } }
         }
     }
     private fun targets(): List<InetAddress> = runCatching { NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.interfaceAddresses }.mapNotNull { it.broadcast } }.getOrDefault(emptyList()) + InetAddress.getByName("255.255.255.255")
@@ -93,14 +102,18 @@ class LanHost(private val name: String, port: Int = Net.PORT, private val announ
     override fun close() { closed = true; runCatching { server?.close() }; for (c in conns.values) runCatching { c.socket.close() } }
 }
 
-/** A player joining a host on the local network by its address. */
-class LanGuest(address: String, private val myId: String) : Room(false, "lan") {
+/**
+ * A player joining a host on the local network by its address. With [hosts], the ids a battle's players had, it is
+ * someone going back to that battle: the host may not have opened it yet, and may have another address by now, so
+ * this keeps looking until the host is heard announcing itself or answers at the old address.
+ */
+class LanGuest(private val address: String, private val myId: String, private val hosts: Set<String> = emptySet()) : Room(false, "lan") {
     @Volatile private var socket: Socket? = null; @Volatile private var closed = false
     init {
         info = address
         thread(isDaemon = true, name = "lan-join") {
             try {
-                val at = address.trim().split(":"); val s = Socket(); s.connect(InetSocketAddress(at[0], at.getOrNull(1)?.toIntOrNull() ?: Net.PORT), 5000); s.tcpNoDelay = true; socket = s
+                val s = if (hosts.isEmpty()) dial(address) else seek() ?: return@thread; s.tcpNoDelay = true; socket = s
                 send(null, buildJsonObject { put("k", "id"); put("id", myId) }); state = "online"; peer("host", true)
                 val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                 while (!closed) { val line = r.readLine() ?: break; runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull()?.let { msg("host", it) } }
@@ -108,18 +121,24 @@ class LanGuest(address: String, private val myId: String) : Room(false, "lan") {
             } catch (e: Exception) { if (!closed) { state = "failed"; error = "Nobody answered at $address."; peer("host", false) } }
         }
     }
+    private fun dial(a: String) = Socket().also { val at = a.trim().split(":"); it.connect(InetSocketAddress(at[0], at.getOrNull(1)?.toIntOrNull() ?: Net.PORT), 5000) }
+    private fun seek(): Socket? { val scan = LanScan(); try { var n = 0
+        while (!closed) { val at = scan.list().firstOrNull { it.id in hosts }?.address ?: address.takeIf { n % 3 == 1 }; n++
+            if (at != null) runCatching { dial(at) }.getOrNull()?.let { info = at; return it }
+            Thread.sleep(1000) }
+        return null } finally { scan.close() } }
     override fun send(to: String?, m: JsonObject) { val s = socket ?: return; runCatching { synchronized(this) { s.getOutputStream().write((m.toString() + "\n").toByteArray()); s.getOutputStream().flush() } } }
     override fun close() { closed = true; runCatching { socket?.close() } }
 }
 
 /** Listens for hosts announcing themselves on the local network. */
 class LanScan {
-    class Found(val address: String, val name: String, var at: Long)
+    class Found(val address: String, val name: String, val at: Long, val id: String)
     private val found = ConcurrentHashMap<String, Found>(); @Volatile private var closed = false; private var socket: DatagramSocket? = null
     init { thread(isDaemon = true, name = "lan-scan") { runCatching {
         val d = DatagramSocket(null); d.reuseAddress = true; d.bind(InetSocketAddress(Net.PORT + 1)); socket = d; val buf = ByteArray(256)
         while (!closed) { val p = DatagramPacket(buf, buf.size); d.receive(p); val t = String(p.data, 0, p.length).split("\t")
-            if (t.size == 3 && t[0] == "CMND1") { val a = p.address.hostAddress + if (t[2] != Net.PORT.toString()) ":${t[2]}" else ""; found[a] = Found(a, t[1].take(24), System.currentTimeMillis()) } } } } }
+            if (t.size >= 3 && t[0] == "CMND1") { val a = p.address.hostAddress + if (t[2] != Net.PORT.toString()) ":${t[2]}" else ""; found[a] = Found(a, t[1].take(24), System.currentTimeMillis(), t.getOrElse(3) { "" }) } } } } }
     /** Hosts heard from in the last few seconds. */
     fun list(): List<Found> { val now = System.currentTimeMillis(); found.values.removeIf { now - it.at > 5000 }; return found.values.sortedBy { it.name } }
     fun close() { closed = true; runCatching { socket?.close() } }
@@ -176,7 +195,7 @@ class CodeRoom(val code: String, host: Boolean, private val myId: String, relays
     private val hex = sha("countermand-room-$code").take(10).joinToString("") { "%02x".format(it) }
     private val inT = "cmand2/$hex/${if (host) "h" else "g"}"; private val outT = "cmand2/$hex/${if (host) "g" else "h"}"
     private val rnd = SecureRandom(); private var seq = 0
-    private val seen = LinkedHashSet<String>(); private val parts = HashMap<String, Array<String?>>(); private val peers = ConcurrentHashMap<String, Long>()
+    private val seen = LinkedHashSet<String>(); private val parts = HashMap<String, Array<String?>>(); private val peers = ConcurrentHashMap<String, Long>(); private val rivals = ConcurrentHashMap<String, Long>()
     @Volatile private var closed = false; private val opened = System.currentTimeMillis()
     private val clients = relays.map { Mqtt(it, inT, "cm$myId${Net.newId().take(6)}", ::take, ::status) }
 
@@ -184,17 +203,20 @@ class CodeRoom(val code: String, host: Boolean, private val myId: String, relays
         info = code
         thread(isDaemon = true, name = "room-beat") { while (!closed) { Thread.sleep(3000); if (closed) break
             val now = System.currentTimeMillis(); for ((id, at) in peers) if (now - at > 22_000 && peers.remove(id, at)) peer(id, false)
-            send(null, buildJsonObject { put("k", "beat") })
+            send(null, buildJsonObject { put("k", "beat") }); if (host) publish(inT, null, buildJsonObject { put("k", "host") })   // to the others, and to anyone else hosting under this code
+            rivals.values.removeIf { now - it > 10_000 }
             if (state == "connecting" && now - opened > 15_000) { state = "failed"; error = "No relay server answered. Check the internet connection." } } }
     }
     private fun status() { if (closed) return; val n = clients.count { it.up }; state = if (n > 0) "online" else if (state == "connecting" || state == "failed") state else "reconnecting" }
 
-    override fun send(to: String?, m: JsonObject) {
+    override fun rivals(): Set<String> = rivals.keys.toSet()
+    override fun send(to: String?, m: JsonObject) = publish(outT, to, m)
+    private fun publish(topic: String, to: String?, m: JsonObject) {
         val text = m.toString(); val id = "$myId.${++seq}.${System.currentTimeMillis().toString(36)}"; val size = 6000; val n = maxOf(1, (text.length + size - 1) / size)
         for (i in 0 until n) {
             val body = buildJsonObject { put("f", myId); put("to", to ?: ""); put("id", id); put("i", i); put("n", n); put("d", text.substring(i * size, minOf(text.length, (i + 1) * size))) }.toString().toByteArray()
             val iv = ByteArray(12).also(rnd::nextBytes); val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
-            val packet = iv + c.doFinal(body); for (cl in clients) cl.publish(outT, packet)
+            val packet = iv + c.doFinal(body); for (cl in clients) cl.publish(topic, packet)
         }
     }
     /** One piece from a relay. The same piece may arrive from several relays: the first copy counts. */
@@ -210,6 +232,7 @@ class CodeRoom(val code: String, host: Boolean, private val myId: String, relays
         }
         val msg = runCatching { Json.parseToJsonElement(whole).jsonObject }.getOrNull() ?: return
         val k = (msg["k"] as? JsonPrimitive)?.content
+        if (k == "host") { rivals[f] = System.currentTimeMillis(); return }
         if (k == "bye") { if (peers.remove(f) != null) peer(f, false); return }
         if (peers.put(f, System.currentTimeMillis()) == null) peer(f, true)
         if (k != "beat") msg(f, msg)

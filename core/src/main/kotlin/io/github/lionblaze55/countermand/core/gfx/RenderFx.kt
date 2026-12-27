@@ -190,13 +190,14 @@ fun Renderer.effects(dt: Float) {
 
 private val BAR_TOP = mapOf("hq" to 2.6f, "mech" to 3.05f, "plasma" to 2.8f, "factory" to 2.3f, "spider" to 1.9f, "tank" to 1.55f, "silo" to 1.6f, "repair" to 2.2f, "laser" to 2f, "rocket" to 2f, "incend" to 2f)
 
-/** Health and shield bars, and a chevron for each upgrade. [sel] are the selected units, which always show theirs. */
-fun Renderer.healthBars(sim: Sim, team: Int, sel: Set<Int>, always: Boolean) {
+/** Health and shield bars, and a chevron for each upgrade. [sel] are the selected units, which always show theirs.
+ *  [mark] get a small pointer above them, drawn over everything like the bars: for a vehicle a building is hiding. */
+fun Renderer.healthBars(sim: Sim, team: Int, sel: Set<Int>, always: Boolean, mark: Set<Int> = emptySet()) {
     val k = rig.dist / 30
     for (e in sim.s.ents) {
         val v = views[e.id] ?: continue; if (!v.vis || v.alpha < 0.5f || v.arr > 0) continue
         val t = Data.T.getValue(e.t); val s = sim.stats(e); val hurt = e.hp < s.hp - 0.5 || (e.hid && e.o >= 0) || e.sh < s.shield - 0.5
-        if (!always && !hurt && e.id !in sel && e.up.isEmpty()) continue
+        if (!always && !hurt && e.id !in sel && e.up.isEmpty() && e.id !in mark) continue
         val w = (if (e.t == "hq") 1.2f else if (t.arm) 1f else 0.7f) * (0.5f + k * 0.5f); val hh = 0.075f * (0.4f + k * 0.7f)
         val py = if (Renderer.FLY.containsKey(e.t)) v.y + 0.85f else v.y + (BAR_TOP[e.t] ?: 0f)
         fun q(x: Float, y: Float) = V.of(v.x + camR[0] * x + camU[0] * y, py + camR[1] * x + camU[1] * y, v.z + camR[2] * x + camU[2] * y)
@@ -207,6 +208,9 @@ fun Renderer.healthBars(sim: Sim, team: Int, sel: Set<Int>, always: Boolean) {
             var i = 1; while (i < s.hp / 50) { val x = -w + 2 * w * i * 50 / s.hp.toFloat(); bar(x - 0.008f * k, x + 0.008f * k, 0f, hh, Renderer.BLACK, 0.5f); i++ }
             if (s.shield > 0 || e.sh > 0) { val g = min(1.0, e.sh / max(s.shield, 60.0)).toFloat(); bar(-w, -w + 2 * w * g, hh * 2.1f, hh * 0.6f, Renderer.BARS, 1f) }
         }
+        if (e.id in mark) { val m = 0.17f * (0.5f + k * 0.5f); val y0 = hh * 3.2f + m * 1.6f + (if (e.up.isEmpty()) 0f else m * 1.6f)
+            bars.quad(q(0f, y0 - m * 1.3f), q(m * 1.15f, y0 + m * 0.18f), q(0f, y0 + m * 0.18f), q(-m * 1.15f, y0 + m * 0.18f), Renderer.BLACK, 0.8f)
+            bars.quad(q(0f, y0 - m), q(m * 0.85f, y0), q(0f, y0), q(-m * 0.85f, y0), col(e.o), 1f) }
         val n = min(4, e.up.size); val cw = 0.13f * (0.5f + k * 0.5f) // chevrons
         for (i in 0 until n) { val x = (i - (n - 1) / 2f) * cw * 2.3f; val y = hh * 3.6f + cw * 0.6f
             for (sd in intArrayOf(-1, 1)) bars.quad(q(x, y + cw), q(x + sd * cw * 0.85f, y + cw * 0.15f), q(x + sd * cw * 0.85f, y - cw * 0.4f), q(x, y + cw * 0.42f), Renderer.GOLD, 1f) }
