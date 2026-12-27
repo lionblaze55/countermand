@@ -7,23 +7,78 @@ package io.github.lionblaze55.countermand.desktop
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.gfx.wx
 import io.github.lionblaze55.countermand.core.sim.Hex
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.unit.Density
+import io.github.lionblaze55.countermand.core.game.Hud
+import io.github.lionblaze55.countermand.core.net.Release
+import io.github.lionblaze55.countermand.ui.GameUi
+import io.github.lionblaze55.countermand.ui.Host
+import io.github.lionblaze55.countermand.ui.UpdateView
+import kotlinx.coroutines.CoroutineDispatcher
+import org.jetbrains.skia.EncodedImageFormat
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+import javax.imageio.ImageIO
+import kotlin.coroutines.CoroutineContext
+
+/** Runs the screens' effects on the thread that draws them. Left to itself Compose uses another one, and the two can lock up. */
+private object OnThisThread : CoroutineDispatcher() {
+    private val waiting = ConcurrentLinkedQueue<Runnable>()
+    override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
+    fun runWaiting() { repeat(waiting.size) { waiting.poll()?.run() } }
+}
+
+/** An updater that only pretends, for the pictures. */
+private class FakeUpdates(override var release: Release? = null) : UpdateView {
+    override val progress: Float? = null; override val message = ""; override val checking = false; override val auto = true
+    override fun setAutomatic(on: Boolean) {}; override fun check(manual: Boolean) {}; override fun later() {}; override fun install() {}
+}
 
 fun main(args: Array<String>) {
-    val w = (System.getenv("SHOT_W") ?: "1600").toInt(); val h = (System.getenv("SHOT_H") ?: "720").toInt()
+    // a phone held sideways: 800 x 360 dp at 2 pixels per dp. SHOT_W / SHOT_H (in dp) try other screens.
+    val density = 2f; val wDp = (System.getenv("SHOT_W") ?: "800").toInt(); val hDp = (System.getenv("SHOT_H") ?: "360").toInt()
+    val w = (wDp * density).toInt(); val h = (hDp * density).toInt()
     val gfx = Headless(w, h)
     val game = GameScreen(gfx.gl, args.firstOrNull() ?: "fords", "normal", 2)
     game.view.screenFbo = gfx.target
     game.resize(w, h)
     val sim = game.sim
     fun frames(n: Int, dt: Float = 0.016f) { repeat(n) { gfx.bindTarget(); game.frame(dt) } }
-    fun shot(name: String) { frames(1); gfx.save(File("desktop/out/$name.png")); println("$name: turn ${game.hud.turn}, energy ${game.hud.energy}, ${sim.s.ents.size} units, menu '${game.hud.menuTitle}' hint '${game.hud.hint}'") }
+    // the buttons, drawn by the same code the phone runs, laid over the board
+    val pictures = HashMap<String, ImageBitmap>(); val fake = FakeUpdates()
+    val host = object : Host {
+        override val version = "preview"; override val updates: UpdateView = fake
+        override val font = FontFamily(Font(File("shared/src/main/assets/fonts/Saira-Medium.ttf"), FontWeight.Medium), Font(File("shared/src/main/assets/fonts/Saira-Bold.ttf"), FontWeight.Bold))
+        override fun game(f: (GameScreen) -> Unit) = f(game)
+        override fun hud(): Hud? = game.hud
+        override fun picture(kind: String): ImageBitmap? = pictures[kind] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures[kind] = it } }
+    }
+    fun overlay(paused: Boolean): BufferedImage {
+        val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { GameUi(host, paused) }
+        var t = 0L; repeat(12) { OnThisThread.runWaiting(); scene.render(t).close(); t += 16_000_000 }
+        val png = scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes; scene.close()
+        return ImageIO.read(ByteArrayInputStream(png))
+    }
+    fun shot(name: String, paused: Boolean = false) {
+        frames(1); val file = File("desktop/out/$name.png"); gfx.save(file)
+        val board = ImageIO.read(file); val g = board.createGraphics(); g.drawImage(overlay(paused), 0, 0, null); g.dispose(); ImageIO.write(board, "png", file)
+        println("$name: turn ${game.hud.turn}, energy ${game.hud.energy}, ${sim.s.ents.size} units, menu '${game.hud.menuTitle}' hint '${game.hud.hint}'") }
     fun tap(x: Float, y: Float) { game.pointerDown(1, x, y); game.pointerUp(1, x, y); frames(1) }
     fun tapTile(c: Int, r: Int) { val p = game.view.project(wx(Hex.planeX(c, r)), 0f, wx(Hex.planeY(r))); tap(p[0], p[1]) }
     fun tapUnit(id: Int) { val p = game.view.screen(id) ?: error("unit $id is not drawn"); tap(p[0], p[1]) }
     fun turn() { game.execute(); var n = 0; do { frames(1, 0.1f); n++ } while (!game.hud.planning && game.hud.result == "" && n < 400) }
     fun mine(kind: String) = sim.s.ents.filter { it.o == 0 && it.t == kind }
 
+    // large pictures of two models with nothing behind them, for the app icon and the website (tools/icon.py)
+    for (kind in listOf("tank", "hq")) { val n = 768; val px = game.view.portrait(kind, 0, n, n); ImageIO.write(BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, n, n, px, 0, n) }, "png", File("desktop/out/model-$kind.png").also { it.parentFile.mkdirs() }) }
     frames(30); shot("1-start")
     // two fingers: twist a quarter turn and pinch out, then Reset view must bring both back
     fun twist(deg: Float, spread: Float) { val cx = w / 2f; val cy = h / 2f
@@ -54,5 +109,7 @@ fun main(args: Array<String>) {
     val mid = intArrayOf(sim.w / 2, sim.h / 2); tapTile(mid[0], mid[1]); check(game.hud.hasOrder) { "tapping a tile did not order the tank there" }
     shot("6-tank-ordered")
     repeat(6) { turn(); if (it == 2) shot("7-on-the-way") }
-    shot("8-later"); game.zoom(2.2f); frames(60); shot("9-zoomed-out")
+    shot("8-later"); game.zoom(2.2f); frames(60); shot("9-zoomed-out"); game.zoom(0.45f); frames(60)
+    game.build(); shot("10-build-list"); game.closeMenu(); shot("11-menu", paused = true)
+    fake.release = Release("9.9.9", "• An example of release notes.\n• Shown when a newer version is out.", "", 5_400_000); shot("12-update"); fake.release = null
 }

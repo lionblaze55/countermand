@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import io.github.lionblaze55.countermand.core.net.Release
 import io.github.lionblaze55.countermand.core.net.Updates
+import io.github.lionblaze55.countermand.ui.UpdateView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,27 +22,27 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** What the screen shows about updates. Everything here is read and changed on the main thread. */
-class Updater(private val ctx: Activity) {
+class Updater(private val ctx: Activity) : UpdateView {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val prefs = ctx.getSharedPreferences("countermand", Context.MODE_PRIVATE)
 
     /** A newer release found on GitHub, for the update panel. */
-    var release by mutableStateOf<Release?>(null); private set
+    override var release by mutableStateOf<Release?>(null); private set
     /** How far the download is, 0 to 1, or null when nothing is downloading. */
-    var progress by mutableStateOf<Float?>(null); private set
+    override var progress by mutableStateOf<Float?>(null); private set
     /** One line about the last check or download, or empty. */
-    var message by mutableStateOf(""); private set
-    var checking by mutableStateOf(false); private set
+    override var message by mutableStateOf(""); private set
+    override var checking by mutableStateOf(false); private set
     /** Whether the game looks for updates by itself when it starts. */
-    var auto by mutableStateOf(prefs.getBoolean("autoUpdate", true)); private set
+    override var auto by mutableStateOf(prefs.getBoolean("autoUpdate", true)); private set
 
-    fun setAutomatic(on: Boolean) { auto = on; prefs.edit().putBoolean("autoUpdate", on).apply() }
+    override fun setAutomatic(on: Boolean) { auto = on; prefs.edit().putBoolean("autoUpdate", on).apply() }
 
     /** Looks by itself at most every six hours, and says nothing unless there is an update. */
     fun autoCheck() { if (auto && System.currentTimeMillis() - prefs.getLong("updateCheck", 0L) > 6 * 3_600_000L) check(false) }
 
     /** Asks GitHub for the latest release. [manual] is true when the player pressed the button, and then the answer is always shown. */
-    fun check(manual: Boolean) {
+    override fun check(manual: Boolean) {
         if (checking || progress != null) return
         checking = true; if (manual) message = "Looking for updates"
         scope.launch {
@@ -54,10 +55,10 @@ class Updater(private val ctx: Activity) {
         }
     }
 
-    fun later() { if (progress == null) { release = null; message = "" } }
+    override fun later() { if (progress == null) { release = null; message = "" } }
 
     /** Downloads the release, checks it, and hands it to Android's installer, which asks the player to confirm (and, the first time, to allow installs from Countermand). */
-    fun install() {
+    override fun install() {
         val r = release ?: return
         if (progress != null) return
         progress = 0f; message = ""

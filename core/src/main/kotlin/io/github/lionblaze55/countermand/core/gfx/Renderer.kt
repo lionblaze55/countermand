@@ -75,6 +75,7 @@ internal class Batch(gl: Gl, private val cap: Int) {
         v(a[0], a[1], a[2], col, al, 0f, 0f, k); v(c[0], c[1], c[2], col, al, 1f, 1f, k); v(d[0], d[1], d[2], col, al, 0f, 1f, k)
     }
     fun full(extra: Int) = n + extra > cap
+    fun reset() { n = 0 }
     fun draw() {
         if (n == 0) return
         buf.clear(); buf.put(f, 0, n * 10); buf.flip(); mesh.update(buf, 0, n * 10); mesh.count = n; mesh.draw(); n = 0
@@ -247,7 +248,8 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
     // --- drawing helpers ---
     internal fun part(k: String, m: FloatArray, st: St) { (if (st.ghost) ghosts.getOrPut(k) { Pool(gl, Meshes.get(k)) } else pools.getOrPut(k) { Pool(gl, Meshes.get(k)) }).push(m, st.team, st.fx) }
     fun col(o: Int): Rgb = if (o < 0) grey else colors[sim.s.cfg.players[o].color % colors.size]
-    internal fun h(x: Float, z: Float) = terrain.h(x, z)
+    internal var flatGround = false
+    internal fun h(x: Float, z: Float) = if (flatGround) 0f else terrain.h(x, z)
 
     // --- flat marks for planning ---
     internal fun floor(x: Float, y: Float, z: Float, r: Float) = arrayOf(V.of(x - r, y, z - r), V.of(x + r, y, z - r), V.of(x + r, y, z + r), V.of(x - r, y, z + r))
@@ -315,6 +317,47 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         val n = 40
         for (i in 0 until (n * f).toInt()) { val a = i.toFloat() / n * 2 * PIf; val b = (i + 1f) / n * 2 * PIf
             glow.quad(V.of(x + sin(a) * r, 0.2f, z + cos(a) * r), V.of(x + sin(b) * r, 0.2f, z + cos(b) * r), V.of(x + sin(b) * (r + 0.16f), 0.2f, z + cos(b) * (r + 0.16f)), V.of(x + sin(a) * (r + 0.16f), 0.2f, z + cos(a) * (r + 0.16f)), col, 0.9f) }
+    }
+
+    // --- small pictures of the models, for the build list ---
+    private var picFbo = 0; private var picTex = 0; private var picDepth = 0; private var picW = 0; private var picH = 0
+    /**
+     * A picture of one unit type in a team's colour: [w] x [h] pixels, each 0xAARRGGBB, top row first, see-through
+     * around the model. Call it between frames, on the drawing thread.
+     */
+    fun portrait(type: String, color: Int, w: Int, h: Int): IntArray {
+        if (picFbo == 0 || picW != w || picH != h) {
+            if (picFbo != 0) { gl.deleteFramebuffer(picFbo); gl.deleteTexture(picTex); gl.deleteTexture(picDepth) }
+            picW = w; picH = h
+            picTex = gl.genTexture(); gl.bindTexture(Gl.TEXTURE_2D, picTex); gl.texImage2D(Gl.TEXTURE_2D, 0, Gl.RGBA8, w, h, Gl.RGBA, Gl.UNSIGNED_BYTE, null)
+            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.LINEAR); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.LINEAR)
+            picDepth = gl.genTexture(); gl.bindTexture(Gl.TEXTURE_2D, picDepth); gl.texImage2D(Gl.TEXTURE_2D, 0, 0x81A6, w, h, 0x1902, Gl.UNSIGNED_INT, null)
+            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.NEAREST); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.NEAREST)
+            picFbo = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, picFbo)
+            gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.COLOR_ATTACHMENT0, Gl.TEXTURE_2D, picTex, 0); gl.framebufferTexture2D(Gl.FRAMEBUFFER, 0x8D00, Gl.TEXTURE_2D, picDepth, 0)
+        }
+        // stand the model on flat ground at the origin, alone
+        for (p in pools.values) p.n = 0; flatGround = true; val shake = rig.shake; val step = onStep; onStep = null
+        val v = View(); v.yaw = 0.65f; v.aimW = 0.65f
+        draw(type, 3, v, St(colors[color % colors.size], floatArrayOf(0f, 99f, 1f, 0f), false), 0f, false)
+        flatGround = false; rig.shake = shake; onStep = step; flat.reset(); glow.reset(); smoke.reset()
+        for (p in pools.values) p.upload()
+        val (y, d) = when (type) { "mech" -> 1.55f to 9.4f; "spider" -> 0.85f to 8.6f; "factory" -> 0.8f to 8.4f; "hq" -> 0.9f to 8f; "plasma" -> 1.2f to 8.6f; "laser", "rocket", "incend", "repair" -> 0.8f to 7.2f; "silo" -> 0.7f to 7.2f; "striker" -> 2.6f to 6.2f; "drone" -> 2.2f to 4.4f; else -> 0.62f to 6.2f }
+        val pr = FloatArray(16); val vw4 = FloatArray(16); val pv = FloatArray(16); val ex = 0.1f * d; val ey = y + d * 0.45f; val ez = d * 0.86f
+        Mat4.perspective(pr, 24f, w.toFloat() / h, 0.1f, 60f); Mat4.lookAt(vw4, ex, ey, ez, 0f, y, 0f); Mat4.mul(pv, pr, vw4)
+        gl.bindFramebuffer(Gl.FRAMEBUFFER, picFbo); gl.viewport(0, 0, w, h); gl.clearColor(0f, 0f, 0f, 0f); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
+        gl.enable(Gl.DEPTH_TEST); gl.depthMask(true); gl.disable(Gl.BLEND); gl.disable(Gl.CULL_FACE)
+        val th = terrain.th; val p = partProg; p.use(); val sun = V.norm(V.of(3f, 6f, 5f)); val sk = Rgb.hex(0xdfeeff).times(2.2f); val gd = Rgb.hex(0x445566).times(2.2f); val sky = Rgb.hex(th.sky); val gnd = Rgb.hex(th.gnd)
+        p.m4("uVP", pv); p.f3("uSunDir", sun[0], sun[1], sun[2]); p.f3("uSunCol", 3.6f, 3.6f, 3.6f); p.f3("uEye", ex, ey, ez); p.f1("uTime", time); p.f3("uHemiSky", sk.r, sk.g, sk.b); p.f3("uHemiGnd", gd.r, gd.g, gd.b)
+        p.f3("uSky", sky.r, sky.g, sky.b); p.f3("uGnd", gnd.r, gnd.g, gnd.b); p.f1("uEnv", 0.85f); p.f1("uShadowOn", 0f); p.f1("uGhost", 0f); p.m4("uLVP", lightVP)
+        gl.activeTexture(Gl.TEXTURE0 + 1); gl.bindTexture(Gl.TEXTURE_2D, shadowTex); p.i1("uShadow", 1); gl.activeTexture(Gl.TEXTURE0)
+        for (q in pools.values) q.draw()
+        val px = Buffers.bytes(w * h * 4); gl.readPixels(0, 0, w, h, Gl.RGBA, Gl.UNSIGNED_BYTE, px)
+        gl.bindFramebuffer(Gl.FRAMEBUFFER, screenFbo); gl.bindVertexArray(0)
+        for (q in pools.values) q.upload() // nothing of the picture stays for the next frame
+        val out = IntArray(w * h)
+        for (r in 0 until h) for (c in 0 until w) { val i = ((h - 1 - r) * w + c) * 4; out[r * w + c] = ((px.get(i + 3).toInt() and 255) shl 24) or ((px.get(i).toInt() and 255) shl 16) or ((px.get(i + 1).toInt() and 255) shl 8) or (px.get(i + 2).toInt() and 255) }
+        return out
     }
 
     // --- the frame ---

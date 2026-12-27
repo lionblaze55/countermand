@@ -29,7 +29,14 @@ data class Item(val id: String, val name: String, val cost: Int, val note: Strin
  */
 data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Boolean, val clock: Float, val length: Float, val selected: String, val detail: String, val mine: Boolean,
           val factory: Boolean, val canUpgrade: Boolean, val hasOrder: Boolean, val menuTitle: String, val menu: List<Item>, val hint: String, val canUndo: Boolean, val result: String,
-          val stations: Int, val map: String, val level: String, val orders: Int, val viewMoved: Boolean)
+          val stations: Int, val map: String, val level: String, val orders: Int, val viewMoved: Boolean,
+          val phase: String = "Planning", val sel: Sel? = null, val players: List<Who> = emptyList(), val menuKind: String = "", val color: Int = 0x2f9bff)
+
+/** The selected unit, for its card: what it is, how hurt it is, and its numbers as label and value. */
+data class Sel(val kind: String, val name: String, val tag: String, val health: Float, val shield: Float, val chips: List<Pair<String, String>>, val mine: Boolean, val color: Int)
+
+/** One side in the battle, for the row of names at the top. */
+data class Who(val name: String, val color: Int, val alive: Boolean)
 
 private const val HOME_DIST = 30f
 private const val TWO_PI = (2 * PI).toFloat()
@@ -50,6 +57,9 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private var memory = listOf<BotMemory>()
     private val me = 0
     private val team get() = sim.s.players[me].team
+    /** Pictures of the unit types for the build list, as they become ready: 116 x 96 pixels at twice that detail, 0xAARRGGBB. */
+    val portraits = java.util.concurrent.ConcurrentHashMap<String, IntArray>()
+    private var portraitFor = ""
     /** Asked for a sound by name at a world position. */
     var sound: (String, Float, Float) -> Unit = { _, _, _ -> }
 
@@ -84,7 +94,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         val seats = Data.MAPS.getValue(map).starts.size
         sim = Sim.create(Cfg(map, System.nanoTime(), null, false, List(seats) { i -> if (i == 0) PlayerCfg("You", "human", 0, 0, 0) else PlayerCfg("Bot $i", "ai", i, i, i, Bot.BONUS[botLevel] ?: 0.0, botLevel) }))
         memory = sim.s.players.map { BotMemory() }
-        view.load(sim); plan = Plan(); undo.clear(); selected = 0; placing = null; menu = ""; running = false; before.clear()
+        view.load(sim); portraits.clear(); plan = Plan(); undo.clear(); selected = 0; placing = null; menu = ""; running = false; before.clear()
         // start over the player's base, pulled a little towards the middle of the map
         val hq = sim.s.ents.first { it.o == me }; view.look(hq.x, hq.y, HOME_DIST)
         view.rig.tx += (sim.w * 2.5f / 2 - view.rig.tx) * 0.25f; view.rig.tz += (sim.h * Hex.ROW.toFloat() * 2.5f / 2 - view.rig.tz) * 0.25f; view.rig.ty = 0f; view.clampCam(); view.jump()
@@ -215,9 +225,12 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             if (tile != null && sim.canPlace(me, kind, tile[0], tile[1], takenPads()) && energy() >= Data.T.getValue(kind).cost) change { plan.builds.add(Triple(kind, tile[0], tile[1])); placing = null }
             return
         }
-        val hit = unitAt(x, y) { true }
+        val under = unitsAt(x, y) { true }
         val sel = sim.byId[selected]
-        if (hit != null && mine(hit)) { selected = hit.id; menu = if (hit.t == "factory") "vehicles" else ""; return }
+        // tapping where several of your units overlap picks the first, and tapping again moves on to the next
+        val own = under.filter { mine(it) }
+        if (own.isNotEmpty()) { val pick = own[(own.indexOfFirst { it.id == selected } + 1) % own.size]; selected = pick.id; menu = if (pick.t == "factory") "vehicles" else ""; return }
+        val hit = under.firstOrNull()
         if (sel != null && mine(sel) && type(sel).speed != 0.0 && (hit != null || tile != null)) { order(listOf(sel), x, y); return }
         if (sel != null && mine(sel) && type(sel).w != null && hit != null) { order(listOf(sel), x, y); return } // a gun emplacement can only be given a target
         if (tile != null && plan.builds.any { it.second == tile[0] && it.third == tile[1] }) { change { plan.builds.removeAll { it.second == tile[0] && it.third == tile[1] } }; return }
@@ -239,12 +252,13 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
 
     // --- from the screen to the board ---
     private fun tileAt(sx: Float, sy: Float): IntArray? { val t = view.tileAt(sx, sy); return if (sim.inside(t[0], t[1])) t else null }
-    /** The unit under a finger: the nearest one whose picture the finger is on. */
-    private fun unitAt(sx: Float, sy: Float, ok: (Ent) -> Boolean): Ent? {
-        var best: Ent? = null; var bd = Float.MAX_VALUE
-        for (e in sim.s.ents) { if (!ok(e) || !(mine(e) || sim.shown(team, e))) continue; val p = view.screen(e.id) ?: continue; val d = hypot(p[0] - sx, p[1] - sy); if (d < max(p[2], slop * 2) && d < bd) { bd = d; best = e } }
-        return best
+    /** Every unit whose picture is under a finger. Vehicles come before structures, because a vehicle parked beside a building is the smaller thing to hit; then nearest first. */
+    private fun unitsAt(sx: Float, sy: Float, ok: (Ent) -> Boolean): List<Ent> {
+        val hits = ArrayList<Pair<Ent, Float>>()
+        for (e in sim.s.ents) { if (!ok(e) || !(mine(e) || sim.shown(team, e))) continue; val p = view.screen(e.id) ?: continue; val d = hypot(p[0] - sx, p[1] - sy); if (d < max(p[2], slop * 2)) hits.add(e to d / max(p[2], 1f)) }
+        return hits.sortedWith(compareBy({ if (type(it.first).cls == "s") 1 else 0 }, { it.second })).map { it.first }
     }
+    private fun unitAt(sx: Float, sy: Float, ok: (Ent) -> Boolean): Ent? = unitsAt(sx, sy, ok).firstOrNull()
 
     // --- every frame ---
     private fun see(x: Int, y: Int): Boolean { val v = sim.vis[team] ?: return true; return x >= 0 && y >= 0 && x < sim.w && y < sim.h && v[y * sim.w + x].toInt() != 0 }
@@ -252,6 +266,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Moves the match on by [dt] seconds and draws. */
     fun frame(dt: Float) {
         time += dt
+        // one picture for the build list per frame until they are all there
+        (Data.STRUCTURES + Data.VEHICLES + "hq").firstOrNull { !portraits.containsKey(it) }?.let { portraits[it] = view.portrait(it, sim.s.cfg.players[me].color, 232, 192) }
         if (running) {
             acc += dt
             val step = 1f / Data.TPS
@@ -318,8 +334,15 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         val detail = e?.let { val st = sim.stats(it); "${it.hp.toInt()}/${st.hp.toInt()} health" + (if (st.shield > 0) ", ${it.sh.toInt()} shield" else "") + (st.w?.let { w -> ", damage ${w.dmg.toInt()}, range ${w.range}" } ?: "") } ?: ""
         val result = when (s.over) { null -> ""; team -> "You won"; -1 -> "Nobody is left standing"; else -> "You lost" }
         val own = e != null && mine(e)
+        fun n(v: Double) = if (v == Math.floor(v)) v.toInt().toString() else "%.1f".format(v)
+        val sel = e?.let { val st = sim.stats(it); val w = st.w; val chips = ArrayList<Pair<String, String>>()
+            chips.add("HP" to (Math.ceil(it.hp).toInt().toString() + if (st.shield > 0 || it.sh > 0) " +${Math.ceil(it.sh).toInt()}" else "")); chips.add("ARM" to n(st.armor))
+            if (w != null) { chips.add("DMG" to n(w.dmg)); chips.add("RNG" to w.range.toString()) } else if (st.heal > 0) chips.add("REPAIR" to n(st.heal))
+            if (st.speed > 0) chips.add("SPD" to n(st.speed))
+            Sel(it.t, type(it).name, if (mine(it)) "" else s.cfg.players[it.o].name, (it.hp / st.hp).toFloat().coerceIn(0f, 1f), if (st.shield > 0 || it.sh > 0) (it.sh / max(1.0, max(st.shield, it.sh))).toFloat() else -1f, chips, mine(it), Data.COLORS[s.cfg.players[it.o].color % Data.COLORS.size]) }
         hud = Hud(s.turn, if (planning) energy() else s.players[me].energy, sim.income(me), planning, if (running) (sim.ticks - done) / Data.TPS.toFloat() else sim.ticks / Data.TPS.toFloat(), sim.ticks / Data.TPS.toFloat(),
             e?.let { type(it).name } ?: "", detail, own, own && e!!.t == "factory", planning && own && Data.UP[e!!.t] != null, planning && plan.units.containsKey(selected), title, items, hint, undo.isNotEmpty(), result,
-            s.nodes.count { it.owner == me }, sim.map.name, level, plan.units.size + plan.builds.size + plan.ups.size, abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f)
+            s.nodes.count { it.owner == me }, sim.map.name, level, plan.units.size + plan.builds.size + plan.ups.size, abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f,
+            if (s.over != null) "Battle over" else if (running) "Combat" else "Planning", sel, s.players.mapIndexed { i, p -> Who(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.alive) }, if (planning) menu else "", Data.COLORS[s.cfg.players[me].color % Data.COLORS.size])
     }
 }
