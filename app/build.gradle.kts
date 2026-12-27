@@ -45,6 +45,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // the screens, which the desktop preview (and later the Linux version) is built from too
+    sourceSets["main"].kotlin.srcDir("../shared/src/main/kotlin")
+    // files every version ships (the display font)
+    sourceSets["main"].assets.srcDir("../shared/src/main/assets")
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }

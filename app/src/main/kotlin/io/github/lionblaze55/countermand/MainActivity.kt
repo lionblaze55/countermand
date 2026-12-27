@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
     /** The battle. Made on the drawing thread once OpenGL is up, and only ever touched from that thread. */
     @Volatile private var game: GameScreen? = null
     private var last = 0L
+    /** Game picture pixels per screen pixel: the game is drawn a little smaller than a sharp screen and stretched, which costs nothing to look at and saves a lot of work. */
+    private var scale = 1f
     lateinit var updater: Updater; private set
 
     /** Runs [f] on the drawing thread, where the game lives. */
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val density = resources.displayMetrics.density
+        scale = (1.6f / density).coerceAtMost(1f) // at most 1.6 pixels per dp, as the browser version did on Medium
         updater = Updater(this)
 
         surface = GLSurfaceView(this).apply {
@@ -60,7 +63,7 @@ class MainActivity : ComponentActivity() {
                 override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
                     // the first time, start a battle; after Android has taken the graphics memory away, rebuild it and carry on
                     val g = game
-                    if (g == null) game = GameScreen(AndroidGl()).also { it.slop = 12f * density } else g.reload(AndroidGl())
+                    if (g == null) game = GameScreen(AndroidGl()).also { it.slop = 12f * density * scale } else g.reload(AndroidGl())
                     last = 0L
                 }
                 override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height; android.opengl.GLES30.glViewport(0, 0, width, height); game?.resize(width, height) }
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
             setOnTouchListener { _, e -> touch(e); true }
         }
+        surface.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> if (scale < 1f) (v as GLSurfaceView).holder.setFixedSize(((r - l) * scale).toInt(), ((b - t) * scale).toInt()) }
 
         val ui = ComposeView(this).apply { setContent { GameUi(this@MainActivity, hud = { game?.hud }) } }
         setContentView(FrameLayout(this).apply { addView(surface); addView(ui) })
@@ -84,13 +88,13 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    /** Hands every finger to the game, by its id, in the game view's own pixels. */
+    /** Hands every finger to the game, by its id, in the game picture's pixels. */
     private fun touch(e: MotionEvent) {
         val i = e.actionIndex
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { val id = e.getPointerId(i); val x = e.getX(i); val y = e.getY(i); onGame { it.pointerDown(id, x, y) } }
-            MotionEvent.ACTION_MOVE -> for (k in 0 until e.pointerCount) { val id = e.getPointerId(k); val x = e.getX(k); val y = e.getY(k); onGame { it.pointerMove(id, x, y) } }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> { val id = e.getPointerId(i); val x = e.getX(i); val y = e.getY(i); onGame { it.pointerUp(id, x, y) } }
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { val id = e.getPointerId(i); val x = e.getX(i) * scale; val y = e.getY(i) * scale; onGame { it.pointerDown(id, x, y) } }
+            MotionEvent.ACTION_MOVE -> for (k in 0 until e.pointerCount) { val id = e.getPointerId(k); val x = e.getX(k) * scale; val y = e.getY(k) * scale; onGame { it.pointerMove(id, x, y) } }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> { val id = e.getPointerId(i); val x = e.getX(i) * scale; val y = e.getY(i) * scale; onGame { it.pointerUp(id, x, y) } }
             MotionEvent.ACTION_CANCEL -> onGame { it.pointerCancel() }
         }
     }

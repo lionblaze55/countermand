@@ -1,10 +1,11 @@
 // Countermand's Gradle modules, laid out like Holotrace's:
 //   :core   the game itself in plain Kotlin: rules, data, maps, bots (renderer and sound follow).
 //           No Android code, so it builds and tests on any computer.
-//   :desktop a tool that plays the game off-screen on a computer and saves pictures, for checking without a phone.
+//   :desktop a tool that plays the game off-screen on a computer and saves pictures, buttons included, for
+//           checking without a phone.
 //   :app     the Android app: game view, touch, buttons.
-// Still to come (see docs/Porting.md): :pc (Linux), with the
-// screens, match loop and networking they share in shared/.
+// :app and :desktop also build the screens in shared/, each against its own Compose.
+// Still to come (see docs/Porting.md): :pc (Linux).
 pluginManagement {
     repositories {
         google()

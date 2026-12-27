@@ -1,0 +1,183 @@
+/*
+ * The battlefield: ground, cliffs, water, scenery, and the fog of war that is painted over all of them.
+ * A port of reference/web/src/world.js. Everything here is worked out from the map, so a map made in the
+ * editor gets its landscape the same way a built-in one does.
+ */
+package io.github.lionblaze55.countermand.core.gfx
+
+import io.github.lionblaze55.countermand.core.data.GameMap
+import io.github.lionblaze55.countermand.core.data.Tile
+import io.github.lionblaze55.countermand.core.sim.Hex
+import java.nio.ByteBuffer
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** The colours and light of one kind of landscape. */
+class Theme(val sky: Int, val fog: Int, val sun: Int, val sunI: Float, val amb: Int, val gnd: Int, val a: Int, val b: Int, val c: Int, val rock: Int, val top: Int, val water: Int, val bed: Int, val hard: Boolean)
+
+/** World units per tile. */
+const val S = 2.5f
+/** A position on the map's plane (see Hex) as a world coordinate. */
+fun wx(v: Float) = (v + 0.5f) * S
+fun wx(v: Double) = ((v + 0.5) * S).toFloat()
+
+class Terrain(val map: GameMap, quality: Int) {
+    companion object {
+        const val MARGIN = 8      // scenery tiles around the playable map
+        const val RES = 4         // fog texture detail per tile
+        val THEMES = mapOf(
+            "desert" to Theme(0xd9b48a, 0xc99a6c, 0xfff0d2, 3.1f, 0x9db4d8, 0x8a5a34, 0xa87a50, 0x946542, 0xbf9466, 0x8d5238, 0xb58258, 0x2d7f8f, 0x6b4a30, false),
+            "ice" to Theme(0xb5cde0, 0xa6c2d8, 0xfff4e2, 2.7f, 0xa8c8f0, 0x708aa8, 0xa9bfd0, 0x8fabc2, 0xc6d6e2, 0x60778f, 0xcfdde8, 0x1f6fa0, 0x476a86, false),
+            "jungle" to Theme(0x9fc0a8, 0x7fa58c, 0xffefc6, 2.8f, 0x9fc8c0, 0x3f5a36, 0x5c7a3e, 0x4b6a37, 0x7a8f4c, 0x59604f, 0x64823f, 0x3fa593, 0x3d4a30, false),
+            "lava" to Theme(0x3a2320, 0x3b201b, 0xffd9b8, 3.4f, 0xb096a4, 0x6a3528, 0x6f6162, 0x5b4f52, 0x84706b, 0x4a4248, 0x7a6a6a, 0xff5a14, 0x5a1c0a, false),
+            "station" to Theme(0x0d1420, 0x101a29, 0xe8f1ff, 2.8f, 0x7f9cc8, 0x2a3548, 0x66717f, 0x5b6573, 0x73808f, 0x4a5564, 0x7c8a9a, 0x050a14, 0x080c16, true),
+        )
+        // cheap repeatable noise
+        fun h2(x: Double, y: Double): Double { val n = sin(x * 127.1 + y * 311.7) * 43758.5453; return n - floor(n) }
+        fun vn(x: Double, y: Double): Double { val i = floor(x); val j = floor(y); var u = x - i; var v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v)
+            return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v }
+        fun fbm(x: Double, y: Double) = vn(x, y) * 0.55 + vn(x * 2.1 + 7, y * 2.1) * 0.3 + vn(x * 4.3, y * 4.3 + 3) * 0.15
+        fun sm(a: Double, b: Double, v0: Double): Double { val v = min(1.0, max(0.0, (v0 - a) / (b - a))); return v * v * (3 - 2 * v) }
+    }
+
+    val th = THEMES[map.theme] ?: THEMES.getValue("jungle")
+    private val theme = if (map.theme in THEMES) map.theme else "jungle"
+    val w = map.w; val h = map.h
+    /** Ground and scenery as triangles: 9 numbers a corner (position, normal, colour). [cast] is the scenery that throws shadows. */
+    val ground: FloatArray; val scenery: FloatArray; val cast: FloatArray
+    val hasWater = map.t.any { it == Tile.WATER } && !th.hard
+    val lava = map.theme == "lava"
+
+    // fog of war: a small picture laid over the map. Red is how well a tile is seen, green is whether it is on the map at all.
+    val fogW = ceil((w + 1) * RES.toDouble()).toInt(); val fogH = ceil((h * Hex.ROW + 1.2) * RES).toInt()
+    val fogPixels: ByteBuffer = Buffers.bytes(fogW * fogH * 4)
+    private val fogMap = IntArray(fogW * fogH)
+    private val fogNow = FloatArray(w * h)
+
+    fun ok(c: Int, r: Int) = c >= 0 && r >= 0 && c < w && r < h && map.t[r * w + c] != Tile.OUT
+    fun code(c: Int, r: Int) = if (ok(c, r)) map.t[r * w + c] else Tile.OUT
+    /** Like code, but rivers and seas carry on past the edge of the map. */
+    private fun spill(c: Int, r: Int): Int { val k = code(c, r); if (k != Tile.OUT) return k; val b = min(h - 1, max(0, r)); val a = min(w - 1 - (b and 1), max(0, c)); return if (code(a, b) == Tile.WATER) Tile.WATER else Tile.OUT }
+
+    /** How much of a tile type surrounds a plane position, with ragged borders on natural maps. */
+    private fun mask(type: Int, x0: Double, y0: Double, spill: Boolean = false): Double {
+        var x = x0; var y = y0
+        if (!th.hard) { x += (fbm(x * 1.7, y * 1.7) - 0.5) * 0.4; y += (fbm(x * 1.7 + 40, y * 1.7) - 0.5) * 0.4 }
+        val t = Hex.fromPlane(x, y); var a = 0.0; var b = 0.0
+        fun add(q: Int, k: Int) { val dx = Hex.planeX(q, k) - x; val dy = Hex.planeY(k) - y; val wt = max(0.0, 1.05 - sqrt(dx * dx + dy * dy)); val v = wt * wt; b += v; if ((if (spill) spill(q, k) else code(q, k)) == type) a += v }
+        add(t[0], t[1]); for (n in Hex.around(t[0], t[1])) add(n[0], n[1])
+        return a / b
+    }
+
+    /** How far outside the map a plane position is, in tiles. */
+    private fun beyond(x: Double, y: Double): Double {
+        if (map.starts.size == 6) { val t = Hex.fromPlane(x, y); return Hex.dist(t[0], t[1], (w - 1) / 2, (h - 1) / 2) - (w - 1) / 2.0 }
+        return max(max(-0.5 - x, x - w + 0.5), max(-0.5 - y, y - (h - 1) * Hex.ROW - 0.5))
+    }
+
+    /** Ground height at a plane position. */
+    fun height(x: Double, y: Double): Double {
+        val hard = th.hard; var z = if (hard) 0.0 else (fbm(x * 0.55, y * 0.55) - 0.5) * 0.2
+        val r = mask(Tile.ROCK, x, y); val q = mask(Tile.WATER, x, y, true); val out = beyond(x, y)
+        if (hard) { z += sm(0.5, 0.56, r) * (1.9 + 0.3 * h2(floor(x), floor(y))); z -= sm(0.5, 0.56, q) * 5; if (out > 0) z += sm(0.5, 0.8, out) * -7 }
+        else { val n = fbm(x * 0.9 + 9, y * 0.9); z += sm(0.38, 0.58, r) * (1.4 + n * 0.9) + sm(0.7, 0.92, r) * (0.6 + n * 0.9); z -= sm(0.34, 0.7, q) * 1
+            if (out > 0) z += (sm(0.8, 6.0, out) * (1 + fbm(x * 0.35, y * 0.35 + 5) * 5) + sm(0.3, 0.8, out) * 0.4 * fbm(x, y)) * (1 - sm(0.2, 0.6, q)) }
+        return z
+    }
+    /** Ground height at a world position. */
+    fun h(X: Float, Z: Float) = height(X / S - 0.5, Z / S - 0.5).toFloat()
+
+    init {
+        for (y in 0 until fogH) for (x in 0 until fogW) { val t = Hex.fromPlane((x + 0.5) / RES - 1, (y + 0.5) / RES - 1); val i = if (ok(t[0], t[1])) t[1] * w + t[0] else -1
+            fogMap[y * fogW + x] = i; fogPixels.put((y * fogW + x) * 4 + 1, (if (i < 0) 0 else 255).toByte()) }
+        ground = buildGround(if (quality > 0) 4 else 3)
+        val (all, shadowed) = buildScenery(); scenery = all; cast = shadowed
+    }
+
+    private fun buildGround(N: Int): FloatArray {
+        val W = w + MARGIN * 2; val H = ceil(h * Hex.ROW).toInt() + MARGIN * 2; val row = W * N + 1
+        val grid = FloatArray(row * (H * N + 1) * 3)
+        for (j in 0..H * N) for (i in 0..W * N) { // corners pushed off the grid a little so the ground doesn't look like graph paper
+            var x = i.toDouble() / N - MARGIN; var y = j.toDouble() / N - MARGIN
+            if (!th.hard) { x += (h2(i.toDouble(), j.toDouble()) - 0.5) * 0.13; y += (h2(i + 50.0, j.toDouble()) - 0.5) * 0.13 }
+            val k = (j * row + i) * 3; grid[k] = wx(x); grid[k + 1] = height(x, y).toFloat(); grid[k + 2] = wx(y)
+        }
+        val A = Rgb.hex(th.a); val B = Rgb.hex(th.b); val C = Rgb.hex(th.c); val R = Rgb.hex(th.rock); val T = Rgb.hex(th.top); val D = Rgb.hex(th.bed)
+        val out = FloatArray(W * N * H * N * 2 * 27); var o = 0
+        fun tri(a: Int, b: Int, d: Int) {
+            val ux = grid[b] - grid[a]; val uy = grid[b + 1] - grid[a + 1]; val uz = grid[b + 2] - grid[a + 2]; val vx = grid[d] - grid[a]; val vy = grid[d + 1] - grid[a + 1]; val vz = grid[d + 2] - grid[a + 2]
+            var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx; val l = sqrt(nx * nx + ny * ny + nz * nz).let { if (it == 0f) 1f else it }; nx /= l; ny /= l; nz /= l
+            val cx = (grid[a] + grid[b] + grid[d]) / 3.0 / S - 0.5; val cy = (grid[a + 2] + grid[b + 2] + grid[d + 2]) / 3.0 / S - 0.5; val y = (grid[a + 1] + grid[b + 1] + grid[d + 1]) / 3.0
+            val n = fbm(cx * 0.8, cy * 0.8); val n2 = h2(cx * 3, cy * 3)
+            var c = A.mix(B, sm(0.35, 0.65, n).toFloat()).mix(C, (sm(0.6, 0.8, fbm(cx * 0.35 + 3, cy * 0.35)) * 0.8).toFloat())
+            if (!th.hard) {
+                if (y > 0.55) c = T.mix(C, (n2 * 0.35).toFloat())
+                if (ny < 0.82) c = c.mix(R, sm(0.86, 0.62, ny.toDouble()).toFloat()).times((0.85 + 0.25 * vn(cx, y * 5)).toFloat())
+                if (y < -0.22) c = c.mix(D, sm(-0.2, -0.6, y).toFloat())
+                c = c.times((0.94 + n2 * 0.1).toFloat())
+            } else { if (y > 0.5) c = T; if (ny < 0.7) c = R.times(if (y < 0) 0.55f else 0.9f); if (y < -2) c = D }
+            for (p in intArrayOf(a, b, d)) { out[o++] = grid[p]; out[o++] = grid[p + 1]; out[o++] = grid[p + 2]; out[o++] = nx; out[o++] = ny; out[o++] = nz; out[o++] = c.r; out[o++] = c.g; out[o++] = c.b }
+        }
+        for (j in 0 until H * N) for (i in 0 until W * N) {
+            val a = (j * row + i) * 3; val b = a + 3; val d = a + row * 3; val e = d + 3
+            if ((i + j) % 2 != 0) { tri(a, d, b); tri(b, d, e) } else { tri(a, d, e); tri(a, e, b) }
+        }
+        return out
+    }
+
+    private fun buildScenery(): Pair<FloatArray, FloatArray> {
+        class Put(val name: String, val x: Float, val y: Float, val z: Float, val r: Float, val s: Float)
+        val list = ArrayList<Put>()
+        fun put(name: String, x: Double, y: Double, r: Double, s: Double, z: Double? = null) { list.add(Put(name, wx(x), (z ?: (height(x, y) - 0.03)).toFloat(), wx(y), r.toFloat(), s.toFloat())) }
+        for (y in 0 until h) for (x in 0 until w) {
+            val c = code(x, y); val X = Hex.planeX(x, y); val Y = Hex.planeY(y)
+            fun r(n: Int) = h2(x * 7.0 + n, y * 13.0 + n * 3)
+            fun at(n: Int, rad: Double): DoubleArray { val a = r(n) * 6.283; val d = sqrt(r(n + 1)) * rad; return doubleArrayOf(X + cos(a) * d, Y + sin(a) * d) }
+            when {
+                c == Tile.TREES -> { val n = if (theme == "jungle") 6 else if (theme == "station") 3 else 5
+                    for (i in 0 until n) { val a = i.toDouble() / n * 6.283 + r(1); val d = if (i != 0) 0.3 + r(i + 40) * 0.08 else 0.05
+                        put(if (theme == "station") (if (r(i + 20) > 0.5) "crate" else "tank") else "tree" + (if (r(i + 30) > 0.6) 1 else 0), X + cos(a) * d, Y + sin(a) * d, r(i + 5) * 6.3, 0.8 + r(i + 11) * 0.45) } }
+                c == Tile.COVER -> put(if (th.hard) "barrier" else "rubble", X, Y, floor(r(1) * 6) * 1.0472, 1.0)
+                c == Tile.PAD -> put("pad", X, Y, floor(r(2) * 6) * 1.0472, 1.0, 0.02)
+                c == Tile.TELE -> put("tele", X, Y, 0.0, 1.0, 0.02)
+                c == Tile.OPEN && !th.hard -> {
+                    if (r(3) > 0.78) { val p = at(4, 0.45); put("stone", p[0], p[1], r(6) * 6, 0.35 + r(7) * 0.6) }
+                    if (r(8) > 0.5) { val p = at(9, 0.5); put("tuft", p[0], p[1], r(11) * 6, 0.6 + r(12) * 0.7) }
+                    if (r(13) > 0.5) { val p = at(14, 0.5); put("tuft", p[0], p[1], r(15) * 6, 0.6 + r(16) * 0.7) }
+                }
+            }
+        }
+        if (!th.hard) for (i in 0 until 300) { // greenery outside the border
+            val x = h2(i.toDouble(), 1.0) * (w + MARGIN * 2) - MARGIN; val y = h2(i.toDouble(), 2.0) * (h * Hex.ROW + MARGIN * 2) - MARGIN
+            if (beyond(x, y) > 0.4 && mask(Tile.WATER, x, y, true) < 0.1) put(if (h2(i.toDouble(), 3.0) > 0.4) "tree0" else "stone", x, y, h2(i.toDouble(), 4.0) * 6, 1 + h2(i.toDouble(), 5.0))
+        }
+        fun bake(items: List<Put>): FloatArray {
+            val out = FloatArray(items.sumOf { Meshes.get("${it.name}@$theme").size / Meshes.STRIDE } * 9); var o = 0
+            for (p in items) { val m = Meshes.get("${p.name}@$theme"); val c = cos(p.r); val s = sin(p.r)
+                for (i in 0 until m.size / Meshes.STRIDE) { val k = i * Meshes.STRIDE
+                    out[o++] = p.x + (m[k] * c + m[k + 2] * s) * p.s; out[o++] = p.y + m[k + 1] * p.s; out[o++] = p.z + (-m[k] * s + m[k + 2] * c) * p.s
+                    out[o++] = m[k + 3] * c + m[k + 5] * s; out[o++] = m[k + 4]; out[o++] = -m[k + 3] * s + m[k + 5] * c
+                    out[o++] = m[k + 6]; out[o++] = m[k + 7]; out[o++] = m[k + 8] } }
+            return out
+        }
+        return bake(list) to bake(list.filter { it.name != "tuft" && it.name != "pad" })
+    }
+
+    /** Eases the fog of war towards what the player's team can see. True if the picture changed and must be sent to the graphics chip again. */
+    fun updateFog(vis: ByteArray?, dt: Float, instant: Boolean): Boolean {
+        val k = if (instant) 1f else 1f - exp(-dt * 5f); var changed = false
+        for (i in fogNow.indices) { val to = if (vis != null) vis[i].toFloat().coerceAtMost(1f) else 1f; val v = fogNow[i]; if (v == to) continue; fogNow[i] = if (abs(to - v) > 0.004f) v + (to - v) * k else to; changed = true }
+        if (!changed) return false
+        for (i in fogMap.indices) if (fogMap[i] >= 0) fogPixels.put(i * 4, (fogNow[fogMap[i]] * 255).toInt().toByte())
+        return true
+    }
+    /** How well the player's team sees a tile right now, 0 to 1. */
+    fun seen(c: Int, r: Int) = if (c >= 0 && r >= 0 && c < w && r < h) fogNow[r * w + c] else 0f
+}
