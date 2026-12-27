@@ -80,7 +80,7 @@ class LanHost(private val name: String, port: Int = Net.PORT, private val announ
         try {
             c.socket.tcpNoDelay = true; val r = BufferedReader(InputStreamReader(c.socket.getInputStream(), Charsets.UTF_8))
             while (!closed) {
-                val line = r.readLine() ?: break; if (line.length > 400_000) break
+                val line = r.readLine() ?: break; if (line.length > 2_000_000) break
                 val m = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: continue
                 if (c.id == "") { val id = (m["id"] as? JsonPrimitive)?.content?.take(32) ?: break; conns.put(id, c)?.let { old -> runCatching { old.socket.close() } }; c.id = id; peer(id, true) }
                 else msg(c.id, m)

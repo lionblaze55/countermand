@@ -19,6 +19,10 @@ import io.github.lionblaze55.countermand.core.net.LanHost
 import io.github.lionblaze55.countermand.core.net.LanScan
 import io.github.lionblaze55.countermand.core.net.Net
 import io.github.lionblaze55.countermand.core.net.Session
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import io.github.lionblaze55.countermand.core.sim.*
 import kotlin.math.PI
 import kotlin.math.abs
@@ -47,7 +51,12 @@ data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Bo
           /** Set while the map editor is open; everything else is then empty. */
           val edit: EditHud? = null,
           /** The multiplayer room, while this device is in one; and the hosts heard on the local network while looking for one. */
-          val net: NetHud? = null, val found: List<Pair<String, String>> = emptyList())
+          val net: NetHud? = null, val found: List<Pair<String, String>> = emptyList(),
+          /** The last multiplayer battle this device was in, if it may still be going: something to rejoin. */
+          val last: NetLast? = null)
+
+/** A multiplayer battle to go back to: how it was reached, the code or address, and whether this device was its host. */
+data class NetLast(val kind: String, val info: String, val host: Boolean)
 
 /** A base in a multiplayer lobby. [kind]: "open", "human", "ai" or "closed". */
 data class NetSlot(val kind: String, val name: String, val team: Int, val level: String, val mine: Boolean, val ready: Boolean)
@@ -151,16 +160,46 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     /** Opens a room for others to join: by a code over the internet ("code"), or on the local network ("lan"). */
     fun hostRoom(kind: String, name: String) { leaveNet(); val id = Net.newId(); attach(Session(if (kind == "lan") LanHost(name) else CodeRoom(Net.makeCode(), true, id), id, name)) }
     /** Joins a room: [where] is its code, or the host's address on the local network. */
-    fun joinRoom(kind: String, name: String, where: String) { leaveNet(); val id = Net.newId(); attach(Session(if (kind == "lan") LanGuest(where, id) else CodeRoom(Net.cleanCode(where), false, id), id, name)) }
+    fun joinRoom(kind: String, name: String, where: String, id: String = Net.newId()) { leaveNet(); attach(Session(if (kind == "lan") LanGuest(where, id) else CodeRoom(Net.cleanCode(where), false, id), id, name)) }
+
+    // the last multiplayer battle is written down while it runs, so that after the game is closed by mistake it can be gone back to
+    private var roomFile: java.io.File? = null
+    private var lastRoom: JsonObject? = null
+    /** Says where the note about the last multiplayer battle is kept. */
+    fun netStore(file: java.io.File) { roomFile = file; lastRoom = runCatching { Json.parseToJsonElement(file.readText()) as JsonObject }.getOrNull() }
+    private fun remember() { val n = net ?: return; if (n.phase != "play" || roomFile == null) return
+        val j = buildJsonObject { put("kind", JsonPrimitive(n.room.kind)); put("info", JsonPrimitive(n.room.info)); put("id", JsonPrimitive(n.myId)); put("name", JsonPrimitive(n.name)); put("host", JsonPrimitive(n.host))
+            (n.room as? LanHost)?.let { put("port", JsonPrimitive(it.port)) }; n.snapshot()?.let { put("resume", it) } }
+        lastRoom = j; runCatching { roomFile!!.parentFile?.mkdirs(); roomFile!!.writeText(j.toString()) } }
+    private fun lastHud(): NetLast? { val j = lastRoom ?: return null
+        fun s(k: String) = (j[k] as? JsonPrimitive)?.content ?: ""
+        return NetLast(s("kind"), s("info"), s("host") == "true") }
+    /** Forgets the last multiplayer battle: the Disconnect button, and what happens when a battle ends or is left on purpose. */
+    fun forgetRoom() { lastRoom = null; runCatching { roomFile?.delete() } }
+    /** Goes back to the last multiplayer battle, if it is still going. A host opens its room again and the others rejoin it there. */
+    fun rejoin() {
+        val j = lastRoom ?: return; fun s(k: String) = (j[k] as JsonPrimitive).content
+        runCatching {
+            if (s("host") == "true") { val keep = j; leaveNet(); lastRoom = keep
+                val room = if (s("kind") == "lan") LanHost(s("name"), (j["port"] as? JsonPrimitive)?.content?.toIntOrNull() ?: Net.PORT) else CodeRoom(s("info"), true, s("id"))
+                val n = Session(room, s("id"), s("name")); attach(n); n.restore(j["resume"] as JsonObject) }
+            else { val keep = j; joinRoom(s("kind"), s("name"), s("info"), s("id")); lastRoom = keep }
+        }.onFailure { leaveNet(); forgetRoom() }
+    }
     private fun attach(s: Session) {
         net = s; netTurns.clear(); scanLan(false)
-        s.onStart = { cfg, seat -> me = seat.coerceAtLeast(0); mission = null; netTurns.clear(); begin(cfg) }
+        s.onStart = { cfg, seat -> me = seat.coerceAtLeast(0); mission = null; netTurns.clear(); begin(cfg); remember() }
+        s.onResume = { cfg, seat, turns -> // back in a battle: work it out again from its first turn, without drawing any of it
+            me = seat.coerceAtLeast(0); mission = null; netTurns.clear(); begin(cfg)
+            for (b in turns) { if (sim.s.over != null) break; sim.begin(b); var k = 0; while (k++ < sim.ticks && sim.s.over == null) sim.step(); if (sim.s.over == null) sim.end() }
+            sim.ev = ArrayList(); view.fog(sim.vis[team], 0f, true); remember() }
         s.onTurn = { b -> netTurns.add(b) }
         s.botOrders = { i -> bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i]) }
         s.alive = { sim.s.players.getOrNull(it)?.alive == true }; s.turn = { sim.s.turn }
     }
     /** Leaves the room. A host leaving ends the battle for everyone. */
-    fun leaveNet() { net?.close(); net = null; netTurns.clear(); me = 0 }
+    fun leaveNet() { val n = net; if (n != null && n.phase == "play") forgetRoom()   // leaving a battle on purpose. One that ended because the host vanished is kept, in case the host comes back
+        n?.close(); net = null; netTurns.clear(); me = 0 }
     /** Does something with the room, if there is one: the lobby's buttons use this. */
     fun net(f: (Session) -> Unit) { net?.let(f) }
     /** Starts or stops listening for hosts on the local network. */
@@ -324,6 +363,15 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         sim.s.players.forEachIndexed { i, p -> if (i != me && p.alive && sim.s.cfg.players[i].kind == "ai") bundle[i] = bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i]) }
         run(bundle)
     }
+    /** Gives up. This player's side shuts down: against bots that ends the battle, in multiplayer the others play on and this player may watch. */
+    fun resign() {
+        if (running || sim.s.over != null || edit != null || !sim.s.players[me].alive) { ui("deny"); return }
+        val quit = Orders(quit = true)
+        net?.let { n -> if (n.phase == "play") { if (n.locked) ui("deny") else { n.lock(quit); ui("lost") }; return } }
+        val bundle = HashMap<Int, Orders>(); bundle[me] = quit
+        sim.s.players.forEachIndexed { i, p -> if (i != me && p.alive && sim.s.cfg.players[i].kind == "ai") bundle[i] = bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i]) }
+        run(bundle)
+    }
     /** Plays out a turn with everyone's orders. */
     private fun run(bundle: Map<Int, Orders>) {
         sim.begin(bundle)
@@ -464,6 +512,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun frame(dt: Float) {
         time += dt
         net?.pump()
+        if (net?.refused == true && lastRoom != null) forgetRoom()   // the battle to go back to is over
         net?.let { n -> if (n.phase == "lobby") { val c = n.slots.count { it.kind == "human" }; if (c > seated) ui("ready") else if (c < seated) ui("deny"); seated = c } else seated = 0 }   // someone joined the room, or left it
         if (!running && edit == null && netTurns.isNotEmpty() && net?.phase == "play") run(netTurns.removeFirst())
         edit?.let { e -> // the editor: the whole map in view with no fog, and the stroke in progress as flat colour
@@ -487,7 +536,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
                 if (happened.any { it.k == "capping" && it.o == me }) ui("alarm")   // someone has started taking one of this player's stations
                 done++
                 if (sim.s.over != null || done >= sim.ticks) { if (sim.s.over == null) sim.end(); running = false; acc = 0f; before.clear()
-                    net?.let { if (it.phase == "play") it.turnEnded(sim.s.turn, sim.hash(), sim.s.over != null) } }
+                    net?.let { if (it.phase == "play") { it.turnEnded(sim.s.turn, sim.hash(), sim.s.over != null); if (sim.s.over != null) forgetRoom() else if (it.host) remember() } } }
             }
         }
         if (sim.byId[selected] == null) selected = 0
@@ -495,9 +544,10 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         val planning = !running && sim.s.over == null && !waiting(); val alpha = if (running) acc * Data.TPS else 1f
         if (attract) view.rig.ty += dt * 0.045f
         view.updateCam(dt)
-        view.fog(if (attract) null else sim.vis[team], dt)
+        val watching = attract || (net != null && !sim.s.players[me].alive)   // someone who is out of a multiplayer battle sees all of it
+        view.fog(if (watching) null else sim.vis[team], dt)
         view.grid = if (planning) 0.38f else 0.1f // the tile lines: there to plan by, nearly gone while the turn plays
-        view.units(sim, alpha, dt, team, attract) { before[it] }
+        view.units(sim, alpha, dt, team, watching) { before[it] }
         view.projectiles(sim, alpha, ::see)
         if (planning && !attract) marks()
         if (!attract) sim.byId[selected]?.let { e -> if (mine(e) || sim.shown(team, e)) { // the selected unit: a broken ring, and how far its weapon reaches
@@ -554,7 +604,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         val own = e != null && mine(e)
         val spec = if (planning && own) Data.SPECIALS[e!!.t] else null; val draft = plan.units[selected]; val specOn = spec != null && (aiming || draft?.special == true || draft?.strike != null)
         group.retainAll { sim.byId.containsKey(it) }; if (group.size == 1 && selected !in group) group.clear()
-        val hint = when { s.over != null -> ""; running -> ""; waiting() -> net!!.waiting().let { w -> if (w.isEmpty()) "Orders are in. The turn is about to start" else "Orders are in. Waiting for ${w.joinToString(", ")}" }
+        val hint = when { s.over != null -> ""; running -> ""; net != null && net!!.phase == "play" && !s.players[me].alive -> "You are out of this battle. You can keep watching, or leave from the menu"; waiting() -> net!!.waiting().let { w -> if (w.isEmpty()) "Orders are in. The turn is about to start" else "Orders are in. Waiting for ${w.joinToString(", ")}" }
             net?.note?.isNotEmpty() == true && net?.phase == "play" && selected == 0 && menu == "" && placing == null -> net!!.note; adding -> "Tap tiles in the order to visit them. Tap Stops again when done"; placing != null -> "Tap a marked pad for the ${Data.T.getValue(placing!!).name}"
             aiming -> "Tap a tile inside the blue outline for the orbital strike. It costs ${sim.orbitalCost(e!!)} and lands late in the turn"
             draft?.strike != null -> "Orbital strike set. The drone must survive until it lands"
@@ -567,7 +617,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             while (step < steps.size - 1 && steps[step].done(seen)) step++
             if (step != was) ui("ready") }
         val guide = if (steps.isNotEmpty() && s.over == null && !running) steps[step].text else ""
-        val result = when (s.over) { null -> ""; team -> "You won"; -1 -> "Nobody is left standing"; else -> "You lost" }
+        // against bots, a player whose headquarters is gone has lost, even if the bots have not finished with each other
+        val result = when (s.over) { null -> if (net == null && !running && !s.players[me].alive) "You lost" else ""; team -> "You won"; -1 -> "Nobody is left standing"; else -> "You lost" }
         fun n(v: Double) = if (v == Math.floor(v)) v.toInt().toString() else "%.1f".format(v)
         val sel = e?.let { val st = sim.stats(it); val w = st.w; val chips = ArrayList<Pair<String, String>>()
             chips.add("HP" to (Math.ceil(it.hp).toInt().toString() + if (st.shield > 0 || it.sh > 0) " +${Math.ceil(it.sh).toInt()}" else "")); chips.add("ARM" to n(st.armor))
@@ -579,11 +630,12 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             s.nodes.count { it.owner == me }, sim.map.name, level, plan.units.size + plan.builds.size + plan.ups.size, abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f,
             if (s.over != null) "Battle over" else if (running) "Combat" else if (waiting()) "Waiting" else "Planning", sel, s.players.mapIndexed { i, p -> Who(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.alive) }, if (planning) menu else "", Data.COLORS[s.cfg.players[me].color % Data.COLORS.size],
             spec?.name ?: "", spec != null && sim.specialReady(e!!, pending(e.id)), specOn,
-            if (s.over != null) s.players.mapIndexed { i, p -> Stat(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.built, p.kills, p.lost, p.dmg.toInt()) } else emptyList(),
+            if (result != "") s.players.mapIndexed { i, p -> Stat(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.built, p.kills, p.lost, p.dmg.toInt()) } else emptyList(),
             mission?.name ?: "", guide, if (guide != "") "${step + 1} of ${mission!!.steps.size}" else "",
             if (planning && e != null && mobile(e)) crew().size else 0, if (e != null && mobile(e)) s.ents.count { mobile(it) && it.t == e.t } else 0,
             plan.units[selected]?.p?.size ?: 0, adding, saved.map { g -> g.count { id -> sim.byId[id]?.let { mobile(it) } == true } },
-            net = netHud(), found = scan?.list()?.map { it.address to it.name } ?: emptyList())
+            net = netHud(), found = scan?.list()?.map { it.address to it.name } ?: emptyList(),
+            last = if (net == null) lastHud() else null)
     }
 
     // last, so that everything above exists before the first battle is set up

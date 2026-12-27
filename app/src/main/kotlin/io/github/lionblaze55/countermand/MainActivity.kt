@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity(), Host {
         override fun changed() { prefs.edit().putFloat("volMaster", master).putFloat("volMusic", music).putFloat("volEffects", effects).apply(); sfx.volume = master * effects }
     }
     override fun sound(name: String) = sfx.play(name, 0f, 1f)
+    override val dataDir: java.io.File get() = filesDir
     override val maps by lazy { io.github.lionblaze55.countermand.core.game.MapStore(java.io.File(filesDir, "maps")) }
     override var playerName: String get() = prefs.getString("name", null) ?: ""; set(v) { prefs.edit().putString("name", v).apply() }
     override var cleared: Int get() = prefs.getInt("cleared", 0); set(v) { prefs.edit().putInt("cleared", v).apply() }

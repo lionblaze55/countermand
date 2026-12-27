@@ -64,6 +64,8 @@ interface Host {
     /** Where there is a real keyboard and no system one that pops up (Linux): give this a function and it is handed every character typed,
      *  with '\b' for Backspace and '\n' for Enter, until it is given null. Null where the system brings up its own keyboard for a text box (Android). */
     val typing: ((((Char) -> Unit)?) -> Unit)? get() = null
+    /** A folder of the game's own to keep small things in between runs; null where there is none. */
+    val dataDir: java.io.File? get() = null
     /** Where the player's own maps are kept; null where they cannot be kept. */
     val maps: MapStore? get() = null
     /** Closes the game, where a game can close itself (a phone's own Back and Home do that there). */
@@ -102,13 +104,13 @@ interface UpdateView {
     LaunchedEffect(Unit) { while (true) { withFrameNanos { }; h = host.hud() } }
     var paused by nav::paused
     val map = remember { mutableStateOf("fords") }; val level = remember { mutableStateOf("normal") }; val rules = remember { mutableStateOf(Rules()) }
-    var tab by remember { mutableStateOf("Settings") }
+    var tab by remember { mutableStateOf("Settings") }; var sure by remember { mutableStateOf(false) }
     // behind the main menu the board turns slowly with everything in view; in a battle it is the player's
     LaunchedEffect(nav.screen) { val menu = nav.screen == "menu"; host.game { it.attract = menu } }
     val start = { val m = map.value; val l = level.value; val r = rules.value; host.game { it.newMatch(m, l, r) }; nav.panel = ""; nav.paused = false; nav.screen = "play" }
     val cleared = remember { mutableStateOf(host.cleared) }
     // the player's own maps are read once, so they are there to pick for a battle
-    remember { host.maps?.all()?.forEach(Data::register); 0 }
+    remember { host.maps?.all()?.forEach(Data::register); host.dataDir?.let { d -> host.game { it.netStore(java.io.File(d, "last-room.json")) } }; 0 }
     val openEdit = { e: MapEdit -> host.game { it.editMap(e) }; nav.panel = ""; nav.paused = false; nav.testing = false; nav.screen = "edit" }
     // leaving a battle: to the main menu, or back to the editor if the battle was a try-out of its map
     val leave = { nav.paused = false; host.game { it.leaveNet() }; if (nav.testing) { nav.testing = false; host.game { it.backToEdit() }; nav.screen = "edit" } else nav.screen = "menu" }
@@ -238,7 +240,9 @@ interface UpdateView {
             // the menu: carry on, or set up another battle
             if (paused) Dialog(footer = {
                 TextBtn(if (nav.testing) "Back to the editor" else "Main menu") { leave() }
-                TextBtn("Back to the battle", main = tab == "Settings") { paused = false }
+                // giving up takes two taps, so it cannot happen by accident
+                if (s.result == "" && s.phase == "Planning") TextBtn(if (sure) "Tap again to resign" else "Resign", sound = if (sure) "lost" else "click") { if (sure) { sure = false; paused = false; host.game { it.resign() } } else sure = true }
+                TextBtn("Back to the battle", main = tab == "Settings") { sure = false; paused = false }
                 if (tab != "Settings") TextBtn("Start new battle", main = true, sound = "execute") { start() }
             }) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

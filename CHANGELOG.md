@@ -2,6 +2,18 @@
 
 ## 3.1.1
 
+- **Rejoin.** If the game is closed in the middle of a multiplayer battle, by mistake or by a crash, Multiplayer
+  shows that battle with **Rejoin** and **Disconnect**. Rejoining works the battle out again from its first
+  turn, which takes a moment, and puts you back where it is now. A host can come back the same way; the
+  others then rejoin the host.
+- **A dropped player is waited for.** When someone's connection goes, the turn waits up to 30 seconds for them
+  to come back. After that a bot plays for them, and steps aside again if they return. A player who leaves
+  on purpose is replaced at once.
+- **Resign**, in the menu during a battle. It takes two taps. Against bots it ends the battle; in multiplayer
+  your side shuts down, the others play on, and you can watch with the whole map in view.
+- Against several bots, losing your headquarters now ends the battle as lost instead of leaving you to click
+  through the bots' turns.
+- Teams in multiplayer need not be even, which the room now says: the host can set three against one.
 - **Crackle taken out of the sound effects.** Shots and blasts began with noise that leapt from one sample to
   the next, which is heard as a click, and blasts had clicks added on purpose as falling debris. The loudest
   effects were also pushed past full volume, which flattened their peaks. Now every effect starts with a short

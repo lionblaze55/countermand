@@ -20,9 +20,13 @@ class NetTest {
     /** One player's device: a session, and the battle as that device works it out. */
     private class Device(val s: Session, seed: Int) {
         var sim: Sim? = null; val bot = Bot(Random(seed)); var mem = listOf<BotMemory>(); val hashes = ArrayList<Long>(); var turns = 0
+        /** The battle's checksum at the start of each turn, as this device saw it. */
+        val byTurn = HashMap<Int, Long>()
         init {
+            s.onResume = { cfg, _, played -> val g = Sim.create(cfg); sim = g; mem = cfg.players.map { BotMemory() }
+                for (b in played) { g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end() }; byTurn[g.s.turn] = g.hash() }
             s.onStart = { cfg, _ -> sim = Sim.create(cfg); mem = cfg.players.map { BotMemory() } }
-            s.onTurn = { b -> val g = sim!!; g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end(); hashes.add(g.hash()); turns++; s.turnEnded(g.s.turn, g.hash(), g.s.over != null) }
+            s.onTurn = { b -> val g = sim!!; g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end(); hashes.add(g.hash()); byTurn[g.s.turn] = g.hash(); turns++; s.turnEnded(g.s.turn, g.hash(), g.s.over != null) }
             s.botOrders = { i -> bot.orders(sim!!, i, sim!!.s.cfg.players[i].diff ?: "normal", mem[i]) }
             s.alive = { sim!!.s.players[it].alive }; s.turn = { sim!!.s.turn }
         }
@@ -74,6 +78,53 @@ class NetTest {
         val host = Session(h, Net.newId(), "Ann"); val ids = List(2) { Net.newId() }
         val gs = ids.mapIndexed { i, id -> Session(LanGuest("127.0.0.1:${h.port}", id), id, "Guest $i") }
         battle(host, gs)
+    }
+
+    @Test fun aDroppedPlayerIsWaitedForCanRejoinAndTheHostCanComeBackToo() {
+        fun now() = System.currentTimeMillis()
+        val h = LanHost("Host", 47920, announce = false); val hid = Net.newId(); val ids = List(2) { Net.newId() }; val at = "127.0.0.1:${h.port}"
+        val host = Session(h, hid, "Ann").also { it.grace = 2500 }
+        val all = (listOf(host) + ids.mapIndexed { i, id -> Session(LanGuest(at, id), id, "Guest $i") }).mapIndexed { i, s -> Device(s, 20 + i) }.toMutableList()
+        host.setMap("keep"); assertTrue(until(8000, all) { host.slots.count { it.kind == "human" } == 3 })
+        // uneven sides are the host's to choose: three players against one bot
+        val bot = host.slots.indexOfFirst { it.kind == "open" }; host.cycle(bot); host.cycle(bot)
+        host.slots.forEachIndexed { i, s -> while (s.team != (if (i == bot) 1 else 0)) host.team(i) }; host.setRules(Rules(len = 2.0))
+        assertTrue(until(3000, all) { all.drop(1).all { it.s.rules.len == 2.0 } }); all.drop(1).forEach { it.s.ready(true) }
+        assertTrue("three against one should be allowed: '${host.canStart()}'", until(3000, all) { host.canStart() == "" }); assertEquals(listOf(3, 1), host.slots.groupBy { it.team }.values.map { it.size })
+        host.start(); assertTrue(until(5000, all) { all.all { it.sim != null } })
+        fun play(who: List<Device>, n: Int, ms: Long = 20_000) { val to = who.minOf { it.turns } + n; val end = now() + ms; while (now() < end && who.minOf { it.turns } < to && who[0].sim!!.s.over == null) { who.forEach { it.act() }; Thread.sleep(2) }
+            assertTrue("the battle stalled", who.minOf { it.turns } >= to || who[0].sim!!.s.over != null) }
+        fun agree(who: List<Device>) { for (d in who) for ((t, hash) in d.byTurn) who[0].byTurn[t]?.let { assertEquals("turn $t differs between devices", it, hash) } }
+        play(all, 3); agree(all)
+
+        // a guest's connection drops with no goodbye. The host waits for them: the turn does not go on without their orders
+        all[2].s.room.close(); val here = all.take(2)
+        assertTrue("the host did not notice: '${host.note}'", until(5000, here) { "lost the connection" in host.note })
+        var end = now() + 500; while (now() < end) { here.forEach { it.act() }; Thread.sleep(2) }
+        val stuck = all[0].turns; end = now() + 500; while (now() < end) { here.forEach { it.act() }; Thread.sleep(2) }
+        assertEquals("the turn should wait for the player who dropped out", stuck, all[0].turns)
+        // they are back in time, on a new connection: their device works the battle out again and lands on the same state
+        val back = Device(Session(LanGuest(at, ids[1]), ids[1], "Guest 1"), 30); all[2] = back
+        assertTrue("the rejoining player was not let back in: '${host.note}' ${back.s.phase} '${back.s.note}'", until(8000, all) { back.sim != null && "is back" in host.note })
+        assertEquals(all[0].sim!!.s.turn, back.sim!!.s.turn); assertEquals("the rejoined device sees a different battle", all[0].sim!!.hash(), back.sim!!.hash())
+        play(all, 3); agree(all)
+
+        // they drop again and stay away: after the wait a bot plays for them and the battle goes on
+        back.s.room.close(); end = now() + 9000; while (now() < end && "did not come back" !in host.note) { here.forEach { it.act() }; Thread.sleep(2) }
+        assertTrue("no bot took over: '${host.note}'", "did not come back" in host.note); play(here, 2); agree(here)
+
+        // the host's game is closed and opened again. It picks the battle up from what it kept, and a guest rejoins it there
+        val kept = kotlinx.serialization.json.Json.parseToJsonElement(host.snapshot()!!.toString()) as kotlinx.serialization.json.JsonObject
+        val turnWas = all[0].sim!!.s.turn; val hashWas = all[0].sim!!.hash()
+        h.close(); assertTrue("the guest should see the host go", until(5000, listOf(all[1])) { all[1].s.phase == "closed" })
+        val h2 = LanHost("Host", h.port, announce = false); val host2 = Device(Session(h2, hid, "Ann").also { it.grace = 2500 }, 40); host2.s.restore(kept)
+        assertEquals(turnWas, host2.sim!!.s.turn); assertEquals("the host came back to a different battle", hashWas, host2.sim!!.hash())
+        val g = Device(Session(LanGuest("127.0.0.1:${h2.port}", ids[0]), ids[0], "Guest 0"), 41)
+        assertTrue("the guest could not rejoin the host that came back: ${g.s.phase} '${g.s.note}'", until(8000, listOf(host2, g)) { g.sim != null })
+        assertEquals(host2.sim!!.hash(), g.sim!!.hash())
+        play(listOf(host2, g), 3); agree(listOf(host2, g))
+        println("dropped, waited for, rejoined, replaced by a bot, and the host came back: turn ${host2.sim!!.s.turn}, checksums equal throughout")
+        host2.s.close(); g.s.close()
     }
 
     @Test fun aRoomCodeWorksThroughTwoRelaysAtOnceAndCarriesAMapFromTheEditor() {

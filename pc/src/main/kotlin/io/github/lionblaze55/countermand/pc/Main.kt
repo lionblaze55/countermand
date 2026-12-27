@@ -91,6 +91,7 @@ fun main() {
             override fun changed() { prefs.putFloat("volMaster", master); prefs.putFloat("volMusic", music); prefs.putFloat("volEffects", effects); sound.effectsVolume = master * effects; sound.musicVolume = master * music }
         }
         override fun sound(name: String) = sound.play(name, 0f, 1f)
+        override val dataDir = java.io.File(System.getProperty("user.home"), ".local/share/countermand")
         override val maps = io.github.lionblaze55.countermand.core.game.MapStore(java.io.File(System.getProperty("user.home"), ".local/share/countermand/maps"))
         override var playerName: String get() = prefs.get("name", ""); set(v) { prefs.put("name", v) }
         override val typing: ((((Char) -> Unit)?) -> Unit) = { typed = it }

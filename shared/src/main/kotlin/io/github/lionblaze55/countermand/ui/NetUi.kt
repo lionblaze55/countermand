@@ -1,6 +1,7 @@
 package io.github.lionblaze55.countermand.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,6 +41,12 @@ import io.github.lionblaze55.countermand.core.sim.Rules
             Typing("Address", typed); Txt("It is at the top of the host\'s room, like 192.168.1.20", 13f, Look.Dim); Keys(typed, 15, KeyRows.ADDRESS) { typed = it } }
         else -> Dialog(600, footer = { TextBtn("Back") { close() } }) {
             Txt("Multiplayer", 22f, bold = true)
+            // the battle this device was in when the game was last closed, if it was not left on purpose
+            hud?.last?.let { l -> Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).border(1.dp, LocalAccent.current, Look.small).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Txt("Your last battle may still be going", 15.5f, bold = true, lines = 1)
+                    Txt((if (l.kind == "code") "Room ${l.info.chunked(3).joinToString(" ")}" else if (l.host) "On this network" else "On this network, at ${l.info}") + (if (l.host) ". You were the host: the others rejoin once you are back." else "."), 12.5f, Look.Dim) }
+                TextBtn("Disconnect", minHeight = 42.dp) { host.game { it.forgetRoom() } }
+                TextBtn("Rejoin", main = true, minHeight = 42.dp, sound = "execute") { host.game { it.rejoin() } } } }
             Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Txt("Your name", 12.5f, Look.Dim); Txt(name, 16f, bold = true, lines = 1) }; TextBtn("Change", minHeight = 42.dp) { typed = name; view = "name" } }
             Section("Over the internet")
@@ -79,7 +86,7 @@ import io.github.lionblaze55.countermand.core.sim.Rules
             "Rules" -> RulesTab(rules)
             else -> {
                 if (room.slots.isEmpty()) Txt("Waiting for the host to answer.", 14f, Look.Dim)
-                else Txt("${room.mapName}, ${room.rules.len.toInt()} s turns, ${room.rules.start} energy to start. " + (if (room.host) "Bases with the same team number fight together." else "Tap Ready when it looks right: the host can start once everyone is ready."), 13f, Look.Dim)
+                else Txt("${room.mapName}, ${room.rules.len.toInt()} s turns, ${room.rules.start} energy to start. " + (if (room.host) "Bases with the same team number fight together, and the sides need not be even." else "Tap Ready when it looks right: the host can start once everyone is ready."), 13f, Look.Dim)
                 room.slots.forEachIndexed { i, s ->
                     Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).clip(Look.small).background(Color(0xFF000000 or Data.COLORS[i % Data.COLORS.size].toLong()).copy(alpha = if (s.kind == "human" || s.kind == "ai") 1f else 0.25f)))

@@ -138,8 +138,17 @@ In the room, the host picks the map and the rules, puts bots on empty bases or c
 teams: bases with the same team number fight together. Everyone else taps **Ready**. When all are ready the
 host taps **Play**. If the host changes something, Ready has to be given again.
 
-In the battle, **Execute turn** sends your orders. The turn starts when everyone's are in. A player who
-drops out is played by a bot. If the host leaves, the battle ends.
+Teams need not be even: the host can set three against one.
+
+In the battle, **Execute turn** sends your orders. The turn starts when everyone's are in.
+
+- **If someone's connection drops,** the turn waits up to 30 seconds for them. After that a bot plays for them
+  until they are back. Someone who leaves on purpose is replaced at once.
+- **If your game closes by mistake,** open it again and go to **Multiplayer**: your last battle is shown with
+  **Rejoin** and **Disconnect**. Rejoin puts you back in it. This works for the host too; the others then
+  rejoin the host the same way.
+- **Resign** is in the menu (top right). Your side shuts down, the others play on, and you can watch.
+  Against bots, resigning ends the battle.
 
 ## Map editor
 
