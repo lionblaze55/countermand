@@ -63,10 +63,11 @@ fun main(args: Array<String>) {
         override val volumes = object : io.github.lionblaze55.countermand.ui.Volumes { override var master = 1f; override var music = 0.6f; override var effects = 0.8f; override fun changed() {} }
         override fun sound(name: String) {}
         override var cleared = 0
+        override val maps = io.github.lionblaze55.countermand.core.game.MapStore(java.nio.file.Files.createTempDirectory("countermand-maps").toFile())
         override fun picture(kind: String): ImageBitmap? = pictures[kind] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures[kind] = it } }
     }
     fun overlay(paused: Boolean, menu: String? = null): BufferedImage {
-        val nav = io.github.lionblaze55.countermand.ui.Nav(if (menu != null) "menu" else "play").also { it.paused = paused; it.panel = menu ?: "" }
+        val nav = io.github.lionblaze55.countermand.ui.Nav(if (menu == "edit") "edit" else if (menu != null) "menu" else "play").also { it.paused = paused; it.panel = if (menu == "edit") "" else menu ?: "" }
         val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { GameUi(host, nav) }
         var t = 0L; repeat(12) { OnThisThread.runWaiting(); scene.render(t).close(); t += 16_000_000 }
         val png = scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes; scene.close()
@@ -149,4 +150,15 @@ fun main(args: Array<String>) {
     game.build(); game.choose("factory"); val spot = game.sim.map.zone.entries.first { it.value == ("hq" to 0) }.key; tapTile(spot % game.sim.w, spot / game.sim.w)
     check(game.hud.guideAt.startsWith("2 of")) { "planning a factory did not move the guide on: '${game.hud.guideAt}' ${game.hud.hint}" }; shot("14-mission-step-2")
     println("mission guide: ok")
+    // the map editor: paint a wall of cliff with one stroke, see the problem it causes, take it back, save
+    val draft = io.github.lionblaze55.countermand.core.game.MapEdit.blank("My map", "desert", 21, 15); game.editMap(draft); frames(20); shot("15-editor", menu = "edit")
+    check(game.hud.edit?.problems?.isEmpty() == true) { "a blank map should be playable: ${game.hud.edit?.problems}" }
+    game.editBrush('#'); val a = game.view.project(wx(Hex.planeX(10, 0)), 0f, wx(Hex.planeY(0))); val b = game.view.project(wx(Hex.planeX(10, 14)), 0f, wx(Hex.planeY(14)))
+    game.pointerDown(1, a[0], a[1]); for (i in 1..60) game.pointerMove(1, a[0] + (b[0] - a[0]) * i / 60f, a[1] + (b[1] - a[1]) * i / 60f); frames(1); shot("16-editor-painting", menu = "edit"); game.pointerUp(1, b[0], b[1]); frames(2)
+    check(game.hud.edit!!.problems.any { "cannot get" in it }) { "a wall across the map should cut the bases off: ${game.hud.edit!!.problems} ${draft.count('#')}" }; shot("17-editor-wall", menu = "edit")
+    game.editUndo(); frames(2); check(game.hud.edit!!.problems.isEmpty() && draft.count('#') == 0) { "undo did not take the wall back" }
+    game.editBrush('t'); tapTile(8, 5); frames(2); check(draft.at(8, 5) == 't') { "a tap did not paint trees" }
+    io.github.lionblaze55.countermand.core.data.Data.register(host.maps.save(draft)); shot("18-editor-list", menu = "editor")
+    game.newMatch("u_edit", "easy"); frames(10); check(game.hud.edit == null && game.hud.energy > 0) { "trying the map out did not start a battle" }; turn(); game.backToEdit(); frames(2); check(game.hud.edit != null) { "did not get back to the editor" }
+    game.closeEdit(); frames(2); println("map editor: ok")
 }

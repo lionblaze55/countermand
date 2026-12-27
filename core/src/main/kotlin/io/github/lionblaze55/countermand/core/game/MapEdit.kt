@@ -1,0 +1,98 @@
+package io.github.lionblaze55.countermand.core.game
+
+import io.github.lionblaze55.countermand.core.data.GameMap
+import io.github.lionblaze55.countermand.core.data.MapText
+import io.github.lionblaze55.countermand.core.sim.Hex
+import java.io.File
+
+/** One thing the editor can paint: the character it writes into the map's text, and what to call it. */
+class Brush(val ch: Char, val name: String)
+
+/**
+ * A map being made or changed. It is kept as text, one character a tile (see [MapText]), and every change goes
+ * through [paint], so there is one place that knows the rules: at most six bases, teleporters in pairs, and
+ * nothing painted over by accident that cannot be taken back with [undo].
+ */
+class MapEdit(var name: String, var theme: String, rows: List<String>) {
+    val h = rows.size; val w = rows.maxOf { it.length }
+    private val cells = CharArray(w * h) { rows[it / w].getOrElse(it % w) { ' ' } }
+    private val history = ArrayList<CharArray>()
+    /** What a tap paints. '?' is the hand: it paints nothing, so one finger moves the view. */
+    var brush = '?'
+    var changed = false; private set
+
+    companion object {
+        val BRUSHES = listOf(Brush('?', "Look"), Brush('.', "Ground"), Brush('#', "Cliff"), Brush('~', "Water"), Brush('t', "Trees"), Brush('c', "Cover"), Brush('o', "Pad"),
+            Brush('H', "Base"), Brush('N', "Station"), Brush('T', "Gate"), Brush(' ', "Off map"))
+        val THEMES = listOf("jungle", "desert", "ice", "lava", "station")
+        val SIZES = listOf(Triple("Small", 15, 11), Triple("Medium", 21, 15), Triple("Large", 27, 19))
+        const val MAX_BASES = 6
+        /** An empty map: open ground with a base at either end. */
+        fun blank(name: String, theme: String, w: Int, h: Int): MapEdit {
+            val rows = MutableList(h) { ".".repeat(w) }.map { it.toCharArray() }; val y = h / 2
+            rows[y][2] = 'H'; rows[y][w - 3] = 'H'; rows[y][w / 2] = 'N'
+            return MapEdit(name, theme, rows.map { String(it) })
+        }
+        /** A copy of a map to change: a built-in one, or one of the player's own. */
+        fun from(m: GameMap, name: String = m.name) = MapEdit(name, m.theme, MapText.format(m))
+    }
+
+    fun at(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) cells[y * w + x] else ' '
+    fun rows() = (0 until h).map { y -> String(cells, y * w, w) }
+    fun text() = MapText.write(name, theme, rows())
+    fun map(id: String = "u_edit"): GameMap = MapText.parse(id, name, theme, rows())
+    fun count(ch: Char) = cells.count { it == ch }
+    fun bases() = cells.count { MapText.isBase(it) }
+    val canUndo get() = history.isNotEmpty()
+
+    /** Call before a stroke (a tap, or a finger dragged over several tiles), so that undo takes back the whole stroke. */
+    fun stroke() { history.add(cells.copyOf()); if (history.size > 80) history.removeAt(0) }
+    fun undo(): Boolean { if (history.isEmpty()) return false; history.removeAt(history.size - 1).copyInto(cells); changed = true; return true }
+
+    /** Paints one tile with the brush. False if nothing changed (same as before, off the board, or not allowed). */
+    fun paint(x: Int, y: Int): Boolean {
+        if (x !in 0 until w || y !in 0 until h || brush == '?') return false
+        val k = y * w + x; val was = cells[k]
+        val put = when (brush) {
+            'H' -> if (MapText.isBase(was) || bases() >= MAX_BASES) return false else 'H'
+            'T' -> { // the other end of a gate that has only one, or else a new gate
+                if (was in '1'..'9') return false
+                ('1'..'9').firstOrNull { count(it) == 1 } ?: ('1'..'9').firstOrNull { count(it) == 0 } ?: return false }
+            else -> brush
+        }
+        if (put == was) return false
+        cells[k] = put; changed = true
+        // a gate that lost one end loses the other too: half a gate goes nowhere
+        if (was in '1'..'9' && count(was) == 1 && put !in '1'..'9') cells[cells.indexOf(was)] = '.'
+        return true
+    }
+    fun saved() { changed = false }
+
+    /** What stops this map from being played, in plain words. Empty when it is ready. */
+    fun problems(): List<String> {
+        val out = ArrayList<String>(); val bases = cells.indices.filter { MapText.isBase(cells[it]) }
+        if (bases.size < 2) out.add("A map needs at least two bases")
+        for (d in '1'..'9') if (count(d) == 1) out.add("A gate has only one end: place its other end")
+        fun walk(k: Int) = cells[k] != ' ' && cells[k] != '#' && cells[k] != '~'
+        if (bases.size >= 2) { // every base must be able to drive to every other
+            val seen = HashSet<Int>(); val todo = ArrayDeque(listOf(bases[0])); seen.add(bases[0])
+            while (todo.isNotEmpty()) { val k = todo.removeFirst(); val next = Hex.around(k % w, k / w).filter { it[0] in 0 until w && it[1] in 0 until h }.map { it[1] * w + it[0] }.toMutableList()
+                if (cells[k] in '1'..'9') cells.indices.firstOrNull { it != k && cells[it] == cells[k] }?.let { next.add(it) }
+                for (n in next) if (walk(n) && seen.add(n)) todo.add(n) }
+            if (bases.any { it !in seen }) out.add("Ground vehicles cannot get from one base to another")
+            for (i in bases.indices) for (j in i + 1 until bases.size) if (Hex.dist(bases[i] % w, bases[i] / w, bases[j] % w, bases[j] / w) < 5) { out.add("Two bases are closer than five tiles"); break }
+        }
+        return out.distinct()
+    }
+}
+
+/** Where the player's own maps are kept: one text file each. */
+class MapStore(private val dir: File) {
+    private fun file(name: String) = File(dir, name.lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("").trim('-').ifEmpty { "map" } + ".map")
+    /** Every saved map, read and ready, by name. Files that are not maps are skipped. */
+    fun all(): List<GameMap> = (dir.listFiles { f -> f.name.endsWith(".map") } ?: emptyArray()).sortedBy { it.name }.mapNotNull { f -> runCatching { MapText.read("u_" + f.name.removeSuffix(".map"), f.readText()) }.getOrNull() }
+    fun save(e: MapEdit): GameMap { dir.mkdirs(); val f = file(e.name); f.writeText(e.text()); e.saved(); return MapText.read("u_" + f.name.removeSuffix(".map"), f.readText())!! }
+    fun delete(m: GameMap) { File(dir, m.id.removePrefix("u_") + ".map").delete() }
+    /** A name no saved map has yet: "My map", "My map 2", ... */
+    fun freeName(base: String = "My map"): String { val taken = all().map { it.name.lowercase() }.toSet(); if (base.lowercase() !in taken) return base; var n = 2; while ("$base $n".lowercase() in taken) n++; return "$base $n" }
+}

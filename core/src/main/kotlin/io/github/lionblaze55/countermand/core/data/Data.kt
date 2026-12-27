@@ -71,6 +71,14 @@ object Data {
     }
     /** Every map there is: the ones for ordinary battles and the campaign's own. */
     val MAPS: Map<String, GameMap> = BATTLE_MAPS + MapText.CAMPAIGN.associateBy { it.id }
+    /** Maps made in the editor, or sent by the host of a multiplayer battle. Their ids start with "u_". */
+    private val own = java.util.concurrent.ConcurrentHashMap<String, GameMap>()
+    fun register(m: GameMap) { own[m.id] = m }
+    fun forget(id: String) { own.remove(id) }
+    /** The player's own maps that are ready to play on, by name. The map being edited ("u_edit") is not one of them. */
+    fun ownMaps(): List<GameMap> = own.values.filter { it.id != "u_edit" && !it.id.startsWith("u_net") }.sortedBy { it.name.lowercase() }
+    /** Any map by its id. */
+    fun map(id: String): GameMap = MAPS[id] ?: own.getValue(id)
     /** Player colours as 0xRRGGBB. */
     val COLORS: List<Int> = root["COLORS"]!!.jsonArray.map { it.jsonObject["hex"]!!.jsonPrimitive.int }
     fun up(type: String, id: String): Upgrade? = UP[type]?.firstOrNull { it.id == id }

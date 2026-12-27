@@ -67,5 +67,5 @@ object Campaign {
     /** The battle a mission starts as. */
     fun cfg(m: Mission, seed: Long) = Cfg(m.map, seed, null, false, m.seats.mapIndexed { i, s -> PlayerCfg(s.name, when (s.kind) { "you" -> "human"; "idle" -> "idle"; else -> "ai" }, s.team, i, i, if (s.kind == "bot") Bot.BONUS[s.level] ?: 0.0 else 0.0, s.level) }, m.rules)
 
-    init { for (m in MISSIONS) check(m.seats.size == Data.MAPS.getValue(m.map).starts.size) { "${m.id}: ${m.seats.size} seats for a map with ${Data.MAPS.getValue(m.map).starts.size} bases" } }
+    init { for (m in MISSIONS) check(m.seats.size == Data.map(m.map).starts.size) { "${m.id}: ${m.seats.size} seats for a map with ${Data.map(m.map).starts.size} bases" } }
 }

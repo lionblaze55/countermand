@@ -1,0 +1,113 @@
+package io.github.lionblaze55.countermand.core
+
+import io.github.lionblaze55.countermand.core.ai.Bot
+import io.github.lionblaze55.countermand.core.ai.BotMemory
+import io.github.lionblaze55.countermand.core.data.Data
+import io.github.lionblaze55.countermand.core.game.MapEdit
+import io.github.lionblaze55.countermand.core.net.*
+import io.github.lionblaze55.countermand.core.sim.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.DataInputStream
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
+import kotlin.random.Random
+
+class NetTest {
+    /** One player's device: a session, and the battle as that device works it out. */
+    private class Device(val s: Session, seed: Int) {
+        var sim: Sim? = null; val bot = Bot(Random(seed)); var mem = listOf<BotMemory>(); val hashes = ArrayList<Long>(); var turns = 0
+        init {
+            s.onStart = { cfg, _ -> sim = Sim.create(cfg); mem = cfg.players.map { BotMemory() } }
+            s.onTurn = { b -> val g = sim!!; g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end(); hashes.add(g.hash()); turns++; s.turnEnded(g.s.turn, g.hash(), g.s.over != null) }
+            s.botOrders = { i -> bot.orders(sim!!, i, sim!!.s.cfg.players[i].diff ?: "normal", mem[i]) }
+            s.alive = { sim!!.s.players[it].alive }; s.turn = { sim!!.s.turn }
+        }
+        /** Plays this device's own seat the way a person would: plans (here, with a bot's help) and locks. */
+        fun act() { s.pump(); val g = sim ?: return; if (s.phase == "play" && !s.locked && s.me >= 0 && g.s.over == null && g.s.players[s.me].alive) s.lock(bot.orders(g, s.me, "normal", mem[s.me])) }
+    }
+    private fun until(ms: Long, devices: List<Device>, f: () -> Boolean): Boolean { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { devices.forEach { it.s.pump() }; if (f()) return true; Thread.sleep(5) }; return false }
+
+    /** A lobby with a host and two guests on a four-base map, one bot, two teams; then turns until the hashes have been compared many times. */
+    private fun battle(host: Session, guests: List<Session>, map: String = "keep") {
+        val all = (listOf(host) + guests).mapIndexed { i, s -> Device(s, 10 + i) }
+        host.setMap(map)
+        val seated = until(8000, all) { host.slots.count { it.kind == "human" } == 1 + guests.size && guests.all { g -> g.slots.any { it.id == g.myId } } }
+        assertTrue("guests did not get a seat: host ${host.slots.map { it.kind }} '${host.note}', guests ${guests.map { it.phase + " " + it.room.state + " '" + it.note + "' " + it.slots.map { s -> s.kind } }}", seated)
+        val empty = host.slots.indexOfFirst { it.kind == "open" }; if (empty >= 0) { host.cycle(empty); host.cycle(empty) }   // open -> easy bot -> normal bot
+        host.teams(true); host.setRules(Rules(len = 3.0, start = 700))
+        assertEquals("", host.canStart()); assertTrue(until(3000, all) { guests.all { it.rules.start == 700 && it.slots.size == host.slots.size && it.slots.map { s -> s.team } == host.slots.map { s -> s.team } } })
+        host.start()
+        assertTrue("the battle did not start everywhere", until(5000, all) { all.all { it.sim != null } })
+        assertEquals("every device should know its own seat", listOf(0, 1, 2), all.map { it.s.me }.sorted())
+        val end = System.currentTimeMillis() + 40_000
+        while (System.currentTimeMillis() < end && all.minOf { it.turns } < 12 && all[0].sim!!.s.over == null) { all.forEach { it.act() }; Thread.sleep(2) }
+        val n = all.minOf { it.turns }; assertTrue("only $n turns were played", n >= 12 || all[0].sim!!.s.over != null)
+        for (d in all) assertEquals("the devices disagree about the battle", all[0].hashes.take(n), d.hashes.take(n))
+        assertEquals("nobody should have been called out of step", "", host.note)
+        println("$map over ${host.room.kind}: $n turns on ${all.size} devices, checksums equal every turn (${all[0].sim!!.s.cfg.players.size} players, 3.0 s turns)")
+        // a guest leaves: the host is told, and a bot plays on for them
+        val leaver = all.last(); leaver.s.close()
+        assertTrue("the host did not notice a player leaving: '${host.note}'", until(30_000, all.dropLast(1)) { "left" in host.note })
+        val before = all[0].turns; val stay = all.dropLast(1); val t2 = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < t2 && all[0].turns < before + 3 && all[0].sim!!.s.over == null) { stay.forEach { it.act() }; Thread.sleep(2) }
+        assertTrue("the battle stalled after a player left", all[0].turns >= before + 3 || all[0].sim!!.s.over != null)
+        stay.forEach { it.s.close() }
+    }
+
+    @Test fun ordersSurviveTheTrip() {
+        val o = Orders(listOf(3 to "gun"), listOf(Triple("laser", 4, 5)), mapOf(7 to UnitOrder(p = listOf(intArrayOf(1, 2), intArrayOf(3, 4)), special = true), 9 to UnitOrder(t = 12, make = "tank", strike = intArrayOf(5, 6))), false)
+        val b = Wire.orders(kotlinx.serialization.json.Json.parseToJsonElement(Wire.orders(o).toString()) as kotlinx.serialization.json.JsonObject)
+        assertEquals(o.ups, b.ups); assertEquals(o.builds, b.builds); assertEquals(listOf(1, 2, 3, 4), b.units[7]!!.p!!.flatMap { it.toList() }); assertTrue(b.units[7]!!.special)
+        assertEquals(12, b.units[9]!!.t); assertEquals("tank", b.units[9]!!.make); assertEquals(listOf(5, 6), b.units[9]!!.strike!!.toList()); assertEquals(null, b.units[9]!!.p)
+        val c = Cfg("gulch", 99, null, false, listOf(PlayerCfg("A", "human", 0, 0, 0), PlayerCfg("B", "ai", 1, 1, 1, -0.15, "normal")), Rules(len = 8.0, orbital = false))
+        val d = Wire.cfg(Wire.cfg(c)); assertEquals(c.rules, d.rules); assertEquals(99L, d.seed); assertEquals(listOf("A", "B"), d.players.map { it.name }); assertEquals("normal", d.players[1].diff); assertEquals(-0.15, d.players[1].bonus, 0.0)
+    }
+
+    @Test fun threeDevicesOnTheLocalNetworkSeeTheSameBattle() {
+        val h = LanHost("Host", 47900, announce = false); assertEquals("online", h.state)
+        val host = Session(h, Net.newId(), "Ann"); val ids = List(2) { Net.newId() }
+        val gs = ids.mapIndexed { i, id -> Session(LanGuest("127.0.0.1:${h.port}", id), id, "Guest $i") }
+        battle(host, gs)
+    }
+
+    @Test fun aRoomCodeWorksThroughTwoRelaysAtOnceAndCarriesAMapFromTheEditor() {
+        val brokers = List(2) { Broker() }; val relays = brokers.map { Relay("127.0.0.1", it.port, tls = false) }
+        val code = Net.makeCode(); assertEquals(6, code.length); assertEquals(code, Net.cleanCode(code.lowercase().chunked(3).joinToString("-")))
+        // the host plays on a map of their own, which the guests have never seen
+        val e = MapEdit.blank("Net test", "lava", 21, 15); e.brush = 'H'; e.stroke(); e.paint(10, 2); e.paint(10, 12); val own = e.map("u_host-map"); Data.register(own)
+        val ids = List(3) { Net.newId() }
+        val host = Session(CodeRoom(code, true, ids[0], relays), ids[0], "Ann")
+        val guests = (1..2).map { Session(CodeRoom(code, false, ids[it], relays), ids[it], "Guest $it") }
+        battle(host, guests, own.id)
+        assertEquals("the guests should have been sent the map", "Net test", Data.map("u_net").name)
+        // someone with the wrong code hears nothing
+        val stray = Session(CodeRoom(Net.makeCode(), false, Net.newId(), relays), Net.newId(), "Stray"); val t = System.currentTimeMillis() + 2500
+        while (System.currentTimeMillis() < t) { stray.pump(); Thread.sleep(20) }; assertTrue(stray.slots.isEmpty()); stray.close()
+        brokers.forEach { it.close() }; Data.forget(own.id); Data.forget("u_net")
+    }
+
+    /** The least an MQTT relay does: lets clients subscribe to topics and passes every published message on to the subscribers. */
+    private class Broker {
+        private val server = ServerSocket(0); val port: Int = server.localPort
+        private class Client(val socket: Socket) { val topics = HashSet<String>() }
+        private val clients = CopyOnWriteArrayList<Client>()
+        init { thread(isDaemon = true) { while (true) { val s = runCatching { server.accept() }.getOrNull() ?: break; thread(isDaemon = true) { serve(Client(s)) } } } }
+        private fun write(c: Client, bytes: ByteArray) = runCatching { synchronized(c) { c.socket.getOutputStream().write(bytes); c.socket.getOutputStream().flush() } }
+        private fun serve(c: Client) { clients.add(c); try { val inp = DataInputStream(c.socket.getInputStream())
+            while (true) { val first = inp.readUnsignedByte(); var n = 0; var m = 1; var b: Int; do { b = inp.readUnsignedByte(); n += (b and 127) * m; m *= 128 } while (b and 128 != 0)
+                val d = ByteArray(n); inp.readFully(d)
+                when (first shr 4) {
+                    1 -> write(c, byteArrayOf(0x20, 2, 0, 0))
+                    8 -> { val tl = ((d[2].toInt() and 255) shl 8) or (d[3].toInt() and 255); c.topics.add(String(d, 4, tl)); write(c, byteArrayOf(0x90.toByte(), 3, d[0], d[1], 0)) }
+                    3 -> { val tl = ((d[0].toInt() and 255) shl 8) or (d[1].toInt() and 255); val topic = String(d, 2, tl); val head = java.io.ByteArrayOutputStream(); head.write(0x30); var k = n; do { var x = k % 128; k /= 128; if (k > 0) x = x or 128; head.write(x) } while (k > 0)
+                        for (o in clients) if (topic in o.topics) write(o, head.toByteArray() + d) }
+                    12 -> write(c, byteArrayOf(0xd0.toByte(), 0))
+                    14 -> return
+                } } } catch (_: Exception) { } finally { clients.remove(c); runCatching { c.socket.close() } } }
+        fun close() { runCatching { server.close() }; clients.forEach { runCatching { it.socket.close() } } }
+    }
+}

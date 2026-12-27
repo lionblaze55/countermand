@@ -20,7 +20,7 @@ import kotlin.math.sqrt
  * compares checksums turn by turn; keep the two in step until the reference is retired.
  */
 class Sim(val s: State) {
-    val map: GameMap = Data.MAPS.getValue(s.cfg.map)
+    val map: GameMap = Data.map(s.cfg.map)
     val w = map.w
     val h = map.h
     private val t = map.t
@@ -41,7 +41,7 @@ class Sim(val s: State) {
     companion object {
         fun create(cfg: Cfg): Sim {
             val st = State(cfg, (cfg.seed and 0xffffffffL).toInt().let { if (it == 0) 1 else it })
-            val m = Data.MAPS.getValue(cfg.map)
+            val m = Data.map(cfg.map)
             cfg.players.forEach { st.players.add(Player(cfg.rules.start, true, it.team)) }
             m.nodes.forEach { st.nodes.add(Node(it[0], it[1])) }
             val sim = Sim(st)

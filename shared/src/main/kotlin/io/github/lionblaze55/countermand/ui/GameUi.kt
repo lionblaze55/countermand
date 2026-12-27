@@ -33,6 +33,8 @@ import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.Campaign
 import io.github.lionblaze55.countermand.core.game.Mission
+import io.github.lionblaze55.countermand.core.game.MapEdit
+import io.github.lionblaze55.countermand.core.game.MapStore
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.Item
@@ -57,18 +59,22 @@ interface Host {
     fun sound(name: String)
     /** How many campaign missions have been won, counted from the first: the next one is the one to play. Kept between runs. */
     var cleared: Int get() = 0; set(_) {}
+    /** Where the player's own maps are kept; null where they cannot be kept. */
+    val maps: MapStore? get() = null
     /** Closes the game, where a game can close itself (a phone's own Back and Home do that there). */
     val quit: (() -> Unit)? get() = null
 }
 
 /** Which screen is showing. The platform keeps one, so its Back button or Esc key can ask it to go back. */
 class Nav(start: String = "menu") {
-    /** "menu" (the main menu) or "play" (a battle). */
+    /** "menu" (the main menu), "play" (a battle) or "edit" (the map editor). */
     var screen by mutableStateOf(start)
     /** A panel open over the main menu: "", "bots", "settings" or "help". */
     var panel by mutableStateOf("")
     /** The pause panel, over a battle. */
     var paused by mutableStateOf(false)
+    /** The battle on screen is a try-out of the map in the editor: leaving it goes back there. */
+    var testing by mutableStateOf(false)
     /** Closes whatever is open. False if nothing was. */
     fun back(): Boolean = when { panel != "" -> { panel = ""; true }; paused -> { paused = false; true }; else -> false }
 }
@@ -94,12 +100,19 @@ interface UpdateView {
     LaunchedEffect(nav.screen) { val menu = nav.screen == "menu"; host.game { it.attract = menu } }
     val start = { val m = map.value; val l = level.value; val r = rules.value; host.game { it.newMatch(m, l, r) }; nav.panel = ""; nav.paused = false; nav.screen = "play" }
     val cleared = remember { mutableStateOf(host.cleared) }
+    // the player's own maps are read once, so they are there to pick for a battle
+    remember { host.maps?.all()?.forEach(Data::register); 0 }
+    val openEdit = { e: MapEdit -> host.game { it.editMap(e) }; nav.panel = ""; nav.paused = false; nav.testing = false; nav.screen = "edit" }
+    // leaving a battle: to the main menu, or back to the editor if the battle was a try-out of its map
+    val leave = { nav.paused = false; if (nav.testing) { nav.testing = false; host.game { it.backToEdit() }; nav.screen = "edit" } else nav.screen = "menu" }
     val play = { m: Mission -> host.game { it.newMission(m) }; nav.panel = ""; nav.paused = false; nav.screen = "play" }
     val s = h ?: return
     val up = host.updates
     CompositionLocalProvider(LocalFont provides host.font, LocalAccent provides Color(0xFF000000 or s.color.toLong()), LocalSound provides host::sound) {
         val c = LocalAccent.current; val tap = LocalTap.current
-        if (nav.screen == "menu") { MainMenu(host, nav, map, level, rules, start, cleared.value, play); UpdateDialog(host); return@CompositionLocalProvider }
+        if (nav.screen == "menu") { MainMenu(host, nav, map, level, rules, start, cleared.value, play, openEdit); UpdateDialog(host); return@CompositionLocalProvider }
+        if (nav.screen == "edit") { Box(Modifier.fillMaxSize()) { board?.invoke(); EditorHud(host, s, leave = { host.game { it.closeEdit() }; nav.screen = "menu" },
+            test = { val l = level.value; val r = rules.value; host.game { it.newMatch("u_edit", l, r) }; nav.testing = true; nav.screen = "play" }) }; return@CompositionLocalProvider }
         // a mission won opens the next one
         val won = s.result == "You won"; val at = if (s.mission != "") Campaign.MISSIONS.indexOfFirst { it.name == s.mission } else -1
         LaunchedEffect(won, at) { if (won && at >= 0 && at + 1 > cleared.value) { cleared.value = at + 1; host.cleared = at + 1 } }
@@ -203,14 +216,14 @@ interface UpdateView {
                         }
                     }
                     val next = if (won && at >= 0) Campaign.MISSIONS.getOrNull(at + 1) else null
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { TextBtn("Main menu") { nav.screen = "menu" }
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { TextBtn(if (nav.testing) "Back to the editor" else "Main menu") { leave() }
                         TextBtn("Play again", main = next == null, sound = "execute") { host.game { g -> g.mission?.let { g.newMission(it) } ?: g.newMatch() } }
                         if (next != null) TextBtn("Next: ${next.name}", main = true, sound = "execute") { play(next) } }
                 }
             }
             // the menu: carry on, or set up another battle
             if (paused) Dialog(footer = {
-                TextBtn("Main menu") { paused = false; nav.screen = "menu" }
+                TextBtn(if (nav.testing) "Back to the editor" else "Main menu") { leave() }
                 TextBtn("Back to the battle", main = tab == "Settings") { paused = false }
                 if (tab != "Settings") TextBtn("Start new battle", main = true, sound = "execute") { start() }
             }) {
@@ -226,14 +239,14 @@ interface UpdateView {
 }
 
 /** The main menu: the game's name and a button for everything, down the left over the turning board. */
-@Composable private fun MainMenu(host: Host, nav: Nav, map: MutableState<String>, level: MutableState<String>, rules: MutableState<Rules>, start: () -> Unit, cleared: Int, play: (Mission) -> Unit) {
+@Composable private fun MainMenu(host: Host, nav: Nav, map: MutableState<String>, level: MutableState<String>, rules: MutableState<Rules>, start: () -> Unit, cleared: Int, play: (Mission) -> Unit, openEdit: (MapEdit) -> Unit) {
     var tab by remember { mutableStateOf("Battle") }
     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF0060A0F), 0.36f to Color(0xBD060A0F), 0.68f to Color(0x00060A0F)))) {
         Column(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 22.dp, top = 14.dp, bottom = 12.dp).width(340.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             Txt("Countermand", 40f, bold = true, lineHeight = 1.05f, modifier = Modifier.padding(bottom = 6.dp))
             MenuBtn("Play against bots", "", main = true, modifier = Modifier.fillMaxWidth()) { nav.panel = "bots" }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Campaign", if (cleared >= Campaign.MISSIONS.size) "all ${Campaign.MISSIONS.size} missions won" else "mission ${cleared + 1} of ${Campaign.MISSIONS.size}", modifier = Modifier.weight(1f)) { nav.panel = "campaign" }; MenuBtn("Multiplayer", "not built yet", enabled = false, modifier = Modifier.weight(1f)) {} }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Map editor", "not built yet", enabled = false, modifier = Modifier.weight(1f)) {}; MenuBtn("How to play", "", modifier = Modifier.weight(1f)) { nav.panel = "help" } }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Map editor", "", modifier = Modifier.weight(1f)) { nav.panel = "editor" }; MenuBtn("How to play", "", modifier = Modifier.weight(1f)) { nav.panel = "help" } }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MenuBtn("Settings", "", modifier = Modifier.weight(1f)) { nav.panel = "settings" }; host.quit?.let { q -> MenuBtn("Quit", "", modifier = Modifier.weight(1f)) { q() } } }
             Txt("version ${host.version}", 12.5f, Color(0xFF7B8EA0), modifier = Modifier.padding(top = 4.dp))
         }
@@ -255,6 +268,7 @@ interface UpdateView {
                     if (open) TextBtn(if (i < cleared) "Again" else "Play", main = i == cleared, minHeight = 44.dp, sound = "execute") { play(m) }
                 } }
         }
+        "editor" -> EditorList(host, { nav.panel = "" }, openEdit)
         "settings" -> Dialog(560, footer = { TextBtn("Done", main = true) { nav.panel = "" } }) { Txt("Settings", 22f, bold = true); SettingsTab(host) }
         "help" -> Dialog(620, footer = { TextBtn("Done", main = true) { nav.panel = "" } }) {
             Txt("How to play", 22f, bold = true)
@@ -281,7 +295,7 @@ interface UpdateView {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun BattleTab(map: MutableState<String>, level: MutableState<String>) {
     Section("Map")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (m in Data.BATTLE_MAPS.values) Pick(m.name, if (m.starts.size == 2) "2 sides" else "${m.starts.size} sides", map.value == m.id) { map.value = m.id } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (m in Data.BATTLE_MAPS.values + Data.ownMaps()) Pick(m.name, if (m.starts.size == 2) "2 sides" else "${m.starts.size} sides", map.value == m.id) { map.value = m.id } }
     Section("Bots")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (l in Bot.BONUS.keys) Pick(l.replaceFirstChar { it.uppercase() }, "", level.value == l) { level.value = l } }
     Txt("You take one base and a bot takes each of the others, every bot for itself.", 13f, Look.Dim)
@@ -340,7 +354,7 @@ interface UpdateView {
 }
 
 /** A panel in the middle of a dimmed screen. What doesn't fit scrolls; the buttons in [footer] always stay in reach. Touches outside it do nothing. */
-@Composable private fun Dialog(width: Int = 700, footer: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) =
+@Composable internal fun Dialog(width: Int = 700, footer: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) =
     Box(Modifier.fillMaxSize().background(Color(0xB305080C)).clickable(remember { MutableInteractionSource() }, null) { }.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp), Alignment.Center) {
         Column(Modifier.widthIn(max = width.dp).panel(Look.shape).padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 14.dp), Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), content = content)
@@ -371,7 +385,7 @@ interface UpdateView {
 }
 
 /** A choice in the menu: a name with a quieter note beside it, lit when chosen. */
-@Composable private fun Pick(name: String, sub: String, on: Boolean, onClick: () -> Unit) {
+@Composable internal fun Pick(name: String, sub: String, on: Boolean, onClick: () -> Unit) {
     val c = LocalAccent.current; val play = LocalSound.current
     Row(Modifier.heightIn(min = 44.dp).clip(Look.shape).background(if (on) c.copy(alpha = 0.2f) else Look.Card).border(1.dp, if (on) c else Look.CardLine, Look.shape).clickable { play("click"); onClick() }.padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Txt(name, 14.5f, bold = on, lineHeight = 1.2f); if (sub != "") Txt(sub, 12.5f, Look.Dim, lineHeight = 1.2f)
