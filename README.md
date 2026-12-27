@@ -18,7 +18,7 @@ Downloads and a guide are on the [website](https://lionblaze55.github.io/counter
 
 ## Screenshots
 
-![Orders for the turn](site/assets/shots/orders.webp)
+![An orbital strike being set](site/assets/shots/orders.webp)
 
 ![The build list](site/assets/shots/build-list.webp)
 
