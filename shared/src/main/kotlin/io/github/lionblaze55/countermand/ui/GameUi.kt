@@ -61,6 +61,9 @@ interface Host {
     var cleared: Int get() = 0; set(_) {}
     /** The name other players see in a multiplayer battle. Kept between runs. Empty until the player has been asked for it. */
     var playerName: String get() = "Player"; set(_) {}
+    /** Where there is a real keyboard and no system one that pops up (Linux): give this a function and it is handed every character typed,
+     *  with '\b' for Backspace and '\n' for Enter, until it is given null. Null where the system brings up its own keyboard for a text box (Android). */
+    val typing: ((((Char) -> Unit)?) -> Unit)? get() = null
     /** Where the player's own maps are kept; null where they cannot be kept. */
     val maps: MapStore? get() = null
     /** Closes the game, where a game can close itself (a phone's own Back and Home do that there). */
@@ -120,7 +123,7 @@ interface UpdateView {
         if (nav.screen == "menu") { MainMenu(host, nav, map, level, rules, start, cleared.value, play, openEdit)
             // the first time the game is opened it asks for a name tag
             var named by remember { mutableStateOf(host.playerName != "") }
-            if (!named && nav.panel == "") NamePrompt { host.playerName = it; named = true } else UpdateDialog(host)
+            if (!named && nav.panel == "") NamePrompt(host) { host.playerName = it; named = true } else UpdateDialog(host)
             return@CompositionLocalProvider }
         if (nav.screen == "edit") { Box(Modifier.fillMaxSize()) { board?.invoke(); EditorHud(host, s, nav.backs, leave = { host.game { it.closeEdit() }; nav.screen = "menu" },
             test = { val l = level.value; val r = rules.value; host.game { it.newMatch("u_edit", l, r) }; nav.testing = true; nav.screen = "play" }) }; return@CompositionLocalProvider }

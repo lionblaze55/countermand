@@ -37,7 +37,7 @@ class Sfx(ctx: Context) {
     /** [pan] -1 (left) to 1 (right), [gain] 0 to 1. Sounds that aren't loaded yet are skipped. */
     fun play(name: String, pan: Float, gain: Float) {
         val id = ids[name] ?: return; if (id !in ready || volume <= 0f) return
-        val g = gain * volume; pool.play(id, g * (1 - pan.coerceAtLeast(0f)), g * (1 + pan.coerceAtMost(0f)), 1, 0, 1f)
+        val g = gain * volume; pool.play(id, g * (1 - pan.coerceAtLeast(0f)), g * (1 + pan.coerceAtMost(0f)), 1, 0, 0.94f + kotlin.random.Random.nextFloat() * 0.12f)   // a little higher or lower every time, as real things are
     }
     fun pause() = pool.autoPause()
     fun resume() = pool.autoResume()

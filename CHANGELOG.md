@@ -22,7 +22,11 @@ The rest of the game: a campaign, a map editor, multiplayer, and groups of vehic
   vehicle that can fight. An order then goes to all of them. Up to three groups can be saved and picked again
   with one tap.
 - **Paths with several stops.** With Stops on, each tapped tile is added to the path.
-- **A name tag.** The game asks for it once, the first time it is opened.
+- **A name tag.** The game asks for it once, the first time it is opened. Names are typed with the phone's
+  own keyboard, or the real one on Linux.
+- **Sound effects rebuilt** to sound less like a synthesiser: buttons are small knocks and struck tones
+  instead of beeps, shots are a crack and a thump, blasts drop debris, and everything is heard in a room with
+  echoes. On Android each effect plays a little higher or lower every time.
 - New sounds: an alarm when one of your stations is being taken, and a signal when someone joins your room.
 - Maps can now be written as text (`core/data/MapText.kt`), which is how the editor keeps them.
 

@@ -1,7 +1,9 @@
 /*
- * Every sound effect, made from oscillators and filtered noise, with the same recipes as the browser version
- * (reference/web/src/audio.js). Nothing is recorded: render(name) works a sound out as numbers, and the
- * platform plays them. The score is not ported yet.
+ * Every sound effect, worked out as numbers rather than recorded: render(name) gives the samples and the
+ * platform plays them. They are built the way the sounds they stand for come about, so that they sound like
+ * things and not like a synthesiser: something struck rings in several tones that are not in tune with each
+ * other (ping), a shot is a sharp crack and then a thump (crack, thud), a blast is noise losing its top end
+ * (boom), and everything is heard in a room, with its first echoes and a short tail (space).
  */
 package io.github.lionblaze55.countermand.core.audio
 
@@ -9,6 +11,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.tanh
@@ -45,46 +48,80 @@ object Sounds {
             b.f[o + i] += y * env(t, a, pk, d) }
     }
 
-    private fun boom(b: Buf, k: Float) { noise(b, "lowpass", 2600 * k, 90f, 0.6f, 0.004f, 0.45f + k * 0.7f, 0.9f); noise(b, "bandpass", 900f, 200f, 0.7f, 0.002f, 0.16f, 0.5f); tone(b, "sine", 150 - 40 * k, 30f, 0.003f, 0.35f + k * 0.6f, 0.9f) }
+    private fun boom(b: Buf, k: Float, t0: Float = 0f) { noise(b, "lowpass", 2600 * k, 90f, 0.6f, 0.004f, 0.45f + k * 0.7f, 0.9f, t0); noise(b, "bandpass", 900f, 200f, 0.7f, 0.002f, 0.16f, 0.5f, t0); tone(b, "sine", 150 - 40 * k, 30f, 0.003f, 0.35f + k * 0.6f, 0.9f, t0)
+        for (i in 0 until (5 + k * 8).toInt()) crack(b, 0.12f, t0 + 0.05f + ((i * 37 % 19) / 19f) * (0.3f + k * 0.5f), 0.008f) }   // debris coming down
+
+    /** Something hard being struck: a click, then a handful of tones that are not in tune with each other, each dying at its own rate. [bright]: how much of the upper ones. */
+    private fun ping(b: Buf, f: Float, d: Float, pk: Float, t0: Float = 0f, bright: Float = 1f) {
+        val ratio = floatArrayOf(1f, 2.76f, 5.4f, 8.93f); val gain = floatArrayOf(1f, 0.55f, 0.3f, 0.15f)
+        for (k in ratio.indices) if (f * ratio[k] < RATE * 0.42f) tone(b, "sine", f * ratio[k], f * ratio[k] * 0.996f, 0.0012f, d / (1 + k * 0.8f), pk * gain[k] * (if (k == 0) 1f else bright), t0)
+        noise(b, "bandpass", min(f * 4, 6000f), f * 2, 0.8f, 0.0004f, 0.012f, pk * 1.2f, t0)
+    }
+    /** A dull knock: a low tone that drops as it dies, and the thump of the blow. */
+    private fun thud(b: Buf, f: Float, d: Float, pk: Float, t0: Float = 0f) { tone(b, "sine", f, f * 0.4f, 0.002f, d, pk, t0); noise(b, "lowpass", f * 6, f * 1.5f, 0.7f, 0.001f, d * 0.5f, pk * 0.7f, t0) }
+    /** The sharp front of a shot or a snap: a few thousandths of a second of noise. */
+    private fun crack(b: Buf, pk: Float, t0: Float = 0f, d: Float = 0.018f) { noise(b, "highpass", 2200f, 1400f, 0.5f, 0.0004f, d, pk, t0); noise(b, "bandpass", 1000f, 500f, 0.6f, 0.0005f, d * 2.2f, pk * 0.8f, t0) }
+    /** Noise squeezed through a narrow, moving gap: the whistle of something fast, or of energy building. */
+    private fun whistle(b: Buf, f0: Float, f1: Float, a: Float, d: Float, pk: Float, t0: Float = 0f) { noise(b, "bandpass", f0, f1, 7f, a, d, pk * 3.2f, t0); noise(b, "bandpass", f0 * 1.9f, f1 * 1.9f, 4f, a, d * 0.7f, pk * 1.2f, t0) }
 
     private val FX: Map<String, (Buf) -> Unit> = mapOf(
-        "laser" to { d -> tone(d, "sawtooth", 1500f, 260f, 0.002f, 0.13f, 0.13f); tone(d, "square", 2300f, 420f, 0.002f, 0.08f, 0.05f); noise(d, "highpass", 4000f, 2000f, 0.5f, 0.001f, 0.05f, 0.08f) },
-        "shell" to { d -> noise(d, "lowpass", 3200f, 300f, 0.8f, 0.002f, 0.16f, 0.5f); tone(d, "triangle", 220f, 50f, 0.002f, 0.16f, 0.5f) },
-        "bolt" to { d -> tone(d, "square", 760f, 180f, 0.001f, 0.07f, 0.12f); noise(d, "bandpass", 2600f, 900f, 1f, 0.001f, 0.06f, 0.2f) },
-        "arty" to { d -> boom(d, 0.7f); tone(d, "sawtooth", 90f, 36f, 0.004f, 0.4f, 0.25f) },
-        "missile" to { d -> noise(d, "bandpass", 300f, 1700f, 0.6f, 0.18f, 1.5f, 0.6f); tone(d, "sawtooth", 60f, 110f, 0.1f, 1.2f, 0.14f) },
-        "rocket" to { d -> for (i in 0 until 3) noise(d, "bandpass", 700f, 2400f, 0.9f, 0.02f, 0.32f, 0.35f, i * 0.25f) },
-        "flame" to { d -> noise(d, "bandpass", 520f, 380f, 0.5f, 0.05f, 0.28f, 0.28f) },
+        // --- weapons
+        "laser" to { d -> whistle(d, 3400f, 900f, 0.002f, 0.13f, 0.16f); crack(d, 0.12f, 0f, 0.01f); tone(d, "sine", 1700f, 500f, 0.002f, 0.09f, 0.035f) },
+        "shell" to { d -> crack(d, 0.55f); thud(d, 150f, 0.2f, 0.6f); noise(d, "lowpass", 2400f, 240f, 0.7f, 0.004f, 0.3f, 0.3f) },
+        "bolt" to { d -> crack(d, 0.3f, 0f, 0.012f); whistle(d, 2600f, 800f, 0.001f, 0.07f, 0.1f); thud(d, 240f, 0.07f, 0.16f) },
+        "arty" to { d -> crack(d, 0.6f, 0f, 0.03f); boom(d, 0.7f); thud(d, 70f, 0.45f, 0.5f) },
+        "missile" to { d -> noise(d, "bandpass", 300f, 1700f, 0.6f, 0.18f, 1.5f, 0.6f); noise(d, "lowpass", 160f, 320f, 0.8f, 0.1f, 1.3f, 0.5f); crack(d, 0.25f) },
+        "rocket" to { d -> for (i in 0 until 3) { noise(d, "bandpass", 700f, 2400f, 0.9f, 0.02f, 0.32f, 0.35f, i * 0.25f); crack(d, 0.18f, i * 0.25f, 0.01f) } },
+        "flame" to { d -> noise(d, "bandpass", 520f, 380f, 0.5f, 0.05f, 0.28f, 0.28f); noise(d, "highpass", 3000f, 2400f, 0.5f, 0.06f, 0.22f, 0.06f) },
         "fist" to { d -> noise(d, "bandpass", 300f, 900f, 1.2f, 0.05f, 0.12f, 0.2f) },
-        "fire" to { d -> noise(d, "lowpass", 900f, 200f, 0.7f, 0.01f, 0.35f, 0.6f); tone(d, "sine", 120f, 50f, 0.004f, 0.25f, 0.5f) },
+        "fire" to { d -> noise(d, "lowpass", 900f, 200f, 0.7f, 0.01f, 0.35f, 0.6f); thud(d, 110f, 0.25f, 0.4f) },
         "burst" to { d -> boom(d, 0.4f); noise(d, "bandpass", 700f, 260f, 0.5f, 0.05f, 1.1f, 0.4f) },
-        "plasma" to { d -> tone(d, "sawtooth", 180f, 720f, 0.12f, 0.3f, 0.16f); tone(d, "sine", 90f, 40f, 0.01f, 0.6f, 0.6f); noise(d, "bandpass", 2200f, 500f, 1.5f, 0.02f, 0.5f, 0.25f) },
-        "punch" to { d -> boom(d, 0.35f); tone(d, "square", 170f, 60f, 0.002f, 0.18f, 0.2f); tone(d, "triangle", 1240f, 1180f, 0.001f, 0.3f, 0.06f) },
+        "plasma" to { d -> whistle(d, 300f, 1500f, 0.12f, 0.3f, 0.14f); tone(d, "sine", 90f, 40f, 0.01f, 0.6f, 0.55f); noise(d, "bandpass", 2200f, 500f, 1.5f, 0.02f, 0.5f, 0.25f) },
+        "punch" to { d -> boom(d, 0.35f); ping(d, 310f, 0.4f, 0.16f, 0.005f, 1.3f); crack(d, 0.3f) },
         "boom1" to { d -> boom(d, 0.3f) }, "boom2" to { d -> boom(d, 0.65f) }, "boom3" to { d -> boom(d, 1.2f); noise(d, "lowpass", 500f, 60f, 0.4f, 0.06f, 1.8f, 0.5f, 0.08f) },
         "shock" to { d -> tone(d, "sine", 100f, 22f, 0.005f, 1.1f, 1f); noise(d, "lowpass", 900f, 70f, 0.5f, 0.01f, 0.9f, 0.7f) },
-        "charge" to { d -> tone(d, "sawtooth", 70f, 900f, 0.5f, 0.25f, 0.14f); tone(d, "sine", 180f, 2200f, 0.55f, 0.2f, 0.14f) },
-        "orbital" to { d -> tone(d, "sawtooth", 520f, 40f, 0.005f, 1.5f, 0.28f); boom(d, 1.5f); boom(d, 1f); noise(d, "highpass", 2500f, 700f, 0.5f, 0.01f, 1.3f, 0.25f) },
-        "step" to { d -> tone(d, "sine", 74f, 34f, 0.004f, 0.17f, 0.5f); noise(d, "lowpass", 500f, 120f, 0.6f, 0.003f, 0.1f, 0.24f) },
-        "tick" to { d -> tone(d, "triangle", 420f, 190f, 0.001f, 0.035f, 0.06f); noise(d, "bandpass", 1500f, 900f, 2f, 0.001f, 0.03f, 0.08f) },
-        "ready" to { d -> tone(d, "sine", 330f, 660f, 0.02f, 0.24f, 0.16f); noise(d, "bandpass", 800f, 3200f, 2f, 0.05f, 0.22f, 0.13f) },
-        "capture" to { d -> listOf(392f, 494f, 587f).forEachIndexed { i, f -> tone(d, "triangle", f, f, 0.01f, 0.4f, 0.17f, i * 0.09f) } },
-        "lost" to { d -> listOf(330f, 262f, 196f).forEachIndexed { i, f -> tone(d, "triangle", f, f * 0.98f, 0.01f, 0.35f, 0.18f, i * 0.11f) } },
-        "alarm" to { d -> for (i in 0 until 2) tone(d, "square", 620f, 460f, 0.01f, 0.22f, 0.09f, i * 0.3f) },
-        "click" to { d -> tone(d, "triangle", 980f, 760f, 0.001f, 0.04f, 0.14f); noise(d, "highpass", 5000f, 4000f, 1f, 0.001f, 0.02f, 0.05f) },
-        "select" to { d -> tone(d, "triangle", 620f, 820f, 0.002f, 0.06f, 0.13f) },
-        "order" to { d -> tone(d, "triangle", 520f, 520f, 0.002f, 0.045f, 0.14f); tone(d, "triangle", 780f, 780f, 0.002f, 0.07f, 0.12f, 0.05f) },
-        "attack" to { d -> tone(d, "sawtooth", 360f, 300f, 0.002f, 0.07f, 0.09f); tone(d, "sawtooth", 300f, 220f, 0.002f, 0.1f, 0.09f, 0.07f) },
-        "buy" to { d -> tone(d, "triangle", 440f, 440f, 0.002f, 0.07f, 0.13f); tone(d, "triangle", 660f, 660f, 0.002f, 0.11f, 0.13f, 0.06f); noise(d, "bandpass", 1800f, 2600f, 2f, 0.01f, 0.12f, 0.06f) },
-        "deny" to { d -> tone(d, "square", 170f, 150f, 0.004f, 0.12f, 0.1f) },
-        "execute" to { d -> tone(d, "sawtooth", 110f, 220f, 0.02f, 0.5f, 0.17f); tone(d, "sine", 55f, 40f, 0.01f, 0.8f, 0.6f); noise(d, "bandpass", 400f, 3600f, 1f, 0.22f, 0.3f, 0.22f) },
-        "win" to { d -> listOf(262f, 330f, 392f, 523f, 659f).forEachIndexed { i, f -> tone(d, "triangle", f, f, 0.02f, 1.2f, 0.15f, i * 0.13f); tone(d, "sawtooth", f / 2, f / 2, 0.02f, 1f, 0.05f, i * 0.13f) } },
-        "lose" to { d -> listOf(262f, 233f, 196f, 131f).forEachIndexed { i, f -> tone(d, "triangle", f, f * 0.97f, 0.03f, 1.1f, 0.17f, i * 0.24f) } },
+        "charge" to { d -> whistle(d, 240f, 3000f, 0.5f, 0.25f, 0.13f); noise(d, "lowpass", 120f, 400f, 0.8f, 0.45f, 0.3f, 0.3f); tone(d, "sine", 180f, 1400f, 0.55f, 0.2f, 0.03f) },
+        "orbital" to { d -> noise(d, "lowpass", 5000f, 80f, 0.7f, 0.005f, 1.5f, 0.6f); boom(d, 1.5f); boom(d, 1f, 0.12f); noise(d, "highpass", 2500f, 700f, 0.5f, 0.01f, 1.3f, 0.25f) },
+        "step" to { d -> thud(d, 74f, 0.17f, 0.5f); noise(d, "bandpass", 1400f, 700f, 1f, 0.002f, 0.04f, 0.08f) },
+        // --- the battle saying something
+        "ready" to { d -> ping(d, 392f, 0.3f, 0.13f); ping(d, 587f, 0.4f, 0.13f, 0.09f); noise(d, "bandpass", 800f, 3200f, 2f, 0.05f, 0.22f, 0.06f) },
+        "capture" to { d -> listOf(392f, 494f, 587f).forEachIndexed { i, f -> ping(d, f, 0.55f, 0.16f, i * 0.09f, 0.7f) } },
+        "lost" to { d -> listOf(330f, 262f, 196f).forEachIndexed { i, f -> ping(d, f, 0.5f, 0.17f, i * 0.12f, 0.5f) } },
+        "alarm" to { d -> for (i in 0 until 2) { tone(d, "triangle", 620f, 470f, 0.02f, 0.24f, 0.11f, i * 0.3f); tone(d, "sine", 1240f, 940f, 0.02f, 0.2f, 0.03f, i * 0.3f); noise(d, "bandpass", 620f, 470f, 5f, 0.02f, 0.22f, 0.25f, i * 0.3f) } },
+        "win" to { d -> listOf(262f, 330f, 392f, 523f, 659f).forEachIndexed { i, f -> ping(d, f, 1.4f, 0.15f, i * 0.13f, 0.6f); tone(d, "sine", f / 2, f / 2, 0.03f, 1.1f, 0.05f, i * 0.13f) } },
+        "lose" to { d -> listOf(262f, 233f, 196f, 131f).forEachIndexed { i, f -> ping(d, f, 1.2f, 0.17f, i * 0.24f, 0.4f) }; thud(d, 60f, 0.9f, 0.3f, 0.72f) },
+        // --- fingers and buttons: small, dry and physical, like switches on a console
+        "tick" to { d -> crack(d, 0.1f, 0f, 0.006f); ping(d, 1900f, 0.025f, 0.03f) },
+        "click" to { d -> crack(d, 0.16f, 0f, 0.005f); thud(d, 420f, 0.03f, 0.09f); ping(d, 2300f, 0.03f, 0.025f) },
+        "select" to { d -> crack(d, 0.1f, 0f, 0.005f); ping(d, 880f, 0.09f, 0.09f, 0f, 0.6f) },
+        "order" to { d -> crack(d, 0.1f, 0f, 0.005f); ping(d, 660f, 0.07f, 0.09f, 0f, 0.6f); ping(d, 990f, 0.1f, 0.08f, 0.055f, 0.6f) },
+        "attack" to { d -> crack(d, 0.2f, 0f, 0.008f); ping(d, 330f, 0.12f, 0.11f, 0f, 1.4f); ping(d, 247f, 0.16f, 0.11f, 0.07f, 1.4f) },
+        "buy" to { d -> crack(d, 0.14f, 0f, 0.006f); ping(d, 523f, 0.1f, 0.1f, 0f, 0.7f); ping(d, 784f, 0.2f, 0.1f, 0.06f, 0.7f); noise(d, "bandpass", 1800f, 2600f, 2f, 0.01f, 0.12f, 0.04f) },
+        "deny" to { d -> thud(d, 150f, 0.07f, 0.22f); thud(d, 120f, 0.1f, 0.2f, 0.09f) },
+        "execute" to { d -> thud(d, 90f, 0.3f, 0.4f); tone(d, "sine", 55f, 40f, 0.01f, 0.8f, 0.5f); noise(d, "bandpass", 400f, 3600f, 1f, 0.22f, 0.3f, 0.22f); crack(d, 0.25f, 0.2f, 0.02f) },
     )
+    /** How much room an effect is heard in: buttons close and dry, weapons in the open, blasts with the longest tail. Echo strength, and seconds of tail. */
+    private fun room(name: String) = when (name) { "tick", "click", "select", "order", "attack", "buy", "deny" -> 0.1f to 0.25f; "boom1", "boom2", "boom3", "arty", "orbital", "shock", "burst", "missile" -> 0.3f to 1.1f
+        "ready", "capture", "lost", "alarm", "win", "lose" -> 0.22f to 0.8f; else -> 0.24f to 0.6f }
+
+    /** Puts a sound in a room: a few first echoes off near walls, then a tail that loses its top end as it dies. */
+    private fun space(x: FloatArray, n: Int, wet: Float, tail: Float): FloatArray {
+        val out = FloatArray(n + (tail * RATE).toInt() + RATE / 20); val rev = FloatArray(out.size)
+        for ((ms, g) in listOf(11f to 0.5f, 17f to 0.38f, 23f to 0.3f, 31f to 0.22f, 43f to 0.15f)) { val dl = (ms * RATE / 1000).toInt(); for (i in 0 until n) rev[i + dl] += x[i] * g }
+        for (len in intArrayOf(809, 919, 1031, 1153)) { // four echoes that feed back into themselves, each a different length so they never line up
+            val buf = FloatArray(len); val g = 10f.pow(-3f * len / (tail * RATE)); var lp = 0f; var k = 0
+            for (i in out.indices) { val y = buf[k]; lp += (y - lp) * 0.62f; buf[k] = (if (i < n) x[i] else 0f) + lp * g; rev[i] += y * 0.25f; if (++k == len) k = 0 } }
+        for (len in intArrayOf(163, 401)) { val buf = FloatArray(len); var k = 0; for (i in out.indices) { val v = buf[k]; val y = v - 0.5f * rev[i]; buf[k] = rev[i] + 0.5f * y; rev[i] = y; if (++k == len) k = 0 } }   // smear the echoes into a wash
+        for (i in out.indices) out[i] = (if (i < n) x[i] else 0f) + rev[i] * wet
+        return out
+    }
     val names: Set<String> get() = FX.keys
 
-    /** One effect as 16-bit samples at [RATE], one channel. Loud ones are squeezed rather than clipped. */
+    /** One effect as 16-bit samples at [RATE], one channel: in its room, with the fizz taken off the top, loud ones squeezed rather than clipped, and faded out at the very end. */
     fun render(name: String): ShortArray {
-        val b = Buf(); FX.getValue(name)(b)
-        return ShortArray(b.end) { i -> (tanh(b.f[i] * 1.1f) * 0.9f * 32767).toInt().toShort() }
+        val b = Buf(); FX.getValue(name)(b); val (wet, tail) = room(name); val x = space(b.f, b.end, wet, tail)
+        var n = x.size; while (n > b.end && abs(x[n - 1]) < 0.002f) n--     // drop the part of the tail nobody can hear
+        var lp = 0f; val fade = RATE / 40
+        return ShortArray(n) { i -> lp += (x[i] - lp) * 0.8f; (tanh(lp * 1.15f) * 0.9f * 32767 * (if (n - i < fade) (n - i).toFloat() / fade else 1f)).toInt().toShort() }
     }
 }

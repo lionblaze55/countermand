@@ -1,7 +1,22 @@
 package io.github.lionblaze55.countermand.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,27 +28,55 @@ import io.github.lionblaze55.countermand.core.data.GameMap
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.MapEdit
 
-/** Rows of keys for [Keys]: '<' takes the last character back, '_' is a space. */
+/** Rows of keys for [Keys]: '<' takes the last character back. */
 object KeyRows {
-    val LETTERS = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM_<")
     val CODE = listOf("ABCDEFGHJKM", "NPQRSTUVWXY", "Z23456789<")
     val ADDRESS = listOf("12345", "67890", ".<")
 }
 
-/**
- * A small keyboard on the screen for short texts: a map's name, a room code, an address. It is the same under a
- * finger and under a mouse, on a phone and on Linux, and needs nothing from the system's own keyboard. Three rows,
- * so that it fits a phone held sideways together with what is being typed.
- */
+/** What is being typed with [Keys], beside its title. */
 @Composable internal fun Typing(title: String, text: String, size: Float = 20f, spacing: Float = 0f) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
     Txt(title, 18f, bold = true); Txt(text.ifEmpty { " " }, size, spacing = spacing, lines = 1, modifier = Modifier.weight(1f).clip(Look.small).background(Look.Button).padding(horizontal = 12.dp, vertical = 5.dp)) }
 
+/**
+ * A small keypad on the screen for a room code or an address, which only use a few characters: the code's
+ * alphabet has no look-alikes, and a keypad that offers nothing else cannot be mistyped. Names are typed with
+ * the system's keyboard instead (see [TextBox]).
+ */
 @Composable internal fun Keys(text: String, max: Int, rows: List<String>, onChange: (String) -> Unit) =
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         for (row in rows) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (ch in row) Btn(Modifier.width(if (ch == '<' || ch == '_') 66.dp else 41.dp), minHeight = 38.dp, pad = PaddingValues(0.dp),
-                onClick = { onChange(if (ch == '<') text.dropLast(1) else if (text.length >= max) text else text + (if (ch == '_') ' ' else if (text.isEmpty() || text.last() == ' ' || rows !== KeyRows.LETTERS) ch else ch.lowercaseChar())) }) {
-                Txt(if (ch == '<') "Delete" else if (ch == '_') "Space" else ch.toString(), if (ch == '<' || ch == '_') 12.5f else 16f, bold = true) }
+            for (ch in row) Btn(Modifier.width(if (ch == '<') 66.dp else 41.dp), minHeight = 38.dp, pad = PaddingValues(0.dp), onClick = { onChange(if (ch == '<') text.dropLast(1) else if (text.length >= max) text else text + ch) }) {
+                Txt(if (ch == '<') "Delete" else ch.toString(), if (ch == '<') 12.5f else 16f, bold = true) }
+        }
+    }
+
+/** A box to type a short text into with the system's keyboard: the phone's own, which comes up by itself, or the real one on Linux. */
+@Composable internal fun TextBox(host: Host, text: String, max: Int, modifier: Modifier = Modifier, onDone: () -> Unit = {}, onChange: (String) -> Unit) {
+    val c = LocalAccent.current; val box = modifier.clip(Look.small).background(Look.Button).border(1.dp, c, Look.small).padding(horizontal = 12.dp, vertical = 9.dp)
+    val capture = host.typing
+    if (capture != null) { // a real keyboard: the window hands over what is typed
+        val now by rememberUpdatedState(text); val change by rememberUpdatedState(onChange); val done by rememberUpdatedState(onDone)
+        DisposableEffect(Unit) { capture { ch -> when { ch == '\b' -> change(now.dropLast(1)); ch == '\n' -> done(); ch >= ' ' && now.length < max -> change(now + ch) } }; onDispose { capture(null) } }
+        Row(box) { Txt(text, 18f, lines = 1); Txt("|", 18f, c) }
+    } else {
+        val focus = remember { FocusRequester() }; val keyboard = LocalSoftwareKeyboardController.current
+        BasicTextField(text, { onChange(it.replace("\n", "").take(max)) }, box.focusRequester(focus), singleLine = true, cursorBrush = SolidColor(c),
+            textStyle = TextStyle(color = Look.Ink, fontSize = 18.sp, fontFamily = LocalFont.current, fontWeight = FontWeight.Medium),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); onDone() }))
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
+    }
+}
+
+/** Asks for one short text. It sits at the top of the screen, so a phone's keyboard coming up from the bottom does not cover it. */
+@Composable internal fun Prompt(host: Host, title: String, hint: String, text: String, max: Int, ok: String, onChange: (String) -> Unit, cancel: String, onCancel: () -> Unit, onOk: () -> Unit) =
+    Box(Modifier.fillMaxSize().background(Color(0xB305080C)).clickable(remember { MutableInteractionSource() }, null) { }.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp), Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 640.dp).panel(Look.shape).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Txt(title, 17f, bold = true); TextBox(host, text, max, Modifier.weight(1f), { if (text.isNotBlank()) onOk() }, onChange)
+                TextBtn(cancel, minHeight = 44.dp) { onCancel() }; TextBtn(ok, main = true, enabled = text.isNotBlank(), minHeight = 44.dp, sound = "buy") { onOk() } }
+            if (hint != "") Txt(hint, 13f, Look.Dim)
         }
     }
 
@@ -94,9 +137,7 @@ object KeyRows {
         Txt(line, 14f, if (e.problems.isEmpty()) Look.Ink else Look.Energy, center = true, modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 460.dp).panel(Look.shape).padding(horizontal = 16.dp, vertical = 8.dp))
     }
     when (asking) {
-        "name" -> Dialog(560, footer = { TextBtn("Cancel") { asking = "" }; TextBtn("Use this name", main = true, enabled = typed.isNotBlank()) { val n = typed; host.game { it.editName(n) }; asking = "" } }) {
-            Typing("Name of the map", typed); Keys(typed, 24, KeyRows.LETTERS) { typed = it }
-        }
+        "name" -> Prompt(host, "Name of the map", "", typed, 24, "Use this name", { typed = it }, "Cancel", { asking = "" }) { val n = typed; host.game { it.editName(n) }; asking = "" }
         "leave" -> Dialog(480, footer = { TextBtn("Keep editing") { asking = "" }; TextBtn("Leave without saving") { asking = ""; leave() }
             if (host.maps != null && e.problems.isEmpty()) TextBtn("Save and leave", main = true) { save(); asking = ""; leave() } }) {
             Txt("This map has changes that are not saved", 18f, bold = true)

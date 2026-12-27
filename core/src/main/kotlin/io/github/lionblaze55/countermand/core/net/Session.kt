@@ -41,6 +41,7 @@ class Session(val room: Room, val myId: String, val name: String) {
     private var cfg: Cfg? = null; private var ids = listOf<String>()
     /** Orders that have come in, by player, each with the turn it is for: a quick player's can arrive while the host is still playing out the turn before. */
     private val got = HashMap<Int, Pair<Int, Orders>>(); private val off = HashSet<Int>(); private val hashes = HashMap<Int, Long>(); private val claims = HashMap<String, Pair<Int, Long>>()
+    private var onlineAt = 0L; private val unanswered = if (room.kind == "code") "Nobody has answered yet. Check the code with the host." else "The host has not answered yet."
     private var lockedSeats = setOf<Int>(); private var busy = false; private var greeted = false; private var lastHello = 0L
 
     init {
@@ -54,6 +55,9 @@ class Session(val room: Room, val myId: String, val name: String) {
         val now = System.currentTimeMillis()
         if (!host && phase == "lobby" && !greeted && room.state == "online" && now - lastHello > 2000) { lastHello = now; room.send(null, buildJsonObject { put("k", "hello"); put("n", name) }) }
         if (!host && room.state == "failed" && phase != "closed") { note = room.error; phase = "closed" }
+        // a wrong code connects fine and then hears nothing: say so rather than wait in silence
+        if (!host && phase == "lobby" && room.state == "online") { if (onlineAt == 0L) onlineAt = now; if (slots.isEmpty() && now - onlineAt > 10_000 && note == "") note = unanswered } else if (room.state != "online") onlineAt = 0L
+        if (slots.isNotEmpty() && note == unanswered) note = ""
     }
 
     // --- the lobby (host) ---

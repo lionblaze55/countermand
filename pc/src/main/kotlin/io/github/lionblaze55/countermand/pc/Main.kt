@@ -69,6 +69,7 @@ fun main() {
     Toolkit.getDefaultToolkit().systemEventQueue.push(object : EventQueue() { override fun postEvent(e: AWTEvent) { if (e is ActiveEvent) MainThread.post { e.dispatch() } } })
 
     val prefs = Preferences.userRoot().node("countermand")
+    var typed: ((Char) -> Unit)? = null   // the text box that is open, if any
     val sound = PcSound()
     val target = GameTarget()
     val w = IntArray(1); val h = IntArray(1); glfwGetFramebufferSize(win, w, h); target.size(w[0], h[0])
@@ -92,6 +93,7 @@ fun main() {
         override fun sound(name: String) = sound.play(name, 0f, 1f)
         override val maps = io.github.lionblaze55.countermand.core.game.MapStore(java.io.File(System.getProperty("user.home"), ".local/share/countermand/maps"))
         override var playerName: String get() = prefs.get("name", ""); set(v) { prefs.put("name", v) }
+        override val typing: ((((Char) -> Unit)?) -> Unit) = { typed = it }
         override var cleared: Int get() = prefs.getInt("cleared", 0); set(v) { prefs.putInt("cleared", v) }
         override val quit: (() -> Unit) = { quitting = true }
     }
@@ -117,7 +119,10 @@ fun main() {
     glfwSetMouseButtonCallback(win) { _, button, action, _ -> ui.mouseButton(button, action == GLFW_PRESS) }
     glfwSetScrollCallback(win) { _, x, y -> ui.scrolled(x, y) }
     val held = HashSet<Int>()
+    // while a text box is open, the keyboard types into it and does nothing else (Esc still closes)
+    glfwSetCharCallback(win) { _, code -> if (code in 32..0xFFFF) typed?.invoke(code.toChar()) }
     glfwSetKeyCallback(win) { _, key, _, action, _ ->
+        typed?.let { box -> if (key != GLFW_KEY_ESCAPE) { if (action != GLFW_RELEASE) when (key) { GLFW_KEY_BACKSPACE -> box('\b'); GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> box('\n') }; return@glfwSetKeyCallback } }
         if (action == GLFW_RELEASE) held.remove(key) else held.add(key)
         if (action == GLFW_PRESS) when (key) {
             GLFW_KEY_F11 -> toggleFullscreen(win)

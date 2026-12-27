@@ -143,7 +143,8 @@ class Mqtt(private val relay: Relay, private val topic: String, private val clie
 
     private fun session() {
         val plain = Socket(); plain.connect(InetSocketAddress(relay.host, relay.port), 8000)
-        val s = if (relay.tls) (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(plain, relay.host, relay.port, true) else plain
+        val s = if (relay.tls) ((SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(plain, relay.host, relay.port, true) as javax.net.ssl.SSLSocket).also { // and check that it really is that relay answering
+            val p = it.sslParameters; p.endpointIdentificationAlgorithm = "HTTPS"; it.sslParameters = p; it.soTimeout = 10_000; it.startHandshake() } else plain
         socket = s; s.soTimeout = 20_000; s.tcpNoDelay = true; out = s.getOutputStream(); val inp = DataInputStream(s.getInputStream())
         packet(0x10, str("MQTT") + byteArrayOf(4, 2, 0, 60) + str(clientId))
         var quiet = 0

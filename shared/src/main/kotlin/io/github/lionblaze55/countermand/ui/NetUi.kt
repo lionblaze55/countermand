@@ -25,8 +25,7 @@ import io.github.lionblaze55.countermand.core.sim.Rules
     DisposableEffect(Unit) { onDispose { host.game { it.scanLan(false) } } }
     if (room != null) { Lobby(host, room, rules) { host.game { it.leaveNet() }; view = "" }; return }
     when (view) {
-        "name" -> Dialog(560, footer = { TextBtn("Cancel") { view = "" }; TextBtn("Use this name", main = true, enabled = typed.isNotBlank()) { name = typed.trim(); host.playerName = name; view = "" } }) {
-            Typing("Your name tag", typed); Keys(typed, 12, KeyRows.LETTERS) { typed = it } }
+        "name" -> Prompt(host, "Your name tag", "", typed, 12, "Use this name", { typed = it }, "Cancel", { view = "" }) { name = typed.trim(); host.playerName = name; view = "" }
         "code" -> Dialog(560, footer = { TextBtn("Back") { view = "" }; TextBtn("Join", main = true, enabled = typed.length == 6, sound = "execute") { val c = typed; val n = name; host.game { it.joinRoom("code", n, c) } } }) {
             Typing("Room code", typed.chunked(3).joinToString(" "), 24f, 3f); Txt("Six characters. The host sees them at the top of their room.", 13f, Look.Dim); Keys(typed, 6, KeyRows.CODE) { typed = it } }
         "lan" -> Dialog(560, footer = { TextBtn("Back") { host.game { it.scanLan(false) }; view = "" }; TextBtn("Type an address") { typed = ""; view = "address" } }) {
@@ -42,7 +41,7 @@ import io.github.lionblaze55.countermand.core.sim.Rules
         else -> Dialog(600, footer = { TextBtn("Back") { close() } }) {
             Txt("Multiplayer", 22f, bold = true)
             Row(Modifier.fillMaxWidth().clip(Look.small).background(Look.Button).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Txt("Your name", 12.5f, Look.Dim); Txt(name, 16f, bold = true, lines = 1) }; TextBtn("Change", minHeight = 42.dp) { typed = ""; view = "name" } }
+                Column(Modifier.weight(1f)) { Txt("Your name", 12.5f, Look.Dim); Txt(name, 16f, bold = true, lines = 1) }; TextBtn("Change", minHeight = 42.dp) { typed = name; view = "name" } }
             Section("Over the internet")
             Txt("One player hosts and reads the room code out; the others join with it. Nothing to set up: the code is all it takes.", 13.5f, Look.Dim)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextBtn("Host with a room code", Modifier.weight(1f), main = true, sound = "execute") { val n = name; host.game { it.hostRoom("code", n) } }; TextBtn("Join with a code", Modifier.weight(1f)) { typed = ""; view = "code" } }
@@ -100,9 +99,7 @@ import io.github.lionblaze55.countermand.core.sim.Rules
 }
 
 /** Asked once, the first time the game is opened: the name other players will see. It can be changed later under Multiplayer. */
-@Composable internal fun NamePrompt(done: (String) -> Unit) {
+@Composable internal fun NamePrompt(host: Host, done: (String) -> Unit) {
     var typed by remember { mutableStateOf("") }
-    Dialog(560, footer = { TextBtn("Skip") { done("Player") }; TextBtn("That is me", main = true, enabled = typed.isNotBlank(), sound = "buy") { done(typed.trim()) } }) {
-        Typing("Your name tag", typed); Txt("Other players see it in multiplayer. It can be changed later under Multiplayer.", 13f, Look.Dim); Keys(typed, 12, KeyRows.LETTERS) { typed = it }
-    }
+    Prompt(host, "Your name tag", "Other players see it in multiplayer. It can be changed later under Multiplayer.", typed, 12, "That is me", { typed = it }, "Skip", { done("Player") }) { done(typed.trim()) }
 }
