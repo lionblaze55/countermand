@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.countermand.core.GoldenTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-28T06:23:20.752Z" hostname="runnervmee2he" time="0.261">
+  <properties/>
+  <testcase name="sixPlayers" classname="io.github.lionblaze55.countermand.core.GoldenTest" time="0.155"/>
+  <testcase name="shortTurnsOnLava" classname="io.github.lionblaze55.countermand.core.GoldenTest" time="0.052"/>
+  <testcase name="duel" classname="io.github.lionblaze55.countermand.core.GoldenTest" time="0.01"/>
+  <testcase name="teams" classname="io.github.lionblaze55.countermand.core.GoldenTest" time="0.036"/>
+  <testcase name="teleporters" classname="io.github.lionblaze55.countermand.core.GoldenTest" time="0.008"/>
+  <system-out><![CDATA[six: 27 turns match the reference
+lava: 24 turns match the reference
+duel: 16 turns match the reference
+teams: 17 turns match the reference
+teleport: 10 turns match the reference
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

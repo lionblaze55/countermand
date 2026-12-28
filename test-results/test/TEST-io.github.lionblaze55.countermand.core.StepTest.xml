@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.countermand.core.StepTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-28T06:23:44.078Z" hostname="runnervmee2he" time="5.85">
+  <properties/>
+  <testcase name="whatAScreenShowsNeverChangesTheBattle" classname="io.github.lionblaze55.countermand.core.StepTest" time="2.399"/>
+  <testcase name="norDoesItWhereUnitsHide" classname="io.github.lionblaze55.countermand.core.StepTest" time="3.451"/>
+  <system-out><![CDATA[two screens agreed for 225 turns
+crowds: 480 turns, 441 times somebody was hidden, apart in 0 battles
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

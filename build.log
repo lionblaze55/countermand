@@ -1,0 +1,312 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:processResources
+> Task :core:processTestResources
+> Task :app:buildKotlinToolingMetadata
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:generateReleaseBuildConfig
+> Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:javaPreCompileRelease
+> Task :app:extractProguardFiles
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:processReleaseManifestForPackage
+> Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseStartupProfile
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:mergeReleaseArtProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:processReleaseResources
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:writeReleaseAppMetadata
+> Task :app:optimizeReleaseResources
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:mergeExtDexRelease
+> Task :core:compileKotlin
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes
+> Task :core:jar
+> Task :app:mergeReleaseNativeLibs
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
+
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :core:compileTestKotlin
+> Task :core:compileTestJava NO-SOURCE
+> Task :core:testClasses
+
+> Task :core:test
+
+BattlesTest > oldBattlesKeepTheirMapsAndRules PASSED
+
+BattlesTest > aLineCutShortIsLeftOutAndTheBattleGoesOnFromThere PASSED
+
+BotTest > levelsRankInOrder STANDARD_OUT
+    hard beat easy in 35 of 40
+    normal beat easy in 33 of 40
+    hard beat normal in 27 of 40
+    insane beat hard in 36 of 40
+
+BotTest > levelsRankInOrder PASSED
+
+BotTest > matchesEndOnEveryMap STANDARD_OUT
+    fords: team 1 won on turn 12
+    gulch: team 0 won on turn 20
+    saddle: team 1 won on turn 14
+    isles: team 1 won on turn 19
+    keep: team 0 won on turn 17
+    slag: team 0 won on turn 28
+    crown: team 0 won on turn 16
+
+BotTest > matchesEndOnEveryMap PASSED
+
+> Task :app:compileReleaseKotlin
+
+> Task :core:test
+
+BotTest > matchesEndOnTheHugeMap STANDARD_OUT
+    country: team 0 won on turn 39, 37 ms a turn
+    country, everyone for themselves: team 2 won on turn 63, 20 ms a turn
+
+BotTest > matchesEndOnTheHugeMap PASSED
+
+CampaignTest > campaignMapsAreKeptOutOfOrdinaryBattles PASSED
+
+CampaignTest > theFirstMissionCanBeWonByFollowingItsGuide STANDARD_OUT
+    first mission: won on turn 10 with 2 tanks left
+
+CampaignTest > theFirstMissionCanBeWonByFollowingItsGuide PASSED
+
+CampaignTest > everyMissionStartsAndCanBeFinished STANDARD_OUT
+    Twin Fords: team 0 won on turn 16 with a normal bot in your seat
+    Short supply: team 0 won on turn 14 with a normal bot in your seat
+    Blackout: team 0 won on turn 22 with a normal bot in your seat
+    Drydock Nine: team 1 won on turn 15 with a normal bot in your seat
+    Slag Fields: team 0 won on turn 21 with a normal bot in your seat
+    Broken Crown: team 1 won on turn 15 with a normal bot in your seat
+
+CampaignTest > everyMissionStartsAndCanBeFinished PASSED
+
+CampaignTest > aMapWrittenAsTextGetsPadsRoundItsBasesAndStations PASSED
+
+GoldenTest > sixPlayers STANDARD_OUT
+    six: 27 turns match the reference
+
+GoldenTest > sixPlayers PASSED
+
+GoldenTest > shortTurnsOnLava STANDARD_OUT
+    lava: 24 turns match the reference
+
+GoldenTest > shortTurnsOnLava PASSED
+
+GoldenTest > duel STANDARD_OUT
+    duel: 16 turns match the reference
+
+GoldenTest > duel PASSED
+
+GoldenTest > teams STANDARD_OUT
+    teams: 17 turns match the reference
+
+GoldenTest > teams PASSED
+
+GoldenTest > teleporters STANDARD_OUT
+    teleport: 10 turns match the reference
+
+GoldenTest > teleporters PASSED
+
+MapEditTest > aSavedMapComesBackAndBotsCanPlayOnIt STANDARD_OUT
+    bots on a map from the editor: team 0 won on turn 15
+
+MapEditTest > aSavedMapComesBackAndBotsCanPlayOnIt PASSED
+
+MapEditTest > unitsArePlacedForASideAndAreThereWhenTheBattleBegins PASSED
+
+MapEditTest > aBlankMapIsPlayableAndPaintingFollowsTheRules PASSED
+
+MapEditTest > everyBuiltInMapSurvivesBeingWrittenAsTextAndReadBack PASSED
+
+MapEditTest > aHugeMapIsReadAndLandscapedInReasonableTime STANDARD_OUT
+    landscape of 61 x 41 at quality 2: 1358 ms, 200200 + 411936 triangles
+
+MapEditTest > aHugeMapIsReadAndLandscapedInReasonableTime FAILED
+    java.lang.OutOfMemoryError: Java heap space
+        at kotlin.collections.CollectionsKt___CollectionsKt.toFloatArray(_Collections.kt:1136)
+        at io.github.lionblaze55.countermand.core.MapEditTest.all(MapEditTest.kt:19)
+        at io.github.lionblaze55.countermand.core.MapEditTest.aHugeMapIsReadAndLandscapedInReasonableTime(MapEditTest.kt:113)
+
+MapEditTest > aTileCanBeGivenAnotherLandsLookAndTheMapKeepsItThroughAFile PASSED
+
+MapEditTest > settingsAreReadBackAsTheyWereWritten PASSED
+
+NetTest > aDroppedPlayerIsWaitedForCanRejoinAndTheHostCanComeBackToo STANDARD_OUT
+    dropped, waited for, rejoined, replaced by a bot, and the host came back: turn 16, checksums equal throughout
+
+NetTest > aDroppedPlayerIsWaitedForCanRejoinAndTheHostCanComeBackToo PASSED
+
+NetTest > threeDevicesOnTheLocalNetworkSeeTheSameBattle STANDARD_OUT
+    keep over lan: 12 turns on 3 devices, checksums equal every turn (4 players, 3.0 s turns)
+
+NetTest > threeDevicesOnTheLocalNetworkSeeTheSameBattle PASSED
+
+NetTest > aRoomCodeWorksThroughTwoRelaysAtOnceAndCarriesAMapFromTheEditor STANDARD_OUT
+    u_host-map over code: 12 turns on 3 devices, checksums equal every turn (4 players, 3.0 s turns)
+
+NetTest > aRoomCodeWorksThroughTwoRelaysAtOnceAndCarriesAMapFromTheEditor PASSED
+
+NetTest > withAPlanningTimerTheTurnDoesNotWaitForeverForASlowPlayer STANDARD_OUT
+    planning timer: a turn went ahead 1403 ms after it began, without the slow player's orders
+
+NetTest > withAPlanningTimerTheTurnDoesNotWaitForeverForASlowPlayer PASSED
+
+NetTest > alliesTalkOrdersCanBeTakenBackAndTheRoomPlaysAgain STANDARD_OUT
+    colours, talk between allies, orders taken back, another battle in the same room and removing a player: ok
+
+NetTest > alliesTalkOrdersCanBeTakenBackAndTheRoomPlaysAgain PASSED
+
+NetTest > devicesThatDisagreeWorkTheBattleOutAgain PASSED
+
+NetTest > ordersSurviveTheTrip PASSED
+
+NewVehicleTest > itsOwnOrdersComeBeforeTheFactorysAndTheFactorysAreForTheNext PASSED
+
+NewVehicleTest > itSetsOffInTheTurnItAppears PASSED
+
+NewVehicleTest > nonsenseIsHarmless PASSED
+
+NewVehicleTest > itDoesNotAppearOnTopOfAnything PASSED
+
+NewVehicleTest > itCanAttackAndFollowAndBeToldToStay PASSED
+
+NewVehicleTest > battlesSavedBeforeThisCanStillBeContinued PASSED
+
+StationTest > noSideHasAPadTheOtherLacks PASSED
+
+StationTest > aStationIsNotTakenFromUnderABuilding PASSED
+
+StationTest > battlesFromBeforeKeepTheirRule PASSED
+
+StationTest > aTieGoesToTheOwnBank PASSED
+
+StationTest > norWithAVehicleOfTheirsNearby PASSED
+
+StationTest > nobodyDefendsAStationNobodyHas PASSED
+
+StepTest > whatAScreenShowsNeverChangesTheBattle STANDARD_OUT
+    two screens agreed for 225 turns
+
+StepTest > whatAScreenShowsNeverChangesTheBattle PASSED
+
+StepTest > norDoesItWhereUnitsHide STANDARD_OUT
+    crowds: 480 turns, 441 times somebody was hidden, apart in 0 battles
+
+StepTest > norDoesItWhereUnitsHide PASSED
+
+SoundsTest > everyEffectIsAudibleAndEnds STANDARD_OUT
+    DIAG laser    loudest 0.58, over 80% of full scale 0.0% of the time, biggest leap 0.29, standing out 5.9 times
+    DIAG shell    loudest 0.74, over 80% of full scale 0.0% of the time, biggest leap 0.28, standing out 3.3 times
+    DIAG bolt     loudest 0.52, over 80% of full scale 0.0% of the time, biggest leap 0.26, standing out 4.0 times
+    DIAG arty     loudest 0.85, over 80% of full scale 0.0% of the time, biggest leap 0.27, standing out 3.5 times
+    DIAG missile  loudest 0.74, over 80% of full scale 0.0% of the time, biggest leap 0.15, standing out 3.6 times
+    DIAG rocket   loudest 0.68, over 80% of full scale 0.0% of the time, biggest leap 0.20, standing out 6.2 times
+    DIAG flame    loudest 0.44, over 80% of full scale 0.0% of the time, biggest leap 0.13, standing out 3.3 times
+    DIAG fist     loudest 0.44, over 80% of full scale 0.0% of the time, biggest leap 0.22, standing out 17.0 times
+    DIAG punch    loudest 0.85, over 80% of full scale 0.0% of the time, biggest leap 0.30, standing out 3.3 times
+    DIAG fire     loudest 0.58, over 80% of full scale 0.0% of the time, biggest leap 0.23, standing out 3.5 times
+    DIAG burst    loudest 0.64, over 80% of full scale 0.0% of the time, biggest leap 0.27, standing out 3.8 times
+    DIAG plasma   loudest 0.80, over 80% of full scale 0.0% of the time, biggest leap 0.21, standing out 6.5 times
+    DIAG boom1    loudest 0.64, over 80% of full scale 0.0% of the time, biggest leap 0.20, standing out 3.5 times
+    DIAG boom2    loudest 0.74, over 80% of full scale 0.0% of the time, biggest leap 0.24, standing out 3.4 times
+    DIAG boom3    loudest 0.80, over 80% of full scale 0.0% of the time, biggest leap 0.31, standing out 5.2 times
+    DIAG clang    loudest 0.62, over 80% of full scale 0.0% of the time, biggest leap 0.23, standing out 2.3 times
+    DIAG zap      loudest 0.44, over 80% of full scale 0.0% of the time, biggest leap 0.26, standing out 4.9 times
+    DIAG shield   loudest 0.38, over 80% of full scale 0.0% of the time, biggest leap 0.18, standing out 3.4 times
+    DIAG whiff    loudest 0.28, over 80% of full scale 0.0% of the time, biggest leap 0.07, standing out 2.8 times
+    DIAG pd       loudest 0.52, over 80% of full scale 0.0% of the time, biggest leap 0.35, standing out 4.6 times
+    DIAG pop      loudest 0.52, over 80% of full scale 0.0% of the time, biggest leap 0.13, standing out 3.6 times
+    DIAG wreck    loudest 0.58, over 80% of full scale 0.0% of the time, biggest leap 0.19, standing out 5.4 times
+    DIAG collapse loudest 0.55, over 80% of full scale 0.0% of the time, biggest leap 0.12, standing out 5.4 times
+    DIAG shock    loudest 0.85, over 80% of full scale 0.0% of the time, biggest leap 0.23, standing out 4.1 times
+    DIAG charge   loudest 0.52, over 80% of full scale 0.0% of the time, biggest leap 0.25, standing out 23.5 times
+    DIAG orbital  loudest 0.85, over 80% of full scale 0.0% of the time, biggest leap 0.28, standing out 4.2 times
+    DIAG emp      loudest 0.38, over 80% of full scale 0.0% of the time, biggest leap 0.25, standing out 4.8 times
+    DIAG heal     loudest 0.16, over 80% of full scale 0.0% of the time, biggest leap 0.09, standing out 5.1 times
+    DIAG warp     loudest 0.52, over 80% of full scale 0.0% of the time, biggest leap 0.36, standing out 3.4 times
+    DIAG upgrade  loudest 0.44, over 80% of full scale 0.0% of the time, biggest leap 0.20, standing out 65.4 times
+    DIAG shieldup loudest 0.44, over 80% of full scale 0.0% of the time, biggest leap 0.21, standing out 13.5 times
+    DIAG step     loudest 0.44, over 80% of full scale 0.0% of the time, biggest leap 0.10, standing out 3.4 times
+    DIAG ready    loudest 0.38, over 80% of full scale 0.0% of the time, biggest leap 0.09, standing out 3.3 times
+    DIAG capture  loudest 0.52, over 80% of full scale 0.0% of the time, biggest leap 0.14, standing out 3.5 times
+    DIAG lost     loudest 0.44, over 80% of full scale 0.0% of the time, biggest leap 0.07, standing out 10.5 times
+    DIAG alarm    loudest 0.44, over 80% of full scale 0.0% of the time, biggest leap 0.30, standing out 23.0 times
+    DIAG win      loudest 0.58, over 80% of full scale 0.0% of the time, biggest leap 0.10, standing out 3.9 times
+    DIAG lose     loudest 0.52, over 80% of full scale 0.0% of the time, biggest leap 0.05, standing out 0.0 times
+    DIAG tick     loudest 0.13, over 80% of full scale 0.0% of the time, biggest leap 0.04, standing out 0.0 times
+    DIAG click    loudest 0.24, over 80% of full scale 0.0% of the time, biggest leap 0.06, standing out 3.2 times
+    DIAG select   loudest 0.24, over 80% of full scale 0.0% of the time, biggest leap 0.08, standing out 0.0 times
+    DIAG order    loudest 0.28, over 80% of full scale 0.0% of the time, biggest leap 0.09, standing out 3.7 times
+    DIAG attack   loudest 0.34, over 80% of full scale 0.0% of the time, biggest leap 0.10, standing out 9.1 times
+    DIAG buy      loudest 0.28, over 80% of full scale 0.0% of the time, biggest leap 0.07, standing out 2.7 times
+    DIAG deny     loudest 0.34, over 80% of full scale 0.0% of the time, biggest leap 0.19, standing out 73.4 times
+    DIAG execute  loudest 0.58, over 80% of full scale 0.0% of the time, biggest leap 0.17, standing out 22.9 times
+    46 effects, laser 0.18s, shell 0.22s, bolt 0.17s, arty 0.56s, missile 1.42s, rocket 0.88s, flame 0.50s, fist 0.23s, punch 0.47s, fire 0.32s, burst 1.16s, plasma 0.64s, boom1 0.70s, boom2 1.00s, boom3 1.46s, clang 0.16s, zap 0.15s, shield 0.17s, whiff 0.14s, pd 0.29s, pop 0.30s, wreck 0.74s, collapse 1.60s, shock 1.06s, charge 0.94s, orbital 2.51s, emp 0.36s, heal 0.14s, warp 0.56s, upgrade 0.88s, shieldup 0.45s, step 0.15s, ready 0.48s, capture 0.80s, lost 0.78s, alarm 0.67s, win 1.92s, lose 1.92s, tick 0.04s, click 0.06s, select 0.10s, order 0.17s, attack 0.15s, buy 0.34s, deny 0.18s, execute 0.47s
+
+SoundsTest > everyEffectIsAudibleAndEnds PASSED
+
+SoundsTest > theScoreLoops STANDARD_OUT
+    calm: 20s, rms 0.125, peak 0.63, seam 0.293, biggest step 0.30
+    heat: 20s, rms 0.142, peak 0.65, seam 0.261, biggest step 0.31
+
+SoundsTest > theScoreLoops PASSED
+
+UpdatesTest > refusesAFileThatDoesNotMatchItsChecksum PASSED
+
+UpdatesTest > versionsCompareNumberByNumber PASSED
+
+UpdatesTest > findsANewerReleaseAndPicksThisPlatformsFile PASSED
+
+UpdatesTest > downloadsAndChecksTheFile PASSED
+
+49 tests completed, 1 failed, 1 skipped
+
+> Task :core:test FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798438932518.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/countermand/countermand/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':core:test'.
+> There were failing tests. See the report at: file:///home/runner/work/countermand/countermand/core/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 1m 46s
+42 actionable tasks: 42 executed

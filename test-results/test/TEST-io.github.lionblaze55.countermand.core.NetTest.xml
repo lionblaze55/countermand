@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.countermand.core.NetTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-28T06:23:23.999Z" hostname="runnervmee2he" time="20.045">
+  <properties/>
+  <testcase name="aDroppedPlayerIsWaitedForCanRejoinAndTheHostCanComeBackToo" classname="io.github.lionblaze55.countermand.core.NetTest" time="8.908"/>
+  <testcase name="threeDevicesOnTheLocalNetworkSeeTheSameBattle" classname="io.github.lionblaze55.countermand.core.NetTest" time="0.763"/>
+  <testcase name="aRoomCodeWorksThroughTwoRelaysAtOnceAndCarriesAMapFromTheEditor" classname="io.github.lionblaze55.countermand.core.NetTest" time="7.485"/>
+  <testcase name="withAPlanningTimerTheTurnDoesNotWaitForeverForASlowPlayer" classname="io.github.lionblaze55.countermand.core.NetTest" time="1.418"/>
+  <testcase name="alliesTalkOrdersCanBeTakenBackAndTheRoomPlaysAgain" classname="io.github.lionblaze55.countermand.core.NetTest" time="1.292"/>
+  <testcase name="devicesThatDisagreeWorkTheBattleOutAgain" classname="io.github.lionblaze55.countermand.core.NetTest" time="0.177"/>
+  <testcase name="ordersSurviveTheTrip" classname="io.github.lionblaze55.countermand.core.NetTest" time="0.001"/>
+  <system-out><![CDATA[dropped, waited for, rejoined, replaced by a bot, and the host came back: turn 16, checksums equal throughout
+keep over lan: 12 turns on 3 devices, checksums equal every turn (4 players, 3.0 s turns)
+u_host-map over code: 12 turns on 3 devices, checksums equal every turn (4 players, 3.0 s turns)
+planning timer: a turn went ahead 1403 ms after it began, without the slow player's orders
+colours, talk between allies, orders taken back, another battle in the same room and removing a player: ok
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.countermand.core.BotTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-28T06:23:09.231Z" hostname="runnervmee2he" time="11.331">
+  <properties/>
+  <testcase name="levelsRankInOrder" classname="io.github.lionblaze55.countermand.core.BotTest" time="8.009"/>
+  <testcase name="matchesEndOnEveryMap" classname="io.github.lionblaze55.countermand.core.BotTest" time="0.56"/>
+  <testcase name="matchesEndOnTheHugeMap" classname="io.github.lionblaze55.countermand.core.BotTest" time="2.762"/>
+  <system-out><![CDATA[hard beat easy in 35 of 40
+normal beat easy in 33 of 40
+hard beat normal in 27 of 40
+insane beat hard in 36 of 40
+fords: team 1 won on turn 12
+gulch: team 0 won on turn 20
+saddle: team 1 won on turn 14
+isles: team 1 won on turn 19
+keep: team 0 won on turn 17
+slag: team 0 won on turn 28
+crown: team 0 won on turn 16
+country: team 0 won on turn 39, 37 ms a turn
+country, everyone for themselves: team 2 won on turn 63, 20 ms a turn
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

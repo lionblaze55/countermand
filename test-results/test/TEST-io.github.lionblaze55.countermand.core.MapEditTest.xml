@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.countermand.core.MapEditTest" tests="7" skipped="0" failures="1" errors="0" timestamp="2026-12-28T06:23:21.016Z" hostname="runnervmee2he" time="2.97">
+  <properties/>
+  <testcase name="aSavedMapComesBackAndBotsCanPlayOnIt" classname="io.github.lionblaze55.countermand.core.MapEditTest" time="0.01"/>
+  <testcase name="unitsArePlacedForASideAndAreThereWhenTheBattleBegins" classname="io.github.lionblaze55.countermand.core.MapEditTest" time="0.015"/>
+  <testcase name="aBlankMapIsPlayableAndPaintingFollowsTheRules" classname="io.github.lionblaze55.countermand.core.MapEditTest" time="0.006"/>
+  <testcase name="everyBuiltInMapSurvivesBeingWrittenAsTextAndReadBack" classname="io.github.lionblaze55.countermand.core.MapEditTest" time="0.036"/>
+  <testcase name="aHugeMapIsReadAndLandscapedInReasonableTime" classname="io.github.lionblaze55.countermand.core.MapEditTest" time="2.579">
+    <failure message="java.lang.OutOfMemoryError: Java heap space" type="java.lang.OutOfMemoryError">java.lang.OutOfMemoryError: Java heap space
+	at kotlin.collections.CollectionsKt___CollectionsKt.toFloatArray(_Collections.kt:1136)
+	at io.github.lionblaze55.countermand.core.MapEditTest.all(MapEditTest.kt:19)
+	at io.github.lionblaze55.countermand.core.MapEditTest.aHugeMapIsReadAndLandscapedInReasonableTime(MapEditTest.kt:113)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+	at org.gradle.api.internal.tasks.testing.junit.JUnitTestClassExecutor.runTestClass(JUnitTestClassExecutor.java:112)
+	at org.gradle.api.internal.tasks.testing.junit.JUnitTestClassExecutor.execute(JUnitTestClassExecutor.java:58)
+	at org.gradle.api.internal.tasks.testing.junit.JUnitTestClassExecutor.execute(JUnitTestClassExecutor.java:40)
+	at org.gradle.api.internal.tasks.testing.junit.AbstractJUnitTestClassProcessor.processTestClass(AbstractJUnitTestClassProcessor.java:54)
+	at org.gradle.api.internal.tasks.testing.SuiteTestClassProcessor.processTestClass(SuiteTestClassProcessor.java:53)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+</failure>
+  </testcase>
+  <testcase name="aTileCanBeGivenAnotherLandsLookAndTheMapKeepsItThroughAFile" classname="io.github.lionblaze55.countermand.core.MapEditTest" time="0.32"/>
+  <testcase name="settingsAreReadBackAsTheyWereWritten" classname="io.github.lionblaze55.countermand.core.MapEditTest" time="0.002"/>
+  <system-out><![CDATA[bots on a map from the editor: team 0 won on turn 15
+landscape of 61 x 41 at quality 2: 1358 ms, 200200 + 411936 triangles
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
