@@ -767,11 +767,8 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         r.dist = lerp(r.dist, r.td, k)
         r.yaw += angd(r.yaw, r.ty) * k
         r.pitch =
-            lerp(
-                0.92f,
-                1.26f,
-                ((r.dist - 14) / 55).coerceIn(0f, 1f),
-            ) // fairly steep, so a finger lands on the tile it means
+            // fairly steep, so a finger lands on the tile it means
+            lerp(0.92f, 1.26f, ((r.dist - 14) / 55).coerceIn(0f, 1f))
         r.shake *= exp(-dt * 6)
         val q = if (shakeOn) r.shake else 0f
         val ox = rand(-q, q)
@@ -1042,9 +1039,8 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
      */
     fun reach(c: Int, r: Int, far: Int, near: Int, col: Rgb, al: Float, fill: Float = 0f) {
         val g =
-            reaches.getOrPut(
-                "$c,$r,$far,$near"
-            ) { // worked out once per tile and range, drawn every frame
+            reaches.getOrPut("$c,$r,$far,$near") {
+                // worked out once per tile and range, drawn every frame
                 if (reaches.size > 80) reaches.clear()
                 val inRange = HashSet<Int>()
                 val rr = S * 0.577f

@@ -126,11 +126,8 @@ internal fun monkey(
                     val r = rects().filter { it.first.isNotBlank() }
                     if (r.isNotEmpty()) {
                         val p = List(5) { r.random(rnd) }.minBy { pressed[it.first] ?: 0 }
-                        pressed.merge(
-                            p.first,
-                            1,
-                            Int::plus,
-                        ) // what has been pressed least comes first
+                        // what has been pressed least comes first
+                        pressed.merge(p.first, 1, Int::plus)
                         log += "press '${p.first}'"
                         press(p.second.center)
                     }

@@ -159,14 +159,8 @@ class Bot(private val rnd: Random = Random.Default) {
         }
         fun close(e: Ent, x: Int, y: Int) = close(type(e).cls == "a", x, y)
         val homeThreat = threat(hq.x, hq.y, 6)
-        val rich =
-            if (diff == "easy") 0
-            else
-                min(
-                    6,
-                    me.energy / 1500,
-                ) // with more energy than it can spend, a bot builds a bigger army from more
-        // factories
+        // with more energy than it can spend, a bot builds a bigger army from more factories
+        val rich = if (diff == "easy") 0 else min(6, me.energy / 1500)
         val frontNode = held.minByOrNull { d(foeHq, it) }
         val fx = frontNode?.x ?: hq.x
         val fy = frontNode?.y ?: hq.y // the held station closest to the enemy, or home
@@ -236,9 +230,8 @@ class Bot(private val rnd: Random = Random.Default) {
                 .filter { !ally(it) }
                 .map { Goal(it, threat(it.x, it.y, 4), d(hq, it)) }
                 .sortedBy { it.far + it.th / 80 }
-                .take(
-                    if (units.size > lv.max) 3 else lv.cap
-                ) // a big army goes for their base and leaves only a few to gather stations
+                // a big army goes for their base and leaves only a few to gather stations
+                .take(if (units.size > lv.max) 3 else lv.cap)
         // don't walk into a stronger group alone (the easy level hasn't learned that)
         if (lv.wary && homeThreat < 80)
             for (e in units) if (e.id !in busy && !type(e).arm) {

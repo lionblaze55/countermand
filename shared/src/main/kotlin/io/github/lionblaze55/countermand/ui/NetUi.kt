@@ -398,6 +398,8 @@ private fun BaseMap(room: NetHud, modifier: Modifier, set: ((Session) -> Unit) -
         play("click")
     }
     Column(modifier, Arrangement.spacedBy(4.dp)) {
+        // not ::tap: a reference to a local function is kept from the first time, with what it knew
+        // then
         SideMap(
             m,
             Modifier.fillMaxWidth(),
@@ -408,8 +410,7 @@ private fun BaseMap(room: NetHud, modifier: Modifier, set: ((Session) -> Unit) -
             },
         ) {
             tap(it)
-        } // not ::tap: a reference to a local function is kept from the first time, with what it
-        // knew then
+        }
         Txt(
             if (said != "") said
             else if (held >= 0) "Now tap where ${room.slots[held].name} goes."

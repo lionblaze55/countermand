@@ -651,9 +651,8 @@ class Sim(val s: State) {
             return false
         }
         val b = g[k]
-        if (
-            b != 0 && b != e.id && !(friend(b, e) && (e.rt.size > 1 || byId.getValue(b).nx >= 0))
-        ) { // friends step around each other, enemies block
+        if (b != 0 && b != e.id && !(friend(b, e) && (e.rt.size > 1 || byId.getValue(b).nx >= 0))) {
+            // friends step around each other, enemies block
             if (++e.wt > 8) {
                 e.rt = route(e, gx, gy, reach, true)
                 e.wt = 1
@@ -1332,10 +1331,8 @@ class Sim(val s: State) {
             var d =
                 if (hit.fire) hit.raw
                 else
-                    max(
-                        1.0,
-                        hit.raw - stats(q).armor,
-                    ) // armor takes a flat amount off every hit; fire ignores it
+                // armor takes a flat amount off every hit; fire ignores it
+                max(1.0, hit.raw - stats(q).armor)
             if (type(q).cls == "s") d *= siege
             if (hit.by >= 0 && hit.by != q.o) s.players[hit.by].dmg += min(d, q.hp + max(0.0, q.sh))
             if (q.sh > 0) {

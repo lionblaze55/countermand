@@ -167,11 +167,8 @@ class GameScreen(
     private var done = 0 // steps of this action phase so far
     private var acc = 0f // time waiting to become steps
     private var time = 0f
-    private val before =
-        HashMap<
-            Int,
-            FloatArray,
-        >() // where each unit was one step ago (on the map's plane), to draw it in between
+    // where each unit was one step ago (on the map's plane), to draw it in between
+    private val before = HashMap<Int, FloatArray>()
     private var announced = false // the win or lose sound has played
 
     // --- the plan for the coming turn ---
@@ -372,10 +369,8 @@ class GameScreen(
 
     private var scan: LanScan? = null
     private var seated = 0
-    private val netTurns =
-        ArrayDeque<
-            Map<Int, Orders>
-        >() // turns the host has sent that are waiting for the one before to finish playing
+    // turns the host has sent that are waiting for the one before to finish playing
+    private val netTurns = ArrayDeque<Map<Int, Orders>>()
 
     /** This player's orders are in and the turn has not started: nothing more can be planned. */
     private fun waiting() = net?.let { it.phase == "play" && it.locked } == true
@@ -765,12 +760,8 @@ class GameScreen(
 
     /** The editor's map, kept while it is being tried out in a battle, to go back to. */
     private var draft: MapEdit? = null
-    private val painted =
-        HashMap<
-            Int,
-            Rgb,
-        >() // tiles changed by the stroke in progress, shown as flat colour until the landscape is
-    // rebuilt
+    // tiles changed by the stroke in progress, shown as flat colour until the landscape is rebuilt
+    private val painted = HashMap<Int, Rgb>()
     private var painting = false
 
     /** Opens the editor on a map. */
@@ -1060,9 +1051,8 @@ class GameScreen(
             )
         )
         if (draft == null)
-            keep(
-                mapOf("level" to botLevel)
-            ) // trying a map out from the editor is not a battle to go back to
+        // trying a map out from the editor is not a battle to go back to
+        keep(mapOf("level" to botLevel))
     }
 
     /**
@@ -1732,9 +1722,8 @@ class GameScreen(
                 if (e != null)
                     change {
                         val u = Data.up(e.t, id)!!
-                        if (
-                            id in pending(e.id)
-                        ) { // taken back, and with it whatever was ordered on the strength of it
+                        if (id in pending(e.id)) {
+                            // taken back, and with it whatever was ordered on the strength of it
                             val gone = arrayListOf(id)
                             for (o in Data.UP.getValue(e.t)) if (o.req in gone) gone.add(o.id)
                             for (q in kin()) {
@@ -2083,8 +2072,8 @@ class GameScreen(
     fun pointerDown(id: Int, x: Float, y: Float) {
         if (attract) return
         fingers[id] = Finger(x, y)
-        edit?.let { e
-            -> // in the editor one finger paints (unless the hand is picked), two move the view
+        edit?.let { e ->
+            // in the editor one finger paints (unless the hand is picked), two move the view
             if (fingers.size == 1) {
                 downX = x
                 downY = y
@@ -2468,9 +2457,8 @@ class GameScreen(
                         d.g = null
                         ui(if (sim.teamOf(target) == team) "order" else "attack")
                     }
-                } else if (
-                    tile != null && (type(e).speed != 0.0 || factory)
-                ) { // one more stop on the way if stops are being added, otherwise a new way
+                } else if (tile != null && (type(e).speed != 0.0 || factory)) {
+                    // one more stop on the way if stops are being added, otherwise a new way
                     val old = d.p
                     d.p =
                         if (adding && old != null && old.isNotEmpty() && old.size < 12)
@@ -2532,9 +2520,8 @@ class GameScreen(
         if (live != null && netTurns.isNotEmpty()) stopReplay()
         if (!running && edit == null && netTurns.isNotEmpty() && net?.phase == "play")
             run(netTurns.removeFirst())
-        edit?.let { e
-            -> // the editor: the whole map in view with no fog, and the stroke in progress as flat
-            // colour
+        // the editor: the whole map in view with no fog, and the stroke in progress as flat colour
+        edit?.let { e ->
             heat += (0f - heat) * (1 - kotlin.math.exp(-dt * 1.2f))
             view.updateCam(dt)
             view.fog(null, dt)
@@ -2708,9 +2695,8 @@ class GameScreen(
         if (planning && !attract && handTo == "") marks()
         if (!attract)
             ent(selected)?.let { e ->
-                if (
-                    mine(e) || sim.shown(team, e)
-                ) { // the selected unit: a broken ring, and how far its weapon reaches
+                if (mine(e) || sim.shown(team, e)) {
+                    // the selected unit: a broken ring, and how far its weapon reaches
                     view.dashRing(
                         px(e),
                         pz(e),
@@ -2858,15 +2844,8 @@ class GameScreen(
             if (e.t != "factory" || first(e.id) != null || !coming().containsKey(-e.id))
                 route(e, d?.p, d?.t, d?.g, yellow, if (e.id == selected) 1f else 0.6f)
             if (e.id != selected && e.id in group)
-                v.dashRing(
-                    px(e),
-                    pz(e),
-                    0.6f,
-                    0.06f,
-                    Renderer.ORB,
-                    0.75f,
-                    10,
-                ) // picked together with the selected one
+            // picked together with the selected one
+            v.dashRing(px(e), pz(e), 0.6f, 0.06f, Renderer.ORB, 0.75f, 10)
         }
         // special abilities switched on for this turn, and orbital strikes that have their tile
         for ((id, d) in plan.units) {

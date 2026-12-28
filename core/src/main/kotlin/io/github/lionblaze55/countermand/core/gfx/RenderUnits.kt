@@ -35,9 +35,9 @@ fun Renderer.units(
     showAll: Boolean,
     prev: (Int) -> FloatArray?,
 ) {
-    this.sim =
-        sim // the battle on screen can be swapped for another one on the same map: a saved one
-    // coming back, or the last turn being watched again
+    // the battle on screen can be swapped for another one on the same map: a saved one coming back,
+    // or the last turn being watched again
+    this.sim = sim
     val seen = HashSet<Int>()
     val st = St(grey, floatArrayOf(0f, 99f, 1f, 0f), false)
     for (n in sim.s.nodes) node(n, st)

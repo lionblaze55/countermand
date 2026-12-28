@@ -78,6 +78,7 @@ fun main(args: Array<String>) {
     val h = (hDp * density).toInt()
     val gfx = Headless(w, h)
     val game =
+        // the same battle every time, so the checks below mean something
         GameScreen(
             gfx.gl,
             args.firstOrNull()?.takeIf {
@@ -86,7 +87,7 @@ fun main(args: Array<String>) {
             "easy",
             2,
             seed = 11L,
-        ) // the same battle every time, so the checks below mean something
+        )
     game.view.screenFbo = gfx.target
     game.resize(w, h)
     val sim = game.sim

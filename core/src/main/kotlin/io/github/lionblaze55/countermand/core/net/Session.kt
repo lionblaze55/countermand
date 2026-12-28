@@ -174,17 +174,13 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     private val off = HashSet<Int>()
     private val hashes = HashMap<Int, Long>()
     private val claims = HashMap<String, Pair<Int, Long>>()
-    private val gone =
-        HashMap<Int, Long>() // players whose connection dropped, and when: still waited for
-    private val away =
-        HashSet<
-            Int
-        >() // of those, the ones who have not been back since this battle was opened again: waited
-    // for without end
-    private val asked =
-        HashSet<
-            Int
-        >() // players who have not said yet whether they keep playing after somebody left
+    // players whose connection dropped, and when: still waited for
+    private val gone = HashMap<Int, Long>()
+    // of those, the ones who have not been back since this battle was opened again: waited for
+    // without end
+    private val away = HashSet<Int>()
+    // players who have not said yet whether they keep playing after somebody left
+    private val asked = HashSet<Int>()
     private var absent = emptyList<Int>() // who is not here right now, as every device knows it
     private val history = ArrayList<JsonObject>() // every turn's orders, for players who come back
     private var planFrom = 0L // when planning for this turn began, for the planning timer
@@ -1002,10 +998,9 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
      * battle's checksum. [over]: the battle has ended.
      */
     fun turnEnded(now: Int, hash: Long, over: Boolean = false) {
-        val t =
-            if (over) now + 1
-            else now // the last turn of a battle does not begin another one, and its checksum must
-        // not pass for that of the turn before
+        // the last turn of a battle does not begin another one, and its checksum must not pass for
+        // that of the turn before
+        val t = if (over) now + 1 else now
         locked = false
         lockedSeats = emptySet()
         busy = false
@@ -1169,10 +1164,9 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
                         return
                     }
                     val known = slots.firstOrNull { it.id == f }
-                    if (
-                        phase != "lobby"
-                    ) { // someone who was in this battle is back: send them everything, and the bot
-                        // steps aside
+                    // someone who was in this battle is back: send them everything, and the bot
+                    // steps aside
+                    if (phase != "lobby") {
                         val seat = ids.indexOf(f)
                         if (seat < 0 || phase != "play") {
                             room.send(

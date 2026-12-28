@@ -202,11 +202,8 @@ internal fun BattleScreen(
                             host.game { it.resetView() }
                         }
                     val run = s.phase == "Combat" || s.phase == "Replay"
-                    val timed =
-                        !run &&
-                            s.planLeft >=
-                                0 // while planning against a timer, the clock counts that down
-                    // instead
+                    // while planning against a timer, the clock counts that down instead
+                    val timed = !run && s.planLeft >= 0
                     val t =
                         if (run) s.clock.coerceAtLeast(0f)
                         else if (timed) s.planLeft.toFloat() else s.length

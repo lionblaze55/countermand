@@ -334,10 +334,8 @@ internal fun EditorHud(host: Host, s: Hud, backs: Int, leave: () -> Unit, test: 
     // every base has its letter over it, as players will see it in the room. Under the panels, so
     // they never hide a button
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val roomy =
-            maxHeight >=
-                400.dp // on a low screen the list of units does without its headings, to fit over
-        // the row of sides
+        // on a low screen the list of units does without its headings, to fit over the row of sides
+        val roomy = maxHeight >= 400.dp
         for (sd in e.all) if (sd.x in 0f..1f && sd.y in 0f..1f)
             SideChip(
                 sd.letter,

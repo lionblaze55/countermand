@@ -37,7 +37,7 @@ Needs a JDK (17 or newer). The wrapper downloads the rest.
 tools/pack-linux.sh              # the Linux download, with Java inside it
 ```
 
-## Layout of the code
+## Formatting
 
 `./gradlew format` lays every Kotlin file out the same way (ktfmt, Kotlin's own style: four spaces, lines up to
 100 characters). Run it before a commit. The build on GitHub runs `./gradlew formatCheck` and fails if a file is

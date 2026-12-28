@@ -14,12 +14,10 @@ import java.nio.ByteOrder
 import kotlin.concurrent.thread
 
 class Sfx(ctx: Context) {
+    // enough that a volley does not cut older sounds off in the middle, which is heard as a click
     private val pool =
         SoundPool.Builder()
-            .setMaxStreams(
-                20
-            ) // enough that a volley does not cut older sounds off in the middle, which is heard as
-            // a click
+            .setMaxStreams(20)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
@@ -54,11 +52,9 @@ class Sfx(ctx: Context) {
     fun play(name: String, pan: Float, gain: Float) {
         val id = ids[name] ?: return
         if (id !in ready || volume <= 0f) return
-        val g =
-            gain *
-                volume *
-                0.8f // room to spare, so several effects at once with the music do not add up past
-        // full scale
+        // room to spare, so several effects at once with the music do not add up past full scale
+        val g = gain * volume * 0.8f
+        // a little higher or lower every time, as real things are
         pool.play(
             id,
             g * (1 - pan.coerceAtLeast(0f)),
@@ -66,7 +62,7 @@ class Sfx(ctx: Context) {
             1,
             0,
             0.94f + kotlin.random.Random.nextFloat() * 0.12f,
-        ) // a little higher or lower every time, as real things are
+        )
     }
 
     fun pause() = pool.autoPause()

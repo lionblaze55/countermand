@@ -310,9 +310,8 @@ fun main() {
         val now = System.nanoTime()
         val dt = ((now - last) / 1e9f).coerceAtMost(0.1f)
         last = now
-        if (
-            (nav.screen == "play" || nav.screen == "edit") && !nav.paused
-        ) { // the keys that are held: move, zoom and turn the view
+        if ((nav.screen == "play" || nav.screen == "edit") && !nav.paused) {
+            // the keys that are held: move, zoom and turn the view
             val pan = 900f * dt * scale
             if (GLFW_KEY_LEFT in held) game.panView(pan, 0f)
             if (GLFW_KEY_RIGHT in held) game.panView(-pan, 0f)

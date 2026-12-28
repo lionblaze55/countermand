@@ -307,9 +307,8 @@ class MainActivity : ComponentActivity(), Host {
                             val dt =
                                 if (last == 0L) 0f
                                 else
-                                    ((now - last) / 1e9f).coerceAtMost(
-                                        0.1f
-                                    ) // a long pause must not fast-forward the turn
+                                // a long pause must not fast-forward the turn
+                                ((now - last) / 1e9f).coerceAtMost(0.1f)
                             last = now
                             game?.let {
                                 it.frame(dt)

@@ -50,9 +50,9 @@ class Terrain(val map: GameMap, val quality: Int) {
         const val MARGIN = 8 // scenery tiles around the playable map
         const val RES = 4 // fog texture detail per tile
         const val DEEP = -7.0 // how far down a station's pits and edges go
-        const val BLOCK =
-            10 // the landscape is built in blocks this many tiles across, so that only those in
-        // view are drawn and only those changed are built again
+        // the landscape is built in blocks this many tiles across, so that only those in view are
+        // drawn and only those changed are built again
+        const val BLOCK = 10
         val THEMES =
             mapOf(
                 "desert" to
@@ -476,10 +476,8 @@ class Terrain(val map: GameMap, val quality: Int) {
     private fun buildGround(N: Int, x0: Int, y0: Int, x1: Int, y1: Int): FloatArray {
         val row = (x1 - x0) * N + 1
         val grid = FloatArray(row * ((y1 - y0) * N + 1) * 3)
-        for (j in y0 * N..y1 * N) for (i in
-            x0 * N..x1 *
-                    N) { // corners pushed off the grid a little so the ground doesn't look like
-            // graph paper
+        // corners pushed off the grid a little so the ground doesn't look like graph paper
+        for (j in y0 * N..y1 * N) for (i in x0 * N..x1 * N) {
             var x = i.toDouble() / N - MARGIN
             var y = j.toDouble() / N - MARGIN
             // ...but less so on banks and cliff faces, where a corner out of place makes a spike or

@@ -543,11 +543,8 @@ class CodeRoom(
                     peer(id, false)
                 send(null, buildJsonObject { put("k", "beat") })
                 if (host)
-                    publish(
-                        inT,
-                        null,
-                        buildJsonObject { put("k", "host") },
-                    ) // to the others, and to anyone else hosting under this code
+                // to the others, and to anyone else hosting under this code
+                publish(inT, null, buildJsonObject { put("k", "host") })
                 rivals.values.removeIf { now - it > 10_000 }
                 if (state == "connecting" && now - opened > 15_000) {
                     state = "failed"

@@ -931,14 +931,8 @@ object Sounds {
             val dl = (ms * RATE / 1000).toInt()
             for (i in 0 until n) rev[i + dl] += x[i] * g
         }
-        for (len in
-            intArrayOf(
-                809,
-                919,
-                1031,
-                1153,
-            )) { // four echoes that feed back into themselves, each a different length so they
-            // never line up
+        // four echoes that feed back into themselves, each a different length so they never line up
+        for (len in intArrayOf(809, 919, 1031, 1153)) {
             val buf = FloatArray(len)
             val g = 10f.pow(-3f * len / (tail * RATE))
             var lp = 0f

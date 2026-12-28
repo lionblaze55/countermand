@@ -44,8 +44,9 @@ class MapEdit(
 
     private val units = java.util.TreeMap<Int, Unit>()
 
-    init { // every base keeps a letter of its own, so that its units stay its units whatever
-        // happens to the other bases
+    // every base keeps a letter of its own, so that its units stay its units whatever happens to
+    // the other bases
+    init {
         for (k in 0 until w * h) if (cells[k] == 'H') freeLetter()?.let { cells[k] = it }
         for (u in units) {
             val f = u.split(' ')
@@ -342,9 +343,8 @@ class MapEdit(
 
     private fun tileOne(x: Int, y: Int): Boolean {
         if (x !in 0 until w || y !in 0 until h || brush == '?') return false
-        if (
-            brush in MapText.LAND_CHARS
-        ) { // a land brush changes the look of ground that is there, and nothing else
+        if (brush in MapText.LAND_CHARS) {
+            // a land brush changes the look of ground that is there, and nothing else
             val k = w * h + y * w + x
             val put = if (MapText.LANDS[MapText.LAND_CHARS.indexOf(brush)] == theme) '.' else brush
             if (!canMix || cells[y * w + x] == ' ' || cells[k] == put) return false
