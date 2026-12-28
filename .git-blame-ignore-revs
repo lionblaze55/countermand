@@ -4,3 +4,6 @@
 
 # Every Kotlin file laid out by ktfmt
 3dd73cb3fc37167da5c06f0302aac29f68288490
+
+# Comments the formatter had wrapped, moved to lines of their own
+8f578562923c574da7699d4dc374614fc5096ced

@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+Not released yet.
+- Bots attack what stands on a power station's building pads even while the station is defended by units they cannot
+  hit. Before, they only did so at stations nobody defended.
+
 ## 3.5.0
 
 Bases, teams and colours

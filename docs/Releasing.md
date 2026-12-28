@@ -5,7 +5,8 @@ How a version gets from the source to a phone.
 ## Android
 
 1. Set `versionCode` and `versionName` in `app/build.gradle.kts`, add a `## <version>` section to
-   `CHANGELOG.md`, commit and push to `main`. Version names are plain numbers (`3.0.2`): the updater compares
+   `CHANGELOG.md` (what has gathered under `## Next` since the last release goes into it), commit and push to
+   `main`. Version names are plain numbers (`3.0.2`): the updater compares
    them number by number.
 2. The Build workflow runs the tests and builds the app. It leaves an **unsigned** APK as the
    `countermand-apk` artifact and on the `ci-apk` branch (one commit, replaced on every build).
