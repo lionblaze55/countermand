@@ -6,7 +6,7 @@ How the project is put together, how to check a change, and the few rules that m
 
 | Where | What it is |
 |---|---|
-| `core/` | The whole game in plain Kotlin, with no Android code, so it builds and tests anywhere. `sim` is the rules, `data` the numbers and maps, `ai` the bots, `gfx` the renderer, `game` what a finger does and everything a battle needs around the rules (`GameScreen.kt`), `net` multiplayer and the updater, `audio` sound and music. |
+| `core/` | The whole game in plain Kotlin, with no Android code, so it builds and tests anywhere. `sim` is the rules, `data` the numbers and maps, `ai` the bots, `gfx` the renderer, `game` what a finger does and everything a battle needs around the rules (`GameScreen.kt`) and what the screens are told about it (`Hud.kt`), `net` multiplayer and the updater, `audio` sound and music. |
 | `shared/` | The screens, in Compose (`src/main`), built into the three modules below. `src/desktop` is what the Linux version and the checks share: OpenGL through LWJGL and the main-thread queue. |
 | `app/` | Android: the activity, sound output, how an update is installed. |
 | `pc/` | Linux: the window, mouse and keyboard, sound, how an update is installed. |
@@ -36,6 +36,13 @@ Needs a JDK (17 or newer). The wrapper downloads the rest.
 ./gradlew :app:assembleRelease   # the Android app (needs the Android SDK); unsigned, see Releasing.md
 tools/pack-linux.sh              # the Linux download, with Java inside it
 ```
+
+## Layout of the code
+
+`./gradlew format` lays every Kotlin file out the same way (ktfmt, Kotlin's own style: four spaces, lines up to
+100 characters). Run it before a commit. The build on GitHub runs `./gradlew formatCheck` and fails if a file is
+not laid out that way. The commit that first did this is listed in `.git-blame-ignore-revs`, so `git blame` looks
+past it.
 
 ## Checking a change
 
