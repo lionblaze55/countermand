@@ -1,6 +1,21 @@
 # Changelog
 
-## 3.4.0
+## 3.5.0
+
+Bases, teams and colours
+- **Pick your base.** The Players tab shows the map with a letter on every base: tap one to start there. The host can
+  move anyone. It works against bots too, so you can play any side of a scenario.
+- Every base has its letter in the room, the same one as in the map editor, and maps with units on them say how many
+  each side starts with.
+- **Teams by where the bases are**: neighbours together, or opposite each other. It means the same on every map now.
+- **Your colour is yours.** It goes with you to any base, and a map decides nobody's colour: map pictures show the
+  bases pale until someone is there. With two teams, the bots of one take cool colours and the other's warm ones.
+- **Scenarios for several players.** In the map editor, **Sides** says whom each side is for (a player or a bot) and
+  its team. A room that picks the map is set up that way, and the host can still change it.
+
+Lists
+- Vehicles and structures are listed under headings for what they are for, from cheap to expensive.
+- Upgrades start with the shield and go from cheap to expensive. One that needs another comes right after it.
 
 Multiplayer
 - **Two devices could end up with different battles**, which showed as different energy, units and stations. A unit
@@ -17,10 +32,11 @@ Power stations
 Maps
 - **A huge map**, Far Country: 61 by 41 tiles for up to four sides.
 - **A huge size in the editor**, 61 by 41 tiles, next to small, medium and large.
+- **A button in the editor puts the view back** when you have moved, zoomed or turned it.
 - **Units in the editor**: put any vehicle or structure on a map for any side, to be there when the battle starts.
 - The view zooms out far enough to see all of a huge map, and only what is in view is drawn.
 
-- Rows of maps have an arrow at the end when there are more to the side.
+- Lists have an arrow where they go on, to the side or further down.
 - The overview map is always there on a huge map, and drawing it takes much less work.
 
 Bots
@@ -31,7 +47,7 @@ Also fixed
 - Stripes in the land along the right edge of some maps.
 - On some phones the system's bars stayed on screen after the keyboard or a file chooser had been open.
 
-Battles saved in 3.2 and 3.3 can be continued, and keep the rules and maps they began with. For multiplayer everyone needs 3.4.
+Battles saved in 3.2 and 3.3 can be continued, and keep the rules and maps they began with. For multiplayer everyone needs 3.5.
 
 ## 3.3.0
 

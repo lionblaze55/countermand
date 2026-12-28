@@ -162,10 +162,13 @@ fun main(args: Array<String>) {
     /** Units placed in the editor, and the huge map. By itself: ./gradlew :desktop:run --args="scenario" */
     fun scenario() { val sized = if (System.getenv("SHOT_W") != null) { File("desktop/out/sizes").mkdirs(); "sizes/${wDp}x$hDp-" } else ""
         val e = MapEdit.blank("Last stand", "ice", 21, 15); game.editMap(e); frames(3); game.editUnit(""); frames(16)
-        check(!e.paints && game.hud.edit!!.sides.map { it.first } == listOf('A', 'B')) { "the sides offered are ${game.hud.edit!!.sides}" }
+        check(!e.paints && game.hud.edit!!.all.map { it.key } == listOf('A', 'B')) { "the sides offered are ${game.hud.edit!!.all}" }
         shot("${sized}60-units", menu = "edit"); game.editUnit("tank"); tapTile(6, 4); tapTile(6, 6); game.editUnit("factory"); tapTile(6, 9); game.editUnit("laser"); tapTile(10, 6); game.editSide('B'); game.editUnit("mech"); tapTile(14, 5); game.editMirror(); game.editUnit("drone"); tapTile(13, 9); game.editMirror(); frames(16)
         check(e.unitCount == 7 && e.unitAt(14, 5)?.side == 'B' && e.unitAt(6, 4)?.kind == "tank" && e.opposite(13, 9).let { e.unitAt(it[0], it[1]) }?.side == 'A') { "units placed: ${e.map().units.map { "${it.kind} ${it.side} ${it.x},${it.y}" }}" }
         check(game.sim.s.ents.size == 9) { "the editor shows ${game.sim.s.ents.size} units" }; shot("${sized}61-units-placed", menu = "edit")
+        // the button that puts the view back is there once the view has moved, and all of the map is in view after it
+        check(!game.hud.edit!!.viewMoved) { "the editor's view counts as moved from the start" }; val rig = game.view.rig; val home = floatArrayOf(rig.tx, rig.tz, rig.td); game.zoom(0.5f); rig.ty = 2.4f; rig.tx += 12f; frames(40); check(game.hud.edit!!.viewMoved) { "the moved view is not noticed" }; shot("${sized}61-units-turned", menu = "edit")
+        game.resetView(); frames(90); check(!game.hud.edit!!.viewMoved && kotlin.math.abs(rig.x - home[0]) < 0.5f && kotlin.math.abs(rig.dist - home[2]) < 0.5f && kotlin.math.abs(kotlin.math.sin(rig.yaw)) < 0.02f && kotlin.math.cos(rig.yaw) > 0) { "the view did not go back: ${rig.x} ${rig.dist} ${rig.yaw}" }
         // a building can't stand in a wood, and the editor says why
         game.editBrush('t'); tapTile(11, 12); game.editUnit("silo"); tapTile(11, 12); frames(1); check(e.unitCount == 7 && game.hud.edit!!.refused != "" && e.canUndo) { "a silo in the trees: ${game.hud.edit!!.refused}" }; shot("${sized}62-units-refused", menu = "edit"); game.editUnit("-"); tapTile(6, 6); check(e.unitCount == 6) { "Remove did not take a unit off" }
         // it is saved with its units and played with them
@@ -186,7 +189,9 @@ fun main(args: Array<String>) {
         tapUnit(gun.id); frames(30); at("unit"); for (i in 0..2) game.saveGroup(i); game.fireAtTile(); at("unit-hint"); game.closeMenu(); game.selectKind(); at("unit-group"); game.setOpt(game.opt.copy(left = true)); frames(1); at("left"); game.setOpt(game.opt.copy(left = false)); game.build(); at("build"); game.closeMenu(); game.deselect(); at("battle"); at("pause", paused = true); at("pause-settings", paused = true, menu = "settings")
         game.newMission(io.github.lionblaze55.countermand.core.game.Campaign.MISSIONS[0]); frames(5); at("mission"); game.newMatch("crown", "easy"); lose(0); game.execute(); frames(340); at("result")
         val e = MapEdit.blank("My map", "desert", 21, 15); game.editMap(e); frames(5); at("edit", menu = "edit"); game.closeEdit(); game.attract = true
-        game.hostRoom("lan", "Ann"); game.net { it.setMap("crown"); for (i in 1..5) it.seat(i, "ai", "easy") }; frames(5); at("room", menu = "multi"); game.leaveNet(); return }
+        game.hostRoom("lan", "Ann"); game.net { it.setMap("crown"); for (i in 1..5) it.seat(i, "ai", "easy") }; frames(5); at("room", menu = "multi"); game.net { it.setMap("country"); it.teams("far"); it.move(0, 2) }; frames(5); at("room-teams", menu = "multi"); game.leaveNet()
+        val two = MapEdit.from(Data.map("keep"), "Two on two"); two.nextTeam('C'); two.nextTeam('C'); two.nextTeam('D'); two.nextTeam('D'); two.forBot('D', true); game.editMap(two); frames(5); game.editUnit(""); frames(20); at("edit-sides", menu = "edit"); game.closeEdit(); game.attract = true
+        game.newMatch("fords", "easy"); val z = game.sim.map.zone.entries.first { it.value == ("hq" to 0) }.key; val f = game.sim.spawn("factory", 0, z % game.sim.w, z / game.sim.w); game.sim.occupancy(); game.sim.refresh(); turn(); tapUnit(f.id); frames(20); at("vehicles"); game.closeMenu(); game.upgrades(); frames(2); at("upgrades"); return }
 
     // large pictures of two models with nothing behind them, for the app icon and the website (tools/icon.py)
     // the small pictures for the lists come out whole whatever was drawn before them: on Linux the buttons leave depth writing off, and they used to hide each other
@@ -351,7 +356,7 @@ fun main(args: Array<String>) {
     planning()
     // allies see each other's new vehicles and where they are off to
     game.hostRoom("lan", "Ann"); frames(5); val aid = Net.newId(); val ally = Session(LanGuest("127.0.0.1", aid), aid, "Ben"); fun pair(n: Int) = repeat(n) { ally.pump(); frames(1); Thread.sleep(4) }
-    pair(150); game.net { it.setMap("keep"); it.seat(2, "ai", "easy"); it.seat(3, "ai", "easy"); it.teams(true) }; pair(20); ally.ready(true); pair(20); game.net { it.start() }; pair(30); check(game.hud.net!!.phase == "play" && game.hud.allies) { "two players on one side are not allies: ${game.hud.net}" }; game.attract = false
+    pair(150); game.net { it.setMap("keep"); it.seat(2, "ai", "easy"); it.seat(3, "ai", "easy"); repeat(3) { _ -> it.team(1); it.team(3) } }; pair(20); ally.ready(true); pair(20); game.net { it.start() }; pair(30); check(game.hud.net!!.phase == "play" && game.hud.allies) { "two players on one side are not allies: ${game.hud.net}" }; game.attract = false
     val base = game.sim.s.ents.first { it.o == 1 && it.t == "hq" }; val pad1 = game.sim.map.zone.entries.first { it.value == ("hq" to 1) }.key; val theirs = game.sim.spawn("factory", 1, pad1 % game.sim.w, pad1 / game.sim.w); game.sim.occupancy(); game.sim.refresh()
     val off = Hex.disc(theirs.x, theirs.y, 4).first { p -> game.sim.inside(p[0], p[1]) && Hex.dist(p[0], p[1], theirs.x, theirs.y) == 4 && game.sim.walk(game.sim.key(p[0], p[1]), false) }
     ally.talk("plan", Wire.orders(Orders(units = mapOf(theirs.id to UnitOrder(make = "tank", first = UnitOrder(p = listOf(off))))))); pair(30); game.lookAt(game.sim.posX(base).toFloat(), game.sim.posY(base).toFloat()); frames(90); shot("41-ally-plans"); ally.close(); game.leaveNet()

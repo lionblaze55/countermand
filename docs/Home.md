@@ -7,7 +7,7 @@ It is free software (GPL-3.0), has no ads and collects nothing.
 
 ## Where things stand
 
-Version 3.4.0 has everything the earlier browser version could do and more: battles against bots, a campaign,
+Version 3.5.0 has everything the earlier browser version could do and more: battles against bots, a campaign,
 multiplayer by room code, on the local network or on one device, saved battles, replays, a map editor, sound and
 music, for Android and Linux.
 [What is built and what is next](Porting.md) has the details.

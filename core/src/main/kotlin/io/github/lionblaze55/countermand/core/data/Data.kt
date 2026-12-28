@@ -22,13 +22,17 @@ class Orbital(val cost: Int, val range: Int, val radius: Int, val dmg: Double, v
 /** A unit that is on a map from the start, for the side whose base has number [side]. */
 class Placed(val kind: String, val side: Int, val x: Int, val y: Int)
 
+/** Who a side of a map is meant for: a player or a [bot], and the number of its team: sides with the same number fight together. Teams are numbered from 0 in the order of their first sides. */
+data class Side(val team: Int, val bot: Boolean)
+
 /** A map, ready to play on. [zone]: for every pad, the base ("hq") or station ("node") it belongs to. */
 class GameMap(val id: String, val name: String, val theme: String, val w: Int, val h: Int, val t: IntArray,
               val starts: List<IntArray>, val nodes: List<IntArray>, val zone: Map<Int, Pair<String, Int>>, val tele: Map<Int, Int>,
               /** For maps with more than one kind of land: for each tile, 0 for the map's own or a place in [MapText.LANDS] counted from 1. Only looks differ; the rules never read it. */
               val biome: IntArray? = null,
               /** Its pads are given out the old way: see [MapText.parse]. */ val old: Boolean = false,
-              /** Units that stand on it when a battle begins, besides every side's headquarters. */ val units: List<Placed> = emptyList()) {
+              /** Units that stand on it when a battle begins, besides every side's headquarters. */ val units: List<Placed> = emptyList(),
+              /** Who each side is meant for, on a map made for certain teams or with sides for bots. Empty on any other. The host can change it. */ val sides: List<Side> = emptyList()) {
     /** The kind of land tile [k] looks like. */
     fun land(k: Int): String = biome?.getOrNull(k)?.takeIf { it > 0 }?.let { MapText.LANDS.getOrNull(it - 1) } ?: theme
 }
@@ -71,6 +75,18 @@ object Data {
             Upgrade(o.s("id")!!, o.s("name")!!, o.i("cost"), o.s("desc")!!, fx.filterValues { it is JsonPrimitive && !it.isString }.mapValues { it.value.jsonPrimitive.double }, fx.s("f"), o.s("req"), o.s("ex"))
         }
     }
+    /** What can be built, the way the lists show it: grouped by what it is for, and in each group from cheap to dear. */
+    val VEHICLE_GROUPS = listOf("Main" to listOf("tank", "hover", "spider"), "Air" to listOf("drone", "striker"), "Heavy" to listOf("mech", "plasma"))
+    val STRUCTURE_GROUPS = listOf("Base" to listOf("factory", "repair"), "Weapons" to listOf("laser", "rocket", "incend", "silo"))
+    /** A unit's upgrades the way the list shows them: the shield first, so that it is always in the same place, then from cheap to dear. One that needs another comes right after it. */
+    fun upgrades(kind: String): List<Upgrade> { val all = UP[kind] ?: return emptyList(); val out = ArrayList<Upgrade>()
+        fun put(after: String?) { for (u in all.filter { it.req == after }.sortedWith(compareBy({ it.id != "shield" }, { it.cost }))) { out.add(u); put(u.id) } }
+        put(null); return out }
+    /** In a battle between two teams, the colours each of them has: cool ones for the first and warm ones for the second. */
+    val TEAM_COLORS = listOf(listOf(0, 2, 4), listOf(1, 3, 5))
+    /** The colours for the sides of a battle, by their teams: with two teams of up to three, a cool or a warm one each. */
+    fun colorsFor(teams: List<Int>): List<Int> { val two = teams.distinct().sorted(); if (teams.size < 3 || two.size != 2 || two.any { t -> teams.count { it == t } > 3 }) return teams.indices.map { it % COLORS.size }
+        return teams.mapIndexed { i, t -> TEAM_COLORS[two.indexOf(t)][teams.take(i).count { it == t }] } }
     val SPECIALS: Map<String, Special> = root["SPECIALS"]!!.jsonObject.mapValues { (_, v) -> v.jsonObject.let { Special(it.s("id")!!, it.s("name")!!, it.i("cd"), it.s("need"), it.i("aim") != 0, it.s("desc")!!) } }
     /** The maps as the reference rules have them. */
     private val REFERENCE: Map<String, GameMap> = root["maps"]!!.jsonObject.mapValues { (id, v) ->

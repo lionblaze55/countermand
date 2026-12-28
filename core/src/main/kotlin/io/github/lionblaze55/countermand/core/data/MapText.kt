@@ -14,6 +14,8 @@ import io.github.lionblaze55.countermand.core.sim.Hex
  *
  * Units that are there from the start are listed after the rows, one a line: the letter of their side's base, what they are, and where.
  *
+ * A map made for certain teams or with sides for bots says so last, one line a side: its letter, the letter of the first side on its team, and "bot" or "player".
+ *
  * Every base and station gets building pads on the open tiles round it. A pad belongs to the base or station
  * it is closest to. Where two are as close, it is the one with the shorter drive (so a river counts), then the one with
  * fewer pads of its own, and a base before a station. Bases marked H are numbered in reading order.
@@ -23,7 +25,7 @@ object MapText {
     /** The kinds of land a single tile can be given the look of, and the letter each has in a map's second grid. A station is all or nothing: its floor is built differently. */
     val LANDS = listOf("jungle", "desert", "ice", "lava"); const val LAND_CHARS = "jdil"
     /** [old]: pads are given out the way they were before ties were settled fairly, for battles that began then. [lands], if given, is a second grid the same shape as [rows]: a land's letter where a tile has the look of another land than the map's, anything else where it has not. */
-    fun parse(id: String, name: String, theme: String, rows: List<String>, lands: List<String>? = null, old: Boolean = false, units: List<String> = emptyList()): GameMap {
+    fun parse(id: String, name: String, theme: String, rows: List<String>, lands: List<String>? = null, old: Boolean = false, units: List<String> = emptyList(), sides: List<String> = emptyList()): GameMap {
         val h = rows.size; val w = rows.maxOf { it.length }; val t = IntArray(w * h) { Tile.OUT }
         val starts = ArrayList<IntArray>(); val nodes = ArrayList<IntArray>(); val gates = ArrayList<Int>(); val ends = HashMap<Char, ArrayList<Int>>(); val seated = ArrayList<Pair<Char, IntArray>>()
         for (y in 0 until h) for (x in 0 until w) {
@@ -37,6 +39,11 @@ object MapText {
             val x = f[2].toIntOrNull() ?: continue; val y = f[3].toIntOrNull() ?: continue; val side = seated.indexOfFirst { it.first.toString() == f[0] }; val k = y * w + x
             if (side < 0 || x !in 0 until w || y !in 0 until h || k in bases || k in put || !fits(f[1], rows[y].getOrElse(x) { ' ' })) continue
             put[k] = Placed(f[1], side, x, y) }
+        // who the sides are for. With everyone for themselves and nobody left to bots there is nothing to say
+        val own = sides.map { it.split(' ') }.filter { it.size == 3 }.associateBy { it[0] }; fun number(letter: String?) = seated.indexOfFirst { it.first.toString() == letter }
+        val teams = starts.indices.map { i -> number(own[seated.getOrNull(i)?.first?.toString()]?.get(1)).takeIf { it >= 0 } ?: i }
+        val firsts = teams.distinct(); val plan = starts.indices.map { i -> Side(firsts.indexOf(teams[i]), own[seated.getOrNull(i)?.first?.toString()]?.get(2) == "bot") }
+        val said = plan.withIndex().any { (i, s) -> s.team != i || s.bot } && plan.map { it.team }.distinct().size > 1
         val taken = (starts + nodes).map { it[1] * w + it[0] }.toSet()
         for (p in starts + nodes) for (n in Hex.around(p[0], p[1])) if (n[0] in 0 until w && n[1] in 0 until h) { val k = n[1] * w + n[0]; if (t[k] == Tile.OPEN && k !in taken) t[k] = Tile.PAD }
         val zone = HashMap<Int, Pair<String, Int>>(); val tied = LinkedHashMap<Int, List<Pair<String, Int>>>()
@@ -52,17 +59,19 @@ object MapText {
         val tele = HashMap<Int, Int>(); for (i in 0 until gates.size / 2) { tele[gates[i * 2]] = gates[i * 2 + 1]; tele[gates[i * 2 + 1]] = gates[i * 2] }
         for (e in ends.values) if (e.size == 2) { tele[e[0]] = e[1]; tele[e[1]] = e[0] }
         val biome = if (lands == null || theme == "station") null else IntArray(w * h) { k -> val i = LAND_CHARS.indexOf(lands.getOrNull(k / w)?.getOrNull(k % w) ?: '.'); if (i >= 0 && LANDS[i] != theme && t[k] != Tile.OUT) i + 1 else 0 }.takeIf { b -> b.any { it != 0 } }
-        return GameMap(id, name, theme, w, h, t, starts, nodes, zone, tele, biome, old, put.values.toList())
+        return GameMap(id, name, theme, w, h, t, starts, nodes, zone, tele, biome, old, put.values.toList(), if (said) plan else emptyList())
     }
     /** The largest map there can be, in tiles either way, and the most units it can start with. */
     const val MAX_SIZE = 64; const val MAX_UNITS = 90
     /** Everything that can be placed on a map to be there from the start: all that can be built. */
-    val UNITS get() = Data.VEHICLES + Data.STRUCTURES
+    val UNITS get() = (Data.VEHICLE_GROUPS + Data.STRUCTURE_GROUPS).flatMap { it.second }
     /** Whether a unit can stand on a tile when the battle begins: buildings on clear ground, vehicles where they could also go. */
     fun fits(kind: String, tile: Char): Boolean { if (kind !in UNITS) return false; val c = Data.T.getValue(kind).cls
         return tile == '.' || tile == 'o' || (c != "s" && (tile == 't' || tile == 'c')) || (c == "a" && tile == '~') }
     /** A map's units the way [parse] reads them. */
     fun units(m: GameMap) = m.units.map { "${'A' + it.side} ${it.kind} ${it.x} ${it.y}" }
+    /** Who a map's sides are for, the way [parse] reads it. */
+    fun sides(m: GameMap) = m.sides.mapIndexed { i, s -> "${'A' + i} ${'A' + m.sides.indexOfFirst { it.team == s.team }} ${if (s.bot) "bot" else "player"}" }
     /** How far a ground vehicle drives from a tile to every other; 999 where it can't. */
     private fun drive(t: IntArray, w: Int, h: Int, from: Int): IntArray { val d = IntArray(w * h) { 999 }; d[from] = 0; val todo = ArrayDeque(listOf(from))
         while (todo.isNotEmpty()) { val k = todo.removeFirst(); for (n in Hex.around(k % w, k / w)) if (n[0] in 0 until w && n[1] in 0 until h) { val j = n[1] * w + n[0]; if (d[j] == 999 && t[j] != Tile.OUT && t[j] != Tile.ROCK && t[j] != Tile.WATER) { d[j] = d[k] + 1; todo.add(j) } } }
@@ -70,7 +79,7 @@ object MapText {
     /** A map's second grid, the way [parse] reads it, or null if all its land is the map's own. */
     fun lands(m: GameMap): List<String>? = m.biome?.let { b -> (0 until m.h).map { y -> String(CharArray(m.w) { x -> b[y * m.w + x].let { if (it > 0) LAND_CHARS[it - 1] else '.' } }) } }
     /** A whole map as one piece of text. */
-    fun text(m: GameMap) = write(m.name, m.theme + (if (m.old) OLD else ""), format(m), lands(m), units(m))
+    fun text(m: GameMap) = write(m.name, m.theme + (if (m.old) OLD else ""), format(m), lands(m), units(m), sides(m))
     /** After the theme in a map's text: its pads are given out the old way. */
     private const val OLD = "!"
     /** Marks the text of a map that a battle from before the change is being played on. */
@@ -87,14 +96,15 @@ object MapText {
 
     /** A map as one piece of text, to keep in a file or send to another player: its name, its theme, its rows, and what only some maps have, each under its heading.
      *  A map with units always has its lands written too: 3.3.0 and older then read the map and leave the units out. */
-    fun write(name: String, theme: String, rows: List<String>, lands: List<String>? = null, units: List<String> = emptyList()): String { val mixed = lands != null && lands.any { r -> r.any { it in LAND_CHARS } }
-        return (listOf("name=${name.replace("\n", " ")}", "theme=$theme") + rows.map { it.replace(' ', '_') } + (if (mixed || units.isNotEmpty()) listOf("lands") + (lands ?: rows.map { ".".repeat(it.length) }) else emptyList()) + (if (units.isNotEmpty()) listOf("units") + units else emptyList())).joinToString("\n") }
+    fun write(name: String, theme: String, rows: List<String>, lands: List<String>? = null, units: List<String> = emptyList(), sides: List<String> = emptyList()): String { val mixed = lands != null && lands.any { r -> r.any { it in LAND_CHARS } }
+        return (listOf("name=${name.replace("\n", " ")}", "theme=$theme") + rows.map { it.replace(' ', '_') } + (if (mixed || units.isNotEmpty() || sides.isNotEmpty()) listOf("lands") + (lands ?: rows.map { ".".repeat(it.length) }) else emptyList()) + (if (units.isNotEmpty()) listOf("units") + units else emptyList()) + (if (sides.isNotEmpty()) listOf("sides") + sides else emptyList())).joinToString("\n") }
+    private val PARTS = setOf("lands", "units", "sides")
     /** Reads what [write] wrote. Null if it is not a map. */
     fun read(id: String, text: String): GameMap? {
         val lines = text.lines().filter { it.isNotEmpty() }; if (lines.size < 4 || !lines[0].startsWith("name=") || !lines[1].startsWith("theme=")) return null
-        val body = lines.drop(2); fun part(name: String) = body.indexOf(name).let { i -> if (i < 0) emptyList() else body.drop(i + 1).takeWhile { it != "lands" && it != "units" } }
-        val rows = body.takeWhile { it != "lands" && it != "units" }.map { it.replace('_', ' ') }; if (rows.size > MAX_SIZE || rows.any { it.length > MAX_SIZE }) return null
-        return runCatching { parse(id, lines[0].substring(5).take(40), lines[1].substring(6).removeSuffix(OLD), rows, part("lands").takeIf { it.isNotEmpty() }, lines[1].endsWith(OLD), part("units")) }.getOrNull()
+        val body = lines.drop(2); fun part(name: String) = body.indexOf(name).let { i -> if (i < 0) emptyList() else body.drop(i + 1).takeWhile { it !in PARTS } }
+        val rows = body.takeWhile { it !in PARTS }.map { it.replace('_', ' ') }; if (rows.size > MAX_SIZE || rows.any { it.length > MAX_SIZE }) return null
+        return runCatching { parse(id, lines[0].substring(5).take(40), lines[1].substring(6).removeSuffix(OLD), rows, part("lands").takeIf { it.isNotEmpty() }, lines[1].endsWith(OLD), part("units"), part("sides")) }.getOrNull()
     }
 
     /** The campaign's own maps. Their ids start with "c_" and they are not offered for ordinary battles. */

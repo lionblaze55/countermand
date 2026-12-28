@@ -12,6 +12,7 @@ import io.github.lionblaze55.countermand.core.sim.Hex
 import io.github.lionblaze55.countermand.core.sim.Sim
 import java.nio.FloatBuffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
@@ -244,7 +245,11 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         if (before != null) { val k = 1 - rig.td / o; rig.tx += (before[0] - rig.tx) * k; rig.tz += (before[2] - rig.tz) * k; clampCam() }
     }
     /** Shows as much of the map as will do, a little to the right of the middle, clear of what is down the left side of the editor. */
-    fun lookWhole() { val t = 2 * tan(fov * PIf / 360); val m = sim.map; look(m.w / 2, m.h / 2, max(m.w * S / (t * vw / vh * 0.55f), m.h * Hex.ROW.toFloat() * S / (t * 0.7f)).coerceIn(30f, 85f)); rig.tx -= rig.td * t * vw / vh * 0.19f; clampCam() }
+    fun lookWhole() { val r = whole(); rig.tx = r[0]; rig.tz = r[1]; rig.td = r[2] }
+    private fun whole(): FloatArray { val was = floatArrayOf(rig.tx, rig.tz, rig.td); val t = 2 * tan(fov * PIf / 360); val m = sim.map; look(m.w / 2, m.h / 2, max(m.w * S / (t * vw / vh * 0.55f), m.h * Hex.ROW.toFloat() * S / (t * 0.7f)).coerceIn(30f, 85f)); rig.tx -= rig.td * t * vw / vh * 0.19f; clampCam()
+        return floatArrayOf(rig.tx, rig.tz, rig.td).also { rig.tx = was[0]; rig.tz = was[1]; rig.td = was[2] } }
+    /** Whether the view is anywhere else, or turned. */
+    fun offWhole(): Boolean { val r = whole(); return abs(angd(0f, rig.ty)) > 0.06f || abs(rig.td / r[2] - 1) > 0.08f || max(abs(rig.tx - r[0]), abs(rig.tz - r[1])) > S * 1.5f }
     /** Points the camera at a tile. */
     fun look(c: Int, r: Int, dist: Float = 0f) { rig.tx = wx(Hex.planeX(c, r)); rig.tz = wx(Hex.planeY(r)); if (dist > 0) rig.td = dist; clampCam() }
     /** Skips the easing: the camera is where it was heading. */

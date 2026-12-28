@@ -164,6 +164,13 @@ class NetTest {
         // a colour is the next one nobody has; a guest may change their own and nobody else's
         val was = host.slots[1].color; ben.s.color(1); assertTrue(until(3000, all) { host.slots[1].color != was && ben.s.slots[1].color == host.slots[1].color }); assertEquals(4, host.slots.map { it.color }.distinct().size)
         val annWas = host.slots[0].color; ben.s.color(0); until(400, all) { false }; assertEquals("a guest changed the host's colour", annWas, host.slots[0].color)
+        // a guest moves to a bot's base by themselves, not to a person's; the host can move anyone
+        fun at(id: String) = host.slots.indexOfFirst { it.id == id }
+        cy.s.move(2, 1); until(400, all) { false }; assertEquals("a guest pushed another player out", 1, at(ids[0])); cy.s.move(2, 3); assertTrue(until(3000, all) { at(ids[1]) == 3 && cy.s.slots.getOrNull(3)?.id == ids[1] && ben.s.slots[2].kind == "ai" })
+        ben.s.move(3, 2); until(400, all) { false }; assertEquals("a guest moved someone else", 3, at(ids[1])); host.move(3, 2); assertTrue(until(3000, all) { all.all { it.s.slots[2].id == ids[1] } })
+        // wherever they are moved, their colours go with them
+        val colours = ids.associateWith { id -> host.slots[at(id)].color }; host.move(at(ids[0]), 3); host.move(at(ids[1]), 1); assertTrue(until(3000, all) { ben.s.slots.getOrNull(3)?.id == ids[0] && ben.s.slots[1].id == ids[1] }); for (id in ids) assertEquals(colours[id], host.slots[at(id)].color)
+        host.move(at(ids[0]), 1); host.move(at(ids[1]), 2); assertTrue(until(3000, all) { all.all { it.s.slots[1].id == ids[0] && it.s.slots[2].id == ids[1] } }); for (id in ids) assertEquals(colours[id], ben.s.slots[at(id)].color)
         // Ann and Ben against Cy and a bot
         while (host.slots[1].team != 0) host.team(1); while (host.slots[2].team != 1) host.team(2); while (host.slots[3].team != 1) host.team(3); host.setRules(Rules(len = 2.0, siege = true))
         assertTrue(until(3000, all) { all.all { it.s.rules.siege } }); listOf(ben, cy).forEach { it.s.ready(true) }; assertTrue(until(3000, all) { host.canStart() == "" }); host.start(); assertTrue(until(5000, all) { all.all { it.sim != null } })

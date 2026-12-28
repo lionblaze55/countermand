@@ -35,10 +35,10 @@ tap the planned structure to take it back.
 | Structure | Cost | What it does |
 |---|---|---|
 | Vehicle Factory | 300 | Builds one vehicle per turn. |
+| Repair Station | 300 | Repairs friends nearby, and itself twice as fast. |
 | Laser Cannon | 250 | Steady defence against ground and air. |
 | Rocket Battery | 300 | One volley of three rockets per turn, with splash. |
 | Incendiary Launcher | 400 | Sets units and the ground on fire. |
-| Repair Station | 300 | Repairs friends nearby, and itself twice as fast. |
 | Missile Silo | 500 | One heavy missile per turn across the map. |
 
 ## Vehicles
@@ -182,8 +182,9 @@ what is open. Rest the pointer on a button without words to see its name and its
 
 **Play against bots** on the main menu sets up a battle. Each map is shown from above with the bases in their
 colours and the power stations in yellow, and says how many sides it has: you take one base and a bot takes
-each of the others. On the **Players** tab you can change that: a bot of any level or nobody at each
-base, the colours, and with more than two bases the teams. Bots come in four levels. Easy and Normal
+each of the others. On the **Players** tab you can change that. The map there has a letter on every base: tap one to
+start from it. You can put a bot of any level or nobody at each base, and change the colours, and with more
+than two bases the teams. Bots come in four levels. Easy and Normal
 earn less energy than you do, Hard earns the same, and Insane earns more.
 
 There are eight maps. The last, Far Country, is the huge one: 61 by 41 tiles for up to four sides. Battles on it take longer.
@@ -208,7 +209,8 @@ away a device on another.
   does not show up, type the address on the host's screen.
 
 In the room, the host picks the map and the rules, puts bots on empty bases or closes them, and sets the
-teams: bases with the same team number fight together. Everyone else taps **Ready**. When all are ready the
+teams: bases with the same team number fight together. **Neighbours** and **Opposite** make two teams by where
+the bases are, and on a map made for certain teams **The map's** sets those. Everyone else taps **Ready**. When all are ready the
 host taps **Start battle**. If the host changes something, Ready has to be given again.
 Everyone can look at the map and the rules on their tabs; only the host can change them.
 
@@ -216,7 +218,13 @@ To leave a room, tap **Leave the room** or press Back twice. If the host leaves,
 
 Teams need not be even: the host can set three against one.
 
-Tap the colour beside a name to change it. The host can take a player out with **Remove**.
+To start from another base, tap its letter on the map on the **Players** tab. It has to be free or a bot's. The host can
+also move other players: tap the player on the map, then the base they should have. Teams belong to the bases, so
+moving next to someone can put you on their team.
+
+Your colour is yours: it goes with you to any base. Tap it beside your name to change it. A map decides nobody's
+colour, so map pictures show the bases pale until someone is there. With two teams, the bots of one take cool colours
+and those of the other warm ones. The host can take a player out with **Remove**.
 
 In the battle, **Execute turn** sends your orders. The turn starts when everyone's are in. Until then
 **Change orders** takes yours back.
@@ -264,15 +272,20 @@ open one of your own.
   the folder `Countermand maps` in your home directory; Import takes the newest map in it.
 
 - Pick what to paint on the left, then tap or drag over tiles with one finger. Two fingers move, zoom and turn
-  the view. With **Look** picked, one finger moves the view too.
+  the view. With **Look** picked, one finger moves the view too. The compass button at the top right shows
+  the whole map again.
 - **Base** places a headquarters (two to six). **Station** places a power station. Both get building pads on
   the open tiles around them. **Pad** adds a loose one.
 - **Gate** places one end of a teleporter; the next Gate tap places its other end.
 - **Units** puts vehicles and structures on the map that are there when the battle starts, to build a scenario. Pick a
-  side at the bottom left (the letter and colour of its base), pick a unit, then tap or drag over tiles. **Remove**
+  side at the bottom left (the letter of its base, which is what players see when they pick a base), pick a unit, then tap or drag over tiles. **Remove**
   takes units off, **Look** moves the view, and **Tiles** goes back to painting the map. Structures can stand on any
   clear ground, not only on pads. A station with structures on its pads belongs to their side from the start. A side
   that nobody plays brings no units. A map can have 90 of them.
+- **Sides**, in the same list, says whom each side is for: a player or a bot, and its team. That makes a scenario for
+  several players, such as two against two or three players against a bot. A room that picks the map is set up that
+  way, and the host can still change it. Every base has its letter over it. The colours in the editor only tell the
+  sides and teams apart: in a battle everyone has their own.
 - **Off map** removes a tile from the map, for maps that are not rectangles.
 - **Mirror** paints the opposite side of the map at the same time, which keeps a map fair for both sides.
 - The line at the bottom says what still stops the map from being playable. **Try it** starts a battle

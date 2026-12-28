@@ -16,8 +16,8 @@ android {
         targetSdk = 35
         // the browser-based builds went up to code 2 (2.0.0); this one installs over them
         // Version names are plain numbers: the updater compares them number by number.
-        versionCode = 15
-        versionName = "3.4.0"
+        versionCode = 16
+        versionName = "3.5.0"
     }
 
     // Release signing. The keystore comes through environment variables; without them the release build is

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,8 +15,10 @@ import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.data.Data
 import kotlinx.coroutines.delay
 import io.github.lionblaze55.countermand.core.game.NetHud
+import io.github.lionblaze55.countermand.core.game.NetSlot
 import io.github.lionblaze55.countermand.core.game.Saved
 import io.github.lionblaze55.countermand.core.net.Session
+import io.github.lionblaze55.countermand.core.sim.Hex
 
 /**
  * Multiplayer, over the main menu: make a room or join one, by a code over the internet or on the local network.
@@ -81,34 +84,67 @@ import io.github.lionblaze55.countermand.core.net.Session
         if (closed) return@Sheet
         when (if (room.slots.isEmpty()) "Players" else tab) {
             "Map" -> if (room.host) MapRow(room.map) { id -> set { it.setMap(id) } } else Data.map(room.map).let { m -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                MapPicture(m, Modifier.size(260.dp, 150.dp).clip(Look.small).background(Color(0xFF0B1118)).padding(4.dp)); Column { Txt(m.name, Type.Title, bold = true); Txt("${m.w} by ${m.h}, ${m.starts.size} sides", Type.Body, Look.Dim); Txt("The host picks the map.", Type.Small, Look.Dim, modifier = Modifier.padding(top = 6.dp)) } } }
+                MapPicture(m, Modifier.size(260.dp, 150.dp).clip(Look.small).background(Color(0xFF0B1118)).padding(4.dp)); Column { Txt(m.name, Type.Title, bold = true); Txt("${m.w} by ${m.h}, ${sidesNote(m)}", Type.Body, Look.Dim); Txt("The host picks the map.", Type.Small, Look.Dim, modifier = Modifier.padding(top = 6.dp)) } } }
             "Rules" -> RulesTab(room.rules, if (room.host) ({ r -> set { it.setRules(r) } }) else null)
             else -> SideList(room, ::set)
         }
     }
 }
 
-/** Who plays at every base: a person, a bot of some level, or nobody; in which colour, and with more than two bases on which team. Used in a room and for a battle on this device. */
-@Composable internal fun SideList(room: NetHud, set: ((Session) -> Unit) -> Unit) { val here = room.kind == "here"; val teams = room.slots.size > 2; val levels = Bot.BONUS.keys.toList()
+/** What a base is called: A for the first, as in the map editor. */
+internal fun letter(base: Int) = "${'A' + base.coerceAtLeast(0)}"
+private fun colorOf(s: NetSlot) = if (s.kind == "human" || s.kind == "ai") Data.COLORS[s.color % Data.COLORS.size] else null
+
+/** The map with a letter on every base, in the colour of whoever has it. A tap on a base that is free or a bot's takes this player there; the host can also pick up anyone else and put them somewhere. */
+@Composable private fun BaseMap(room: NetHud, modifier: Modifier, set: ((Session) -> Unit) -> Unit) {
+    val m = Data.map(room.map); val play = LocalSound.current; val me = room.slots.indexOfFirst { it.mine }
+    var held by remember(room.map) { mutableStateOf(-1) }; var said by remember { mutableStateOf("") }
+    if (held >= 0 && room.slots.getOrNull(held)?.kind != "human") held = -1
+    if (said != "") LaunchedEffect(said) { delay(3500); said = "" }
+    fun tap(i: Int) { val s = room.slots[i]; said = ""
+        when { held == i -> held = -1; held >= 0 -> { val from = held; held = -1; play("buy"); set { it.move(from, i) }; return }
+            i == me -> {}
+            s.kind == "human" && room.host -> held = i
+            s.kind == "human" -> { play("deny"); said = "Only the host can move ${s.name}"; return }
+            s.kind == "closed" && !room.host -> { play("deny"); said = "The host closed this base"; return }
+            me >= 0 -> { play("buy"); set { it.move(me, i) }; return } }
+        play("click") }
+    Column(modifier, Arrangement.spacedBy(4.dp)) {
+        SideMap(m, Modifier.fillMaxWidth(), room.slots.map(::colorOf), buildMap { if (me >= 0) put(me, Color.White); if (held >= 0) put(held, Look.Energy) }) { tap(it) }   // not ::tap: a reference to a local function is kept from the first time, with what it knew then
+        Txt(if (said != "") said else if (held >= 0) "Now tap where ${room.slots[held].name} goes." else if (room.slots.size == 2 && !room.host && room.slots.all { it.kind == "human" }) "The host can swap the bases." else if (room.host && room.slots.count { it.kind == "human" } > 1) "Tap a base to move there, or a player to move them." else "Tap a base to move there.",
+            Type.Tiny + 1f, if (said != "" || held >= 0) Look.Energy else Look.Dim, lineHeight = 1.25f)
+    }
+}
+
+/** Who plays at every base: a person, a bot of some level, or nobody; in which colour, and with more than two bases on which team. Beside it the map to pick a base on. Used in a room and for a battle on this device. */
+@Composable internal fun SideList(room: NetHud, set: ((Session) -> Unit) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (runCatching { Data.map(room.map) }.isFailure) return@BoxWithConstraints   // one of the player's own maps, deleted a moment ago
+    // teams by where the bases are; with only two sides there are none to make
+    val setups: @Composable () -> Unit = { if (room.host && room.slots.size > 2) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Txt("Teams", Type.Small + 0.5f, Look.Dim)
+        Choice((if (Data.map(room.map).sides.isNotEmpty()) listOf("map" to "The map's") else emptyList()) + listOf("each" to "None", "near" to "Neighbours", "far" to if (room.slots.size == 4) "Opposite" else "Alternating"), room.teams, height = 42.dp) { how -> set { it.teams(how) } } } }
+    // with little room the map is smaller, and what a base is goes round with taps instead of being picked from three
+    val tight = maxWidth < 660.dp
+    Row(horizontalArrangement = Arrangement.spacedBy(if (tight) 10.dp else 14.dp)) { BaseMap(room, Modifier.width(if (tight) 150.dp else 184.dp), set); Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) { setups(); Slots(room, tight, set) } }
+}
+@Composable private fun Slots(room: NetHud, tight: Boolean, set: ((Session) -> Unit) -> Unit) { val here = room.kind == "here"; val teams = room.slots.size > 2; val levels = Bot.BONUS.keys.toList(); val m = Data.map(room.map)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-    room.slots.forEachIndexed { i, s -> if (i > 0) Rule(); val taken = s.kind == "human" || s.kind == "ai"
+    room.slots.forEachIndexed { i, s -> if (i > 0) Rule(); val taken = s.kind == "human" || s.kind == "ai"; val units = m.units.count { it.side == i }
         Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             val may = s.mine || here || (room.host && s.kind != "human")
-            // the colour; with a light edge where a tap changes it
-            Box(Modifier.size(44.dp).clip(Look.small).then(if (may && taken) Modifier.clickable { set { it.color(i) } } else Modifier), Alignment.Center) {
-                Box(Modifier.size(22.dp).clip(Look.small).background(Color(0xFF000000 or Data.COLORS[s.color % Data.COLORS.size].toLong()).copy(alpha = if (taken) 1f else 0.2f)).then(if (may && taken) Modifier.border(1.5.dp, Color(0xB3FFFFFF), Look.small) else Modifier)) }
-            Txt(when (s.kind) { "human" -> s.name + if (s.mine) " (you)" else ""; "ai" -> s.name; "open" -> "Waiting for a player"; else -> "Nobody" }, Type.Head, if (taken) Look.Ink else Look.Dim, bold = s.kind == "human", lines = 1, modifier = Modifier.weight(1f))
+            // the base's letter on the player's colour; with a light edge where a tap changes the colour
+            Box(Modifier.size(40.dp, 44.dp).clip(Look.small).then(if (may && taken) Modifier.clickable { set { it.color(i) } } else Modifier), Alignment.Center) { SideChip(letter(i), colorOf(s), ring = if (may && taken) Color(0xB3FFFFFF) else null, ringWidth = 1.5.dp) }
+            Column(Modifier.weight(1f)) { Txt(when (s.kind) { "human" -> s.name + if (s.mine) " (you)" else ""; "ai" -> s.name; "open" -> "Waiting for a player"; else -> "Nobody" }, Type.Head, if (taken) Look.Ink else Look.Dim, bold = s.kind == "human", lines = 1, lineHeight = 1.2f)
+                if (units > 0) Txt("$units ${if (units == 1) "unit" else "units"} from the start", Type.Tiny, Look.Dim, lines = 1, lineHeight = 1.15f) }
             if (s.kind == "human" && !here) Txt(if (s.host) "Host" else if (s.ready) "Ready" else "Not ready", Type.Small + 0.5f, if (s.host) Look.Dim else if (s.ready) Look.Ok else Look.Energy, bold = true)
             if (room.host && !here && s.kind == "human" && !s.mine) QuietBtn("Remove") { set { it.remove(i) } }
             // a bot's level goes round with every tap; everything else is picked outright
             if (s.kind == "ai") { if (room.host) TextBtn(s.level.cap(), size = 13.5f, minHeight = 44.dp) { set { it.seat(i, "ai", levels[(levels.indexOf(s.level) + 1) % levels.size]) } } else Txt(s.level.cap(), Type.Small + 0.5f, Look.Dim) }
-            if (room.host && !s.mine && (here || s.kind != "human")) Choice(listOf((if (here) "human" else "open") to "Player", "ai" to "Bot", "closed" to "Nobody"), s.kind, height = 44.dp) { k -> set { it.seat(i, k) } }
-            // with only two sides there are no teams to make
-            if (taken && teams) { if (room.host) TextBtn("Team ${s.team + 1}", size = 13.5f, minHeight = 44.dp) { set { it.team(i) } } else Txt("Team ${s.team + 1}", Type.Small + 0.5f, Look.Dim, modifier = Modifier.padding(end = 8.dp)) }
+            if (room.host && !s.mine && (here || s.kind != "human")) { val kinds = listOf((if (here) "human" else "open") to "Player", "ai" to "Bot", "closed" to "Nobody")
+                if (tight) TextBtn(kinds.firstOrNull { it.first == s.kind }?.second ?: "", size = 13.5f, minHeight = 44.dp) { set { it.seat(i, kinds[(kinds.indexOfFirst { k -> k.first == s.kind } + 1) % 3].first) } }
+                else Choice(kinds, s.kind, height = 44.dp) { k -> set { it.seat(i, k) } } }
+            if (taken && teams) { if (room.host) TextBtn("Team ${s.team + 1}", Modifier.width(84.dp), size = 13.5f, minHeight = 44.dp) { set { it.team(i) } } else Txt("Team ${s.team + 1}", Type.Small + 0.5f, Look.Dim, modifier = Modifier.padding(end = 8.dp)) }
         }
     } }
-    if (room.host && teams) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Txt("Teams", Type.Small + 0.5f, Look.Dim); QuietBtn("Every base for itself") { set { it.teams(false) } }; QuietBtn("Two teams") { set { it.teams(true) } } }
 }
 
 /** Asked once, the first time the game is opened: the name other players will see. It can be changed later under Multiplayer. */

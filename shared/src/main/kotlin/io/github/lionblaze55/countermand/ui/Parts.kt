@@ -82,7 +82,7 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
                 if (onDismiss != null) IconBtn(Icons.X, "Close", key = "Esc", size = 46.dp, glyph = 18.dp) { onDismiss() }
             }
             if (pinned != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = pinned)
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), content = content)
+            ScrollList(Modifier.weight(1f, fill = false), 8.dp, content)
             if (footer != null || note != "") Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(9.dp, Alignment.End), Alignment.CenterVertically) {
                 if (note != "") Txt(note, Type.Small, noteColor, lineHeight = 1.3f, modifier = Modifier.weight(1f))
                 footer?.invoke(this)
@@ -90,6 +90,12 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
         }
     }
 }
+
+/** A list that scrolls when it is too long. One that ends where its panel does would look complete, so it fades out at the bottom, with an arrow, while there is more. */
+@Composable internal fun ScrollList(modifier: Modifier, gap: Dp, content: @Composable ColumnScope.() -> Unit) { val at = rememberScrollState()
+    Box(modifier) { Column(Modifier.verticalScroll(at), Arrangement.spacedBy(gap), content = content)
+        if (at.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Look.Sheet.copy(alpha = 0f), Look.Sheet))), Alignment.BottomCenter) {
+            Canvas(Modifier.size(20.dp, 11.dp)) { val low = size.height * 0.8f; for (x in listOf(0.1f, 0.9f)) drawLine(Look.Ink, Offset(size.width * x, size.height * 0.15f), Offset(size.width / 2, low), 2.5.dp.toPx(), StrokeCap.Round) } } } }
 
 /** One line of a list or of a choice between things to do: what it is, a note under it, and its buttons on the right. */
 @Composable internal fun Line(title: String, note: String, lead: (@Composable () -> Unit)? = null, buttons: @Composable RowScope.() -> Unit) =
@@ -142,19 +148,40 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
             Canvas(Modifier.size(16.dp, 22.dp)) { val a = size.width * (if (right) 0.3f else 0.7f); val b = size.width * (if (right) 0.75f else 0.25f); for (y in listOf(0.15f, 0.85f)) drawLine(Look.Ink, Offset(a, size.height * y), Offset(b, size.height * 0.5f), 2.5.dp.toPx(), StrokeCap.Round) } }
         if (at.canScrollBackward) more(false); if (at.canScrollForward) more(true) } }
 
+/** A side's letter on a square: in the colour of whoever has it, or dark while nobody does. The same wherever sides are shown: the room, the map in it, and the map editor. */
+@Composable internal fun SideChip(letter: String, color: Int?, size: Dp = 28.dp, ring: Color? = null, ringWidth: Dp = 2.5.dp, modifier: Modifier = Modifier) {
+    val fill = color?.let { Color(0xFF000000 or it.toLong()) }; val ink = fill?.let { if (it.red * 0.3f + it.green * 0.6f + it.blue * 0.1f > 0.6f) Color(0xFF10161D) else Color.White } ?: Look.Dim
+    Box(modifier.size(size).clip(Look.small).background(fill ?: Color(0xE6162029)).border(if (ring != null) ringWidth else 1.dp, ring ?: if (fill != null) Color(0x59000000) else Look.Line, Look.small), Alignment.Center) {
+        Txt(letter, size.value * 0.5f, ink, bold = true, lines = 1, lineHeight = 1f) } }
+
+/** A map with a letter on every base. [colors]: whose colour each base has, or null where nobody is. [ring]: the bases to mark, with the colour of the mark. */
+@Composable internal fun SideMap(m: GameMap, modifier: Modifier, colors: List<Int?>, ring: Map<Int, Color> = emptyMap(), onTap: ((Int) -> Unit)? = null) =
+    BoxWithConstraints(modifier.aspectRatio(((m.w + 0.5f) / ((m.h - 1) * Hex.ROW.toFloat() + 1)).coerceIn(1.1f, 1.75f)).clip(Look.small).background(Color(0xFF0B1118))) {
+        MapPicture(m, Modifier.fillMaxSize(), sides = colors)
+        val (k, ox, oy) = mapFit(m, maxWidth.value, maxHeight.value); val touch = 42f
+        for ((i, p) in m.starts.withIndex()) { val x = (ox + Hex.planeX(p[0], p[1]).toFloat() * k - touch / 2).coerceIn(-6f, maxWidth.value - touch + 6f); val y = (oy + Hex.planeY(p[1]).toFloat() * k - touch / 2).coerceIn(-6f, maxHeight.value - touch + 6f)
+            Box(Modifier.offset(x.dp, y.dp).size(touch.dp).then(if (onTap != null) Modifier.clickable(remember { MutableInteractionSource() }, null) { onTap(i) } else Modifier), Alignment.Center) { SideChip("${'A' + i}", colors.getOrNull(i), 26.dp, ring[i]) } } }
+
+/** How many sides a map has, or the teams it was made for: "2 v 2", with the sides left to bots said too. */
+internal fun sidesNote(m: GameMap): String { if (m.sides.isEmpty()) return "${m.starts.size} sides"; val bots = m.sides.count { it.bot }
+    return m.sides.groupBy { it.team }.values.joinToString(" v ") { "${it.size}" } + if (bots > 0) ", $bots ${if (bots == 1) "bot" else "bots"}" else "" }
+
 /** A thin line between rows of a list. */
 @Composable fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
 
+/** Where a map is in a picture of it of some size: how large a tile is, and where the middle of the first one is. */
+internal fun mapFit(m: GameMap, w: Float, h: Float): FloatArray { val wide = m.w + 0.5f; val high = ((m.h - 1) * Hex.ROW + 1).toFloat(); val k = min(w / wide, h / high); return floatArrayOf(k, (w - wide * k) / 2 + 0.5f * k, (h - high * k) / 2 + 0.5f * k) }
 /**
  * A map seen from straight above, drawn from its tiles: ground in its land's colour, cliffs, water, trees, pads,
- * every base in its side's colour and every power station. It needs nothing from the 3D view, so it is there at
- * once for any map, the player's own included. [dots] are things to mark on it (see [Dot]); [onTap] is told
+ * every base and every power station. It needs nothing from the 3D view, so it is there at
+ * once for any map, the player's own included. [sides] are the colours of whoever has each side; without them the bases are pale, since a map decides nobody's colour. [dots] are things to mark on it (see [Dot]); [onTap] is told
  * where on the map's plane a finger is, from touching down until it lifts. [over] makes it the overview of a battle:
  * stations in the colour of whoever holds them, dark where nothing can be seen, and an outline of what the screen shows.
  */
-@Composable fun MapPicture(m: GameMap, modifier: Modifier = Modifier, dots: List<Int> = emptyList(), over: Hud? = null, onTap: ((Float, Float) -> Unit)? = null) {
-    val wide = m.w + 0.5f; val high = ((m.h - 1) * Hex.ROW + 1).toFloat()
-    fun fit(w: Float, h: Float): FloatArray { val k = min(w / wide, h / high); return floatArrayOf(k, (w - wide * k) / 2 + 0.5f * k, (h - high * k) / 2 + 0.5f * k) }
+@Composable fun MapPicture(m: GameMap, modifier: Modifier = Modifier, dots: List<Int> = emptyList(), over: Hud? = null, sides: List<Int?> = emptyList(), onTap: ((Float, Float) -> Unit)? = null) {
+    fun fit(w: Float, h: Float) = mapFit(m, w, h)
+    // a side has no colour of its own: its players bring theirs. Without them, bases and their units are pale
+    fun side(i: Int) = sides.getOrNull(i) ?: 0xDDE6EE
     val tapped = rememberUpdatedState(onTap ?: { _, _ -> })
     val tap = if (onTap == null) Modifier else Modifier.pointerInput(m.id) { val (k, ox, oy) = fit(size.width.toFloat(), size.height.toFloat()); fun go(p: Offset) = tapped.value((p.x - ox) / k, (p.y - oy) / k)
         awaitEachGesture { val d = awaitFirstDown(); d.consume(); go(d.position); drag(d.id) { it.consume(); go(it.position) } } }
@@ -176,10 +203,10 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
         m.nodes.forEachIndexed { i, n -> val x = ox + Hex.planeX(n[0], n[1]).toFloat() * k; val y = oy + Hex.planeY(n[1]).toFloat() * k; val s = k * 0.75f
             drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(over?.owners?.getOrNull(i)?.let { if (it < 0) Color(0xFFC9D4DE) else ink(Data.COLORS[it]) } ?: Look.Energy, Offset(x - s * 0.6f, y - s * 0.6f), Size(s * 1.2f, s * 1.2f)) }
         if (over == null) m.starts.forEachIndexed { i, p -> val x = ox + Hex.planeX(p[0], p[1]).toFloat() * k; val y = oy + Hex.planeY(p[1]).toFloat() * k; val s = k * 1.05f
-            drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(ink(Data.COLORS[i % Data.COLORS.size]), Offset(x - s * 0.72f, y - s * 0.72f), Size(s * 1.44f, s * 1.44f)) }
+            drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(ink(side(i)), Offset(x - s * 0.72f, y - s * 0.72f), Size(s * 1.44f, s * 1.44f)) }
         // units that are there from the start, as small marks in their side's colour
         if (over == null) for (u in m.units) { val x = ox + Hex.planeX(u.x, u.y).toFloat() * k; val y = oy + Hex.planeY(u.y).toFloat() * k; val s = k * 0.55f
-            drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(ink(Data.COLORS[u.side % Data.COLORS.size]), Offset(x - s * 0.65f, y - s * 0.65f), Size(s * 1.3f, s * 1.3f)) }
+            drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(ink(side(u.side)), Offset(x - s * 0.65f, y - s * 0.65f), Size(s * 1.3f, s * 1.3f)) }
         for (d in dots) { val x = ox + Dot.x(d) * k; val y = oy + Dot.y(d) * k; val s = k * (if (Dot.big(d)) 0.62f else 0.42f); val col = Dot.color(d).let { if (it == 15) Look.Energy else ink(Data.COLORS[it % Data.COLORS.size]) }
             drawRect(Color(0xFF0B1118), Offset(x - s - 1, y - s - 1), Size(s * 2 + 2, s * 2 + 2)); drawRect(col, Offset(x - s, y - s), Size(s * 2, s * 2)) }
         over?.frame?.let { f -> if (f.size == 8) clipRect { for (i in 0 until 4) { val a = i * 2; val b = (i * 2 + 2) % 8; drawLine(Color(0xD9FFFFFF), Offset(ox + f[a] * k, oy + f[a + 1] * k), Offset(ox + f[b] * k, oy + f[b + 1] * k), 1.5f * density) } } }

@@ -160,7 +160,9 @@ import io.github.lionblaze55.countermand.core.game.Item
             // the list a button opened, down the right-hand side
             if (s.menuKind != "") Ltr { Column(Modifier.align(Alignment.BottomEnd).padding(top = tap + 8.dp, bottom = 58.dp).width(300.dp).panel().padding(10.dp), Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt(s.menuTitle, 17f, bold = true); IconBtn(Icons.X, "Close", key = "Esc", size = 46.dp, glyph = 18.dp) { host.game { it.closeMenu() } } }
-                Column(Modifier.clip(Look.shape).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { if (s.menuKind == "vehicles") Txt("Drag from the factory to set where its vehicles go by themselves.", Type.Small, Look.Dim, lineHeight = 1.3f, modifier = Modifier.padding(horizontal = 8.dp)); for (it in s.menu) Card(host, it, s.menuKind != "upgrades") { id -> host.game { g -> g.choose(id) } } }
+                ScrollList(Modifier.clip(Look.shape), 6.dp) { if (s.menuKind == "vehicles") Txt("Drag from the factory to set where its vehicles go by themselves.", Type.Small, Look.Dim, lineHeight = 1.3f, modifier = Modifier.padding(horizontal = 8.dp)); for ((i, it) in s.menu.withIndex()) {
+                    if (it.group != "" && it.group != s.menu.getOrNull(i - 1)?.group) Txt(it.group, Type.Small, Look.Dim, bold = true, lineHeight = 1.2f, modifier = Modifier.padding(start = 8.dp, top = if (i > 0) 6.dp else 0.dp))
+                    Card(host, it, s.menuKind != "upgrades") { id -> host.game { g -> g.choose(id) } } } }
             } }
         } }
         // the menu, and the pages behind it, which are the main menu's own. A tap outside any of them goes back to the battle

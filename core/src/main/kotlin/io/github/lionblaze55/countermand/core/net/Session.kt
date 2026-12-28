@@ -3,11 +3,14 @@ package io.github.lionblaze55.countermand.core.net
 import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.MapText
+import io.github.lionblaze55.countermand.core.data.Side
 import io.github.lionblaze55.countermand.core.sim.*
 import kotlinx.serialization.json.*
+import kotlin.math.abs
+import kotlin.math.hypot
 
 /** One base in the lobby. [kind]: "open" (waiting for a player), "human", "ai" or "closed" (left empty). [ready]: that player has said they are ready to start. */
-class Slot(var kind: String, var id: String = "", var name: String = "", var team: Int = 0, var level: String = "normal", var ready: Boolean = false, var color: Int = 0)
+class Slot(var kind: String, var id: String = "", var name: String = "", var team: Int = 0, var level: String = "normal", var ready: Boolean = false, var color: Int = 0) { val taken get() = kind == "human" || kind == "ai" }
 
 /**
  * A multiplayer battle from one player's side: the lobby, then the turns.
@@ -94,7 +97,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
 
     init {
         room.onMessage = ::recv; room.onPeer = ::peer
-        if (host) { resize(); slots[0] = Slot("human", myId, name, 0, ready = true) }
+        if (host) { resize(); slots[0] = Slot("human", myId, name, 0, ready = true); settle() }
     }
 
     /** Hands out what has come in. Call it every frame from the game's thread. */
@@ -114,34 +117,61 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
 
     // --- the lobby (host) ---
     private fun resize() {
-        val n = Data.map(map).starts.size; val keep = slots.filter { it.kind == "human" || it.kind == "ai" }.take(n)
-        slots.clear(); for (i in 0 until n) slots.add(keep.getOrNull(i) ?: if (here) Slot("ai", name = "Bot $i", team = i, level = botLevel, ready = true) else Slot("open", team = i))
+        val n = Data.map(map).starts.size; val old = slots.toList(); val put = arrayOfNulls<Slot>(n)
+        // everyone keeps their base where the new map has it. People whose base it does not have take one from nobody or from a bot, this player before all others
+        for (i in 0 until minOf(n, old.size)) if (old[i].taken) put[i] = old[i]
+        for (s in old.drop(n).filter { it.kind == "human" }.sortedByDescending { it.id == myId }) { val i = put.indexOfFirst { it == null }.takeIf { it >= 0 } ?: put.indexOfFirst { it!!.kind == "ai" }.takeIf { it >= 0 } ?: if (s.id == myId) n - 1 else continue; put[i] = s; s.team = i }
+        slots.clear(); for (i in 0 until n) slots.add(put[i] ?: if (here) Slot("ai", team = i, level = botLevel, ready = true) else Slot("open", team = i))
         // on another map two sides may be left as one: then everyone is for themselves again
         for ((i, s) in slots.withIndex()) if (s.kind == "open" || s.team >= n) s.team = i
         if (slots.map { it.team }.distinct().size < 2) slots.forEachIndexed { i, s -> s.team = i }
-        val used = HashSet<Int>(); for (s in slots) { if (!used.add(s.color)) { s.color = (0 until Data.COLORS.size).first { it !in used }; used.add(s.color) } }
+        settle()
     }
+    /** With two teams, the set of colours a team's bots take theirs from, so that one look tells friend from foe: the set most of its people have a colour of. Everyone's own colours stay as they are. Any colour with only two sides, or when a team has more of them than a set has colours. */
+    private fun palette(s: Slot): List<Int> { val on = slots.filter { it.taken }; val teams = on.map { it.team }.distinct().sorted()
+        if (on.size < 3 || teams.size != 2 || on.groupBy { it.team }.values.any { it.size > Data.TEAM_COLORS[0].size } || s.team !in teams) return Data.COLORS.indices.toList()
+        val turned = on.filter { it.kind == "human" }.sumOf { val cool = it.color in Data.TEAM_COLORS[0]; if (cool == (it.team == teams[0])) 1L else -1L } < 0
+        return Data.TEAM_COLORS[if ((s.team == teams[0]) != turned) 0 else 1] }
+    /** After any change: bots and further players here are numbered from the first base on, and no two bases have the same colour. People keep theirs, wherever they are; bots make way. */
+    private fun settle() { var bots = 0; var people = 1; for (s in slots) if (s.kind == "ai") s.name = "Bot ${++bots}" else if (s.kind == "human" && s.id.startsWith("here")) s.name = "Player ${++people}"
+        val used = HashSet<Int>(); for (s in slots.sortedBy { if (it.kind == "human") 0 else if (it.taken) 1 else 2 }) { val may = if (s.kind == "human") Data.COLORS.indices.toList() else palette(s)
+            if (s.color !in may || s.color in used) s.color = (may + Data.COLORS.indices).first { it !in used }; used.add(s.color) }
+        teamSet = teamsNow() }
     private fun mapText(): String? { if (Data.known(map)) return null; return MapText.text(Data.map(map)) }
     private fun lobbyMsg() = buildJsonObject { put("k", "lobby"); put("h", myId); put("map", map); mapText()?.let { put("mt", it) }; put("rules", Wire.rules(rules))
         put("slots", JsonArray(slots.map { s -> buildJsonObject { put("k", s.kind); put("id", s.id); put("n", s.name); put("t", s.team); put("l", s.level); put("r", if (s.ready) 1 else 0); put("c", s.color) } })) }
-    private fun changed() { if (host && phase == "lobby") room.send(null, lobbyMsg()) }
+    private fun changed() { if (!host || phase != "lobby") return; settle(); room.send(null, lobbyMsg()) }
     /** The settings changed under the players who had said they were ready: they get to look again. */
     private fun unready() { if (!here) for (s in slots) if (s.kind == "human" && s.id != myId) s.ready = false }
-    fun setMap(id: String) { if (!host || phase != "lobby" || id == map) return; map = id; resize(); unready(); changed() }
+    fun setMap(id: String) { if (!host || phase != "lobby" || id == map) return; val before = sidesOf(map); map = id; resize()
+        // what a scenario set up goes with it; and what this one asks for is set up, for the host to change as they like
+        if (before.isNotEmpty()) slots.forEachIndexed { i, s -> s.team = i }
+        scenario(sidesOf(id)); unready(); changed() }
+    private fun sidesOf(id: String) = runCatching { Data.map(id).sides }.getOrDefault(emptyList())
+    /** Sets the teams a map was made for, and puts people at the sides for players, as long as there are any, and bots at the others. */
+    private fun scenario(sides: List<Side>) { if (sides.size != slots.size) return
+        for (i in slots.indices.filter { sides[it].bot && slots[it].kind == "human" }.sortedByDescending { slots[it].id == myId }) { val to = slots.indices.firstOrNull { !sides[it].bot && slots[it].kind != "human" } ?: continue; val s = slots[i]; slots[i] = slots[to]; slots[to] = s }
+        for ((i, s) in slots.withIndex()) { s.team = sides[i].team; if (sides[i].bot && s.kind != "human") { if (s.kind != "ai") s.level = botLevel; s.kind = "ai"; s.id = ""; s.ready = here } else if (!sides[i].bot && s.kind == "ai" && !here) { s.kind = "open"; s.name = "" } } }
     fun setRules(r: Rules) { if (!host || phase != "lobby" || r == rules) return; rules = r; unready(); changed() }
     /** A guest says whether they are ready for the host to start. */
     fun ready(on: Boolean) { if (host || phase != "lobby") return; slots.firstOrNull { it.id == myId }?.ready = on; room.send(null, buildJsonObject { put("k", "ready"); put("r", if (on) 1 else 0) }) }
     /** Changes what a base is: "open" for a player from another device, "human" for one more at this device, "ai" for a bot of a [level], or "closed". A base another player has is theirs. */
     fun seat(i: Int, kind: String, level: String? = null) { val s = slots.getOrNull(i) ?: return; if (!host || phase != "lobby" || s.id == myId || (s.kind == "human" && !here)) return
         if (kind == "ai") s.level = level ?: if (s.kind == "ai") s.level else botLevel
-        s.kind = kind; s.name = when (kind) { "ai" -> "Bot $i"; "human" -> "Player ${i + 1}"; else -> "" }; s.id = if (kind == "human") "here$i" else ""; s.ready = here; unready(); changed() }
+        if (kind != s.kind) s.id = if (kind == "human") (1..slots.size).map { "here$it" }.first { id -> slots.none { it.id == id } } else ""
+        s.kind = kind; s.name = ""; s.ready = here; unready(); changed() }
     /** Sets every bot to one level, and those still to come. */
     fun level(l: String) { botLevel = l; for (s in slots) if (s.kind == "ai") s.level = l; changed() }
-    /** Gives a base the next colour nobody has. A guest may do so for their own. */
+    /** Gives a base the next colour no other person has; a bot that has it takes the old one. A guest may do so for their own. */
     fun color(i: Int, by: String = myId) { val s = slots.getOrNull(i) ?: return; if (phase != "lobby" || !(s.id == by || (by == myId && host && s.kind != "human") || here)) return
         if (!host) { room.send(null, buildJsonObject { put("k", "color") }); return }
-        val n = Data.COLORS.size; val used = slots.filter { it !== s && (it.kind == "human" || it.kind == "ai") }.map { it.color }; val next = (1..n).map { (s.color + it) % n }.first { it !in used }
+        val n = Data.COLORS.size; val used = slots.filter { it !== s && it.kind == "human" }.map { it.color }; val next = (1..n).map { (s.color + it) % n }.first { it !in used }
         slots.firstOrNull { it !== s && it.color == next }?.color = s.color; s.color = next; changed() }
+    /** Puts whoever is at one base at another, and whoever was there in their place. Their colours go with them; the teams belong to the bases and stay where they are. The host can move anyone; a guest only themselves, to a base that is waiting for a player or has a bot, unless the map means it for one. */
+    fun move(from: Int, to: Int, by: String = myId) { val a = slots.getOrNull(from) ?: return; val b = slots.getOrNull(to) ?: return; if (phase != "lobby" || from == to || !a.taken) return
+        if ((!host || by != myId) && (a.id != by || (b.kind != "open" && b.kind != "ai") || sidesOf(map).getOrNull(to)?.bot == true)) return
+        if (!host) { room.send(null, buildJsonObject { put("k", "move"); put("b", to) }); return }
+        val t = a.team; a.team = b.team; b.team = t; slots[from] = b; slots[to] = a; if (by == myId) unready(); changed() }
     /** Sends a player out of the room. */
     fun remove(i: Int) { val s = slots.getOrNull(i) ?: return; if (!host || phase != "lobby" || s.kind != "human" || s.id == myId) return
         room.send(s.id, buildJsonObject { put("k", "full"); put("x", "The host took you out of the room.") }); s.kind = "open"; s.id = ""; s.name = ""; s.ready = false; changed() }
@@ -152,8 +182,23 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     private fun toLobby() { phase = "lobby"; map = map.removePrefix("old_"); rules = rules.copy(guard = true); over = false; mended = -1; epoch = 0; ids = emptyList(); me = -1; note = ""; notice = null; got.clear(); off.clear(); gone.clear(); away.clear(); asked.clear(); absent = emptyList(); history.clear(); hashes.clear(); claims.clear(); locked = false; busy = false }
     /** Moves a base to the next team. Bases with the same team number fight together. */
     fun team(i: Int) { val s = slots.getOrNull(i) ?: return; if (!host || phase != "lobby") return; s.team = (s.team + 1) % slots.size; unready(); changed() }
-    /** Every base for itself, or the bases split into two teams. */
-    fun teams(two: Boolean) { if (!host || phase != "lobby") return; slots.forEachIndexed { i, s -> s.team = if (two) (if (i < (slots.size + 1) / 2) 0 else 1) else i }; unready(); changed() }
+    /** Sets the teams: the ones the "map" was made for, "each" base for itself, or two teams by where the bases are, of bases "near" each other or as "far" apart as can be. */
+    fun teams(how: String) { if (!host || phase != "lobby") return; if (how == "map") { scenario(sidesOf(map)); unready(); changed(); return }; val t = split(how); slots.forEachIndexed { i, s -> s.team = t[i] }; unready(); changed() }
+    fun teams(two: Boolean) = teams(if (two) "near" else "each")
+    /** Which of those the teams are set to now, or "" for teams of the host's own making. */
+    var teamSet = ""; private set
+    private fun teamsNow(): String { val on = slots.indices.filter { slots[it].kind != "closed" }
+        fun shape(t: List<Int>) = on.map { i -> on.first { t[it] == t[i] } }
+        val now = shape(slots.map { it.team }); // a map made for certain teams comes first: its own may happen to be one of the others too
+        val own = sidesOf(map).takeIf { it.size == slots.size }?.let { s -> shape(s.map { it.team }) }
+        return if (own == now) "map" else listOf("each", "near", "far").firstOrNull { shape(split(it)) == now } ?: "" }
+    private fun split(how: String): List<Int> { val on = slots.indices.filter { slots[it].kind != "closed" }; val at = Data.map(map).starts; if (how == "each" || on.size < 3) return slots.indices.toList()
+        fun apart(i: Int, j: Int) = hypot(Hex.planeX(at[i][0], at[i][1]) - Hex.planeX(at[j][0], at[j][1]), Hex.planeY(at[i][1]) - Hex.planeY(at[j][1]))
+        fun spread(m: Int) = on.indices.sumOf { a -> on.indices.filter { it > a && (m shr it and 1) == (m shr a and 1) }.sumOf { b -> apart(on[a], on[b]) } }
+        // every way to halve them; the first of those that are as good as each other
+        val ways = (0 until (1 shl on.size)).filter { Integer.bitCount(it) == (on.size + 1) / 2 }.map { it to spread(it) }
+        val best = if (how == "near") ways.minOf { it.second } else ways.maxOf { it.second }; val m = ways.first { abs(it.second - best) < 1e-6 }.first
+        return slots.indices.map { i -> val k = on.indexOf(i); if (k < 0) i else if ((m shr k and 1) == (m and 1)) 0 else 1 } }
     /** Why the battle cannot start yet, or "". */
     fun canStart(): String { val p = slots.filter { it.kind == "human" || it.kind == "ai" }
         val late = p.filter { it.kind == "human" && !it.ready }.map { it.name }
@@ -280,6 +325,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
             "ready" -> { if (phase != "lobby") return; slots.firstOrNull { it.id == f }?.let { it.ready = m["r"]!!.jsonPrimitive.int != 0; changed() } }
             "unlock" -> if (m["t"]!!.jsonPrimitive.int == turn() && !busy) { got.remove(ids.indexOf(f)); tellLocked() }
             "color" -> color(slots.indexOfFirst { it.id == f }, f)
+            "move" -> move(slots.indexOfFirst { it.id == f }, m["b"]!!.jsonPrimitive.int, f)
             "talk" -> { val seat = ids.indexOf(f); val c = m["c"]!!.jsonPrimitive.content; if (seat >= 0 && c in TALK) pass(c, seat, m["d"]!!.jsonObject, f) }
             "leave" -> left(f, if ((m["x"] as? JsonPrimitive)?.content == "end") "end" else "pause")
             "mine" -> { val seat = ids.indexOf(f); val t = m["turns"]!!.jsonArray.map { it.jsonObject }; if (seat < 0 || phase != "play" || busy || t.size <= history.size) return; t.forEach(Wire::bundle); adopt(t); room.send(null, resumeMsg()); welcome(f, seat) }
@@ -288,7 +334,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         } else when (k) {
             "lobby" -> { if (phase == "play" && over) { toLobby(); onAgain() }; if (phase != "lobby") return; hostId = (m["h"] as? JsonPrimitive)?.content ?: ""; useMap(m); rules = Wire.rules(m["rules"]!!.jsonObject)
                 slots.clear(); for (e in m["slots"]!!.jsonArray.take(6)) { val s = e.jsonObject; slots.add(Slot(s["k"]!!.jsonPrimitive.content, s["id"]!!.jsonPrimitive.content, s["n"]!!.jsonPrimitive.content.take(16), s["t"]!!.jsonPrimitive.int, s["l"]!!.jsonPrimitive.content, (s["r"] as? JsonPrimitive)?.int == 1, ((s["c"] as? JsonPrimitive)?.int ?: 0).coerceIn(0, Data.COLORS.size - 1))) }
-                greeted = slots.any { it.id == myId } }   // a lobby without this player in it is not an answer to their hello: keep asking
+                teamSet = runCatching { teamsNow() }.getOrDefault(""); greeted = slots.any { it.id == myId } }   // a lobby without this player in it is not an answer to their hello: keep asking
             "full" -> { note = (m["x"] as? JsonPrimitive)?.content ?: "That room is full."; mismatch = m["v"] != null; phase = "closed" }
             "resume" -> { if (phase == "closed") return; useMap(m); val c = Wire.cfg(m["cfg"]!!.jsonObject, map); ids = m["ids"]!!.jsonArray.map { it.jsonPrimitive.content }; cfg = c; me = ids.indexOf(myId); rules = c.rules
                 phase = "play"; locked = false; greeted = true; note = ""; redo = m["redo"] != null; epoch = (m["e"] as? JsonPrimitive)?.int ?: 0; onResume(c, me, m["turns"]!!.jsonArray.map { it.jsonObject }); redo = false
