@@ -16,7 +16,7 @@ import java.nio.file.Files
 import kotlin.random.Random
 
 class MapEditTest {
-    private fun Terrain.all() = build((0 until blocks).toList()).toSortedMap().values.let { l -> l.flatMap { it.ground.asList() }.toFloatArray() to l.flatMap { it.scenery.asList() }.toFloatArray() }
+    private fun Terrain.all() = build((0 until blocks).toList()).toSortedMap().values.let { l -> fun join(p: List<FloatArray>): FloatArray { val out = FloatArray(p.sumOf { it.size }); var o = 0; for (a in p) { a.copyInto(out, o); o += a.size }; return out }; join(l.map { it.ground }) to join(l.map { it.scenery }) }
     @Test fun everyBuiltInMapSurvivesBeingWrittenAsTextAndReadBack() {
         for (m in Data.BATTLE_MAPS.values) {
             val again = MapEdit.from(m).map("u_x")
