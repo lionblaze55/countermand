@@ -22,7 +22,7 @@ class Relay(val host: String, val port: Int, val tls: Boolean = true)
 object Net {
     const val PORT = 47800
     /** Counted up whenever the rules change in a way that makes two versions of the game work a battle out differently. Devices on different numbers cannot share a battle, so a room turns the other kind away. */
-    const val RULES = 3
+    const val RULES = 4
     /** The oldest rules whose battles still play out the same: what came after them only added orders that such a battle does not have. */
     const val SAME_SINCE = 2
     /** Public relays. Every one that answers is used at once, so one being down does not matter. */

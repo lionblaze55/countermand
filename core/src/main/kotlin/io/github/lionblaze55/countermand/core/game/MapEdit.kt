@@ -1,5 +1,6 @@
 package io.github.lionblaze55.countermand.core.game
 
+import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.GameMap
 import io.github.lionblaze55.countermand.core.data.MapText
 import io.github.lionblaze55.countermand.core.sim.Hex
@@ -13,13 +14,25 @@ class Brush(val ch: Char, val name: String)
  * through [paint], so there is one place that knows the rules: at most six bases, teleporters in pairs, and
  * nothing painted over by accident that cannot be taken back with [undo].
  */
-class MapEdit(var name: String, var theme: String, rows: List<String>, lands: List<String>? = null) {
+class MapEdit(var name: String, var theme: String, rows: List<String>, lands: List<String>? = null, units: List<String> = emptyList()) {
     val h = rows.size; val w = rows.maxOf { it.length }
     /** The map itself, and behind it the land each tile looks like: the first w*h characters are tiles (see [MapText]), the next w*h a land's letter or '.' for the map's own. */
     private val cells = CharArray(w * h * 2) { k -> if (k < w * h) rows[k / w].getOrElse(k % w) { ' ' } else (lands?.getOrNull((k - w * h) / w)?.getOrNull((k - w * h) % w) ?: '.').let { if (it in MapText.LAND_CHARS) it else '.' } }
-    private val history = ArrayList<CharArray>()
-    /** What a tap paints. '?' is the hand: it paints nothing, so one finger moves the view. */
+    /** A unit that is there from the start: what it is, and the letter of its side's base. */
+    data class Unit(val kind: String, val side: Char)
+    private val units = java.util.TreeMap<Int, Unit>()
+    init { // every base keeps a letter of its own, so that its units stay its units whatever happens to the other bases
+        for (k in 0 until w * h) if (cells[k] == 'H') freeLetter()?.let { cells[k] = it }
+        for (u in units) { val f = u.split(' '); if (f.size == 4) this.units[f[3].toInt() * w + f[2].toInt()] = Unit(f[1], f[0][0]) } }
+    private val history = ArrayList<Pair<CharArray, Map<Int, Unit>>>()
+    /** What a tap paints. '?' is the hand: it paints nothing, so one finger moves the view. '!' places units: see [unit]. */
     var brush = '?'
+    /** With the brush for units: which one a tap places, "-" to take one off, or "" for none yet. */
+    var unit = ""
+    /** The side new units are for: the letter of its base. */
+    var side = 'A'
+    /** Why the last unit could not be placed, or "". */
+    var refused = ""; private set
     /** While on, whatever is painted is painted on the opposite side of the map too, so both sides get the same ground. */
     var mirror = false
     var changed = false; private set
@@ -30,7 +43,7 @@ class MapEdit(var name: String, var theme: String, rows: List<String>, lands: Li
         val THEMES = listOf("jungle", "desert", "ice", "lava", "station")
         /** Brushes that change what a tile looks like and nothing else: one for each kind of land that can be mixed into a map. */
         val LANDS = MapText.LANDS.mapIndexed { i, n -> Brush(MapText.LAND_CHARS[i], n.replaceFirstChar { it.uppercase() }) }
-        val SIZES = listOf(Triple("Small", 15, 11), Triple("Medium", 21, 15), Triple("Large", 27, 19))
+        val SIZES = listOf(Triple("Small", 15, 11), Triple("Medium", 21, 15), Triple("Large", 27, 19), Triple("Huge", 61, 41))
         const val MAX_BASES = 6
         /** An empty map: open ground with a base at either end. */
         fun blank(name: String, theme: String, w: Int, h: Int): MapEdit {
@@ -39,7 +52,7 @@ class MapEdit(var name: String, var theme: String, rows: List<String>, lands: Li
             return MapEdit(name, theme, rows.map { String(it) })
         }
         /** A copy of a map to change: a built-in one, or one of the player's own. */
-        fun from(m: GameMap, name: String = m.name) = MapEdit(name, m.theme, MapText.format(m), MapText.lands(m))
+        fun from(m: GameMap, name: String = m.name) = MapEdit(name, m.theme, MapText.format(m), MapText.lands(m), MapText.units(m))
     }
 
     fun at(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) cells[y * w + x] else ' '
@@ -49,22 +62,48 @@ class MapEdit(var name: String, var theme: String, rows: List<String>, lands: Li
     fun landAt(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) cells[w * h + y * w + x] else '.'
     /** Whether single tiles can be given another land's look: not on a station, whose floor is all of one kind. */
     val canMix get() = theme != "station"
-    fun text() = MapText.write(name, theme, rows(), lands())
-    fun map(id: String = "u_edit"): GameMap = MapText.parse(id, name, theme, rows(), lands())
+    fun text() = MapText.write(name, theme, rows(), lands(), unitLines())
+    fun map(id: String = "u_edit"): GameMap = MapText.parse(id, name, theme, rows(), lands(), units = unitLines())
     fun count(ch: Char) = (0 until w * h).count { cells[it] == ch }
     fun bases() = (0 until w * h).count { MapText.isBase(cells[it]) }
+    /** The letters of the bases there are, in seating order. */
+    fun sides() = ('A'..'F').filter { count(it) > 0 }
+    private fun freeLetter() = ('A'..'F').firstOrNull { count(it) == 0 }
+    private fun unitLines() = units.map { (k, u) -> "${u.side} ${u.kind} ${k % w} ${k / w}" }
+    fun unitAt(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) units[y * w + x] else null
+    val unitCount get() = units.size
+    /** Whether a tap changes something: not while looking round, and not in the unit list before one is picked. */
+    val paints get() = brush != '?' && (brush != '!' || unit != "")
     val canUndo get() = history.isNotEmpty()
 
     /** Call before a stroke (a tap, or a finger dragged over several tiles), so that undo takes back the whole stroke. */
-    fun stroke() { history.add(cells.copyOf()); if (history.size > 80) history.removeAt(0) }
-    fun undo(): Boolean { if (history.isEmpty()) return false; history.removeAt(history.size - 1).copyInto(cells); changed = true; return true }
+    fun stroke() { refused = ""; history.add(cells.copyOf() to HashMap(units)); if (history.size > 80) history.removeAt(0) }
+    fun undo(): Boolean { if (history.isEmpty()) return false; val (c, u) = history.removeAt(history.size - 1); c.copyInto(cells); units.clear(); units.putAll(u); keepSide(); changed = true; return true }
+    private fun keepSide() { if (count(side) == 0) side = sides().firstOrNull() ?: 'A' }
 
     /** The tile straight across the middle of the map from this one. */
     fun opposite(x: Int, y: Int): IntArray { val mx = Hex.planeX((w - 1) / 2, (h - 1) / 2); val my = Hex.planeY((h - 1) / 2); return Hex.fromPlane(2 * mx - Hex.planeX(x, y), 2 * my - Hex.planeY(y)) }
 
     /** Paints one tile with the brush, and the one opposite it if [mirror] is on. False if nothing changed (same as before, off the board, or not allowed). */
-    fun paint(x: Int, y: Int): Boolean { val a = paintOne(x, y); if (!mirror) return a; val o = opposite(x, y); return (if (o[0] != x || o[1] != y) paintOne(o[0], o[1]) else false) || a }
-    private fun paintOne(x: Int, y: Int): Boolean {
+    fun paint(x: Int, y: Int): Boolean { if (brush == '!') return paintUnit(x, y); val a = paintOne(x, y); if (!mirror) return a; val o = opposite(x, y); return (if (o[0] != x || o[1] != y) paintOne(o[0], o[1]) else false) || a }
+    private fun paintUnit(x: Int, y: Int): Boolean { val a = unitOne(x, y, side); if (!mirror) return a
+        // the opposite one is for the side whose base is opposite this one's, or for the other side where there are only two
+        val base = cells.indexOf(side); val o = opposite(x, y); val b = opposite(base % w, base / w); val there = at(b[0], b[1]).takeIf { MapText.isBase(it) && it != side } ?: sides().singleOrNull { it != side }.takeIf { sides().size == 2 }
+        val why = refused; return (if (o[0] != x || o[1] != y) unitOne(o[0], o[1], there ?: return a) else false).also { refused = why } || a }
+    private fun unitOne(x: Int, y: Int, side: Char): Boolean { if (x !in 0 until w || y !in 0 until h || unit == "") return false; val k = y * w + x
+        if (unit == "-") { refused = ""; if (units.remove(k) == null) return false; changed = true; return true }
+        val put = Unit(unit, side); if (units[k] == put) return false
+        refused = when { count(side) == 0 -> "Place a base first: units belong to a base"
+            !MapText.fits(unit, cells[k]) -> if (cells[k] == ' ') "That is off the map" else if (Data.T.getValue(unit).cls == "s") "Buildings go on clear ground or on a pad" else "It could not stand there"
+            k !in units && units.size >= MapText.MAX_UNITS -> "A map can start with ${MapText.MAX_UNITS} units at most"; else -> "" }
+        if (refused != "") return false
+        units[k] = put; changed = true; return true }
+    private fun paintOne(x: Int, y: Int): Boolean { val before = at(x, y); if (!tileOne(x, y)) return false; val now = at(x, y)
+        // whatever stood there goes if it no longer can, and a base takes its side's units with it
+        val k = y * w + x; units[k]?.let { if (!MapText.fits(it.kind, now)) units.remove(k) }
+        if (MapText.isBase(before)) { units.values.removeIf { it.side == before }; keepSide() }
+        return true }
+    private fun tileOne(x: Int, y: Int): Boolean {
         if (x !in 0 until w || y !in 0 until h || brush == '?') return false
         if (brush in MapText.LAND_CHARS) { // a land brush changes the look of ground that is there, and nothing else
             val k = w * h + y * w + x; val put = if (MapText.LANDS[MapText.LAND_CHARS.indexOf(brush)] == theme) '.' else brush
@@ -72,7 +111,7 @@ class MapEdit(var name: String, var theme: String, rows: List<String>, lands: Li
             cells[k] = put; changed = true; return true }
         val k = y * w + x; val was = cells[k]
         val put = when (brush) {
-            'H' -> if (MapText.isBase(was) || bases() >= MAX_BASES) return false else 'H'
+            'H' -> if (MapText.isBase(was)) return false else freeLetter() ?: return false
             'T' -> { // the other end of a gate that has only one, or else a new gate
                 if (was in '1'..'9') return false
                 ('1'..'9').firstOrNull { count(it) == 1 } ?: ('1'..'9').firstOrNull { count(it) == 0 } ?: return false }
@@ -85,6 +124,8 @@ class MapEdit(var name: String, var theme: String, rows: List<String>, lands: Li
         if (put == ' ') cells[w * h + k] = '.'
         return true
     }
+    /** Takes back a stroke that painted nothing, leaving everything as it is, and why it was refused. */
+    fun takeBack() { val why = refused; val was = changed; undo(); changed = was; refused = why }
     fun saved() { changed = false }
 
     /** What stops this map from being played, in plain words. Empty when it is ready. */
@@ -114,7 +155,7 @@ class MapStore(private val dir: File) {
     fun delete(m: GameMap) { File(dir, m.id.removePrefix("u_") + ".map").delete() }
     /** Takes in a map that came from somewhere else as text (see [MapText.text]): kept under its own name, or that name with a number if one of the player's maps has it already. Null if the text is not a map. */
     fun add(text: String): GameMap? { val m = MapText.read("u_in", text.replace("\r", "").trim()) ?: return null
-        val name = freeName(m.name.ifBlank { "Map" }); dir.mkdirs(); val f = file(name); f.writeText(MapText.write(name, m.theme, MapText.format(m), MapText.lands(m)))
+        val name = freeName(m.name.ifBlank { "Map" }); dir.mkdirs(); val f = file(name); f.writeText(MapText.write(name, m.theme, MapText.format(m), MapText.lands(m), MapText.units(m)))
         return MapText.read("u_" + f.name.removeSuffix(".map"), f.readText()) }
     /** A name no saved map has yet: "My map", "My map 2", ... */
     fun freeName(base: String = "My map"): String { val taken = all().map { it.name.lowercase() }.toSet(); if (base.lowercase() !in taken) return base; var n = 2; while ("$base $n".lowercase() in taken) n++; return "$base $n" }

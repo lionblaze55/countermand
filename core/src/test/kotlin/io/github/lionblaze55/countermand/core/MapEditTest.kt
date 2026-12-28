@@ -11,10 +11,12 @@ import io.github.lionblaze55.countermand.core.sim.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.github.lionblaze55.countermand.core.gfx.Terrain
 import java.nio.file.Files
 import kotlin.random.Random
 
 class MapEditTest {
+    private fun Terrain.all() = build((0 until blocks).toList()).toSortedMap().values.let { l -> l.flatMap { it.ground.asList() }.toFloatArray() to l.flatMap { it.scenery.asList() }.toFloatArray() }
     @Test fun everyBuiltInMapSurvivesBeingWrittenAsTextAndReadBack() {
         for (m in Data.BATTLE_MAPS.values) {
             val again = MapEdit.from(m).map("u_x")
@@ -67,7 +69,7 @@ class MapEditTest {
         val back = MapText.read("u_b", MapText.text(m))!!; assertEquals("ice", back.land(5 * 15 + 6)); assertEquals("Mix", back.name)
         assertEquals("ice", MapEdit.from(back).map("u_c").land(5 * 15 + 6))
         // the ground is really drawn differently, and trees on a painted tile are that land's trees
-        val plain = io.github.lionblaze55.countermand.core.gfx.Terrain(MapEdit.blank("Mix", "jungle", 15, 11).map("u_p"), 1).ground; val mixed = io.github.lionblaze55.countermand.core.gfx.Terrain(m, 1).ground
+        val plain = Terrain(MapEdit.blank("Mix", "jungle", 15, 11).map("u_p"), 1).all().first; val mixed = Terrain(m, 1).all().first
         assertEquals(plain.size, mixed.size); assertTrue("the painted land did not change the ground's colours", (0 until plain.size).any { plain[it] != mixed[it] })
         // undo takes a painted land back like anything else
         assertTrue(e.undo()); assertEquals('.', e.landAt(6, 5))
@@ -79,6 +81,42 @@ class MapEditTest {
         val dir = java.nio.file.Files.createTempDirectory("maps").toFile(); val store = io.github.lionblaze55.countermand.core.game.MapStore(dir)
         assertEquals("Mix", store.add(MapText.text(m))!!.name); val two = store.add(MapText.text(m).replace("\n", "\r\n"))!!; assertEquals("Mix 2", two.name); assertEquals("ice", two.land(5 * 15 + 6))
         assertEquals(null, store.add("hello")); assertEquals(2, store.all().size)
+    }
+
+    @Test fun unitsArePlacedForASideAndAreThereWhenTheBattleBegins() {
+        val e = MapEdit.blank("Scenario", "ice", 21, 15); e.brush = '~'; e.stroke(); e.paint(8, 3); e.brush = '#'; e.paint(9, 3); e.brush = '!'
+        fun put(kind: String, side: Char, x: Int, y: Int): Boolean { e.unit = kind; e.side = side; e.stroke(); return e.paint(x, y) }
+        for (k in MapText.UNITS) assertTrue(k, put(k, 'A', MapText.UNITS.indexOf(k) + 3, 11))
+        assertEquals("the same again changes nothing", false, put("silo", 'A', MapText.UNITS.indexOf("silo") + 3, 11))
+        assertEquals(false, put("tank", 'A', 8, 3)); assertTrue(e.refused != ""); assertTrue("aircraft start over water", put("drone", 'B', 8, 3)); assertEquals("", e.refused); assertEquals(false, put("drone", 'B', 9, 3)); assertEquals("a base is taken", false, put("tank", 'B', 2, 7))
+        assertTrue("a building on the station's pads", put("laser", 'B', 11, 7)); val placed = e.unitCount
+        // mirrored: the opposite one is the other side's
+        e.mirror = true; assertTrue(put("tank", 'A', 4, 4)); e.mirror = false; val o = e.opposite(4, 4); assertEquals(MapEdit.Unit("tank", 'B'), e.unitAt(o[0], o[1])); assertTrue(e.undo()); assertEquals(placed, e.unitCount)
+        // through a file and back
+        val m = MapText.read("u_sc", MapText.text(e.map("u_x")))!!; assertEquals(placed, m.units.size); assertEquals(MapText.text(m), MapText.text(MapEdit.from(m).map("u_y"))); Data.register(m)
+        val sim = Sim.create(Cfg("u_sc", 4, null, false, List(2) { PlayerCfg("P$it", "ai", it, it, it) })); assertEquals(placed + 2, sim.s.ents.size); assertEquals("ice", m.theme)
+        for (u in m.units) assertEquals(u.kind, sim.s.ents.single { it.x == u.x && it.y == u.y }.also { assertEquals(u.side, it.o) }.t)
+        assertEquals("a station with a building of theirs on its pads is theirs", 1, sim.s.nodes.single().owner)
+        // a seat nobody has brings no units
+        val solo = Sim.create(Cfg("u_sc", 4, null, false, listOf(PlayerCfg("P", "ai", team = 0, color = 0, seat = 1)))); assertTrue(solo.s.ents.all { it.o == 0 }); assertEquals(1 + m.units.count { it.side == 1 }, solo.s.ents.size)
+        // bots fight it out from there
+        val bot = Bot(Random(2)); val mem = List(2) { BotMemory() }
+        while (sim.s.over == null && sim.s.turn <= 60) { sim.begin((0..1).filter { sim.s.players[it].alive }.associateWith { bot.orders(sim, it, "normal", mem[it]) }); var n = 0; while (n++ < sim.ticks && sim.s.over == null) sim.step(); if (sim.s.over == null) sim.end() }
+        assertTrue(sim.s.over != null); Data.forget("u_sc")
+        // painting under a unit takes it off, and so does removing its base; the other side keeps its own
+        e.brush = '#'; e.stroke(); e.paint(3, 11); assertEquals(null, e.unitAt(3, 11)); e.brush = '.'; e.paint(2, 7); assertEquals(listOf('B'), e.sides()); assertTrue(e.unitCount == 2 && e.unitAt(8, 3)!!.side == 'B'); assertEquals('B', e.side)
+        assertTrue(e.undo()); assertEquals(placed, e.unitCount); assertEquals(MapText.text(m), MapText.text(e.map("u_z")))
+        e.brush = '!'; e.unit = "-"; e.stroke(); assertTrue(e.paint(8, 3)); assertEquals(null, e.unitAt(8, 3)); assertEquals(false, e.paint(8, 3))
+    }
+    @Test fun aHugeMapIsReadAndLandscapedInReasonableTime() {
+        val (n, w, h) = MapEdit.SIZES.last(); assertEquals("Huge", n); val e = MapEdit.blank("Big", "jungle", w, h); e.mirror = true; val r = Random(3); for (c in "#~tc") { e.brush = c; e.stroke(); repeat(160) { e.paint(4 + r.nextInt(w - 8), r.nextInt(h)) } }
+        e.stroke(); val m = MapText.read("u_big", e.text())!!; assertEquals(w, m.w); for (q in 2 downTo 0) { val t = System.nanoTime(); val g = Terrain(m, q).all(); println("landscape of $w x $h at quality $q: ${(System.nanoTime() - t) / 1_000_000} ms, ${g.first.size / 27} + ${g.second.size / 27} triangles") }
+        // painting one tile builds only the blocks round it again, and the rest are as they would be on a new landscape
+        val a = Terrain(m, 1); val before = a.build((0 until a.blocks).toList())
+        for ((x, y, ch) in listOf(Triple(30, 20, '#'), Triple(0, 12, '~'), Triple(59, 40, '~'), Triple(25, 3, 't'))) { e.mirror = false; e.brush = if (e.at(x, y) == ch) '.' else ch; e.paint(x, y); val b = Terrain(e.map("u_c"), 1); val t = System.nanoTime(); val changed = b.changedFrom(a)!!; val some = b.build(changed)
+            println("a stroke at $x,$y: ${changed.size} of ${b.blocks} blocks, ${(System.nanoTime() - t) / 1_000_000} ms"); assertTrue(changed.isNotEmpty() && changed.size <= 9); val now = b.build((0 until b.blocks).toList())
+            for (i in 0 until b.blocks) { val want = now.getValue(i); val have = some[i] ?: before.getValue(i); assertTrue("block $i after painting $x,$y", want.ground.contentEquals(have.ground) && want.scenery.contentEquals(have.scenery) && want.cast == have.cast) }; e.undo(); e.stroke() }
+        assertEquals("the same map again: nothing to build", emptySet<Int>(), Terrain(m, 1).changedFrom(a)); assertEquals(null, Terrain(m, 0).changedFrom(a))
     }
 
     @Test fun settingsAreReadBackAsTheyWereWritten() {

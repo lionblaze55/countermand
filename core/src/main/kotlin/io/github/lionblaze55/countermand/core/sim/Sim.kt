@@ -46,6 +46,9 @@ class Sim(val s: State) {
             m.nodes.forEach { st.nodes.add(Node(it[0], it[1])) }
             val sim = Sim(st)
             cfg.players.forEachIndexed { i, p -> val at = m.starts[p.seat]; sim.spawn("hq", i, at[0], at[1]) }
+            // units the map comes with, for the sides that are playing; a station with buildings on its pads is already theirs
+            for (u in m.units) { val pid = cfg.players.indexOfFirst { it.seat == u.side }; if (pid < 0) continue; sim.spawn(u.kind, pid, u.x, u.y)
+                val z = m.zone[sim.key(u.x, u.y)]; if (Data.T.getValue(u.kind).cls == "s" && z?.first == "node" && st.nodes[z.second].owner < 0) st.nodes[z.second].owner = pid }
             sim.refresh()
             return sim
         }
@@ -185,7 +188,7 @@ class Sim(val s: State) {
 
     // --- turn start: orders ---
     fun begin(bundle: Map<Int, Orders>) {
-        val n = s.players.size; s.tick = 0
+        val n = s.players.size; s.tick = 0; told.clear()
         for (i in 0 until n) {
             val pid = (i + s.turn) % n; val o = bundle[pid] ?: continue; val p = s.players[pid]
             if (!p.alive) continue
@@ -302,7 +305,7 @@ class Sim(val s: State) {
             val tg = byId[e.tgt]
             if (tg == null || tg.dead) { e.tgt = 0; e.rt = ArrayList(); return false }
             val wp = stats(e).w; val own = teamOf(tg) == teamOf(e)
-            if (!own && wp != null && sees(teamOf(e), tg) && inReach(e, wp, tg)) { e.rt = ArrayList(); return settle(e, g) }
+            if (!own && wp != null && spots(teamOf(e), tg) && inReach(e, wp, tg)) { e.rt = ArrayList(); return settle(e, g) }
             gx = tg.x; gy = tg.y; reach = 1
             if (own && dist(e.x, e.y, gx, gy) <= 1) { e.rt = ArrayList(); return settle(e, g) }
             if (e.rt.isNotEmpty() && (s.tick + e.id) % 12 == 0) e.rt = ArrayList()
@@ -432,7 +435,12 @@ class Sim(val s: State) {
         }
     }
 
-    /** Can this team see (and shoot at) it? */
+    /**
+     * Can this team see (and shoot at) it? This is what the rules go by. The answer for something hidden is worked out once and kept until sight is next worked out,
+     * so when it is asked matters: only the rules may ask, in the same order on every device. Whoever just looks asks [sees], which keeps nothing.
+     */
+    private fun spots(team: Int, e: Ent): Boolean = sees(team, e).also { r -> if (teamOf(e) != team && e.hid && e.rev <= 0) e.spot?.let { if (team !in it) it[team] = r } }
+    /** The same for the screen, the bots and anyone else who only looks. Asking changes nothing. */
     fun sees(team: Int, e: Ent): Boolean {
         if (teamOf(e) == team) return true
         val v = vis[team] ?: return false
@@ -441,7 +449,6 @@ class Sim(val s: State) {
         e.spot?.get(team)?.let { return it }
         var r = false; val cloak = "cloak" in stats(e).f
         for (q in s.ents) if (!q.dead && teamOf(q) == team) { val d = dist(q, e); if (d <= (if (cloak) 1 else 2) || ("detect" in stats(q).f && d <= stats(q).sight)) { r = true; break } }
-        e.spot?.put(team, r)
         return r
     }
     /** Headquarters and A.R.M. units are so big that everyone always knows where they are. */
@@ -458,10 +465,10 @@ class Sim(val s: State) {
     /** The ordered target if possible, otherwise the closest, with a small preference for weak ones. Whole numbers only. */
     private fun pick(e: Ent, wp: Weapon, skip: List<Int>?): Ent? {
         val team = teamOf(e)
-        if (e.tgt != 0 && skip == null) { val tg = byId[e.tgt]; if (tg != null && !tg.dead && teamOf(tg) != team && canHit(wp, tg) && sees(team, tg) && inReach(e, wp, tg)) return tg }
+        if (e.tgt != 0 && skip == null) { val tg = byId[e.tgt]; if (tg != null && !tg.dead && teamOf(tg) != team && canHit(wp, tg) && spots(team, tg) && inReach(e, wp, tg)) return tg }
         var best: Ent? = null; var bs = 1_000_000_000
         for (tg in s.ents) {
-            if (tg.dead || teamOf(tg) == team || !canHit(wp, tg) || !inReach(e, wp, tg) || !sees(team, tg)) continue
+            if (tg.dead || teamOf(tg) == team || !canHit(wp, tg) || !inReach(e, wp, tg) || !spots(team, tg)) continue
             var sc = dist(e, tg) * 100 + Hex.round(tg.hp / 5) + (if (type(tg).cls == "s" && type(tg).w == null) 150 else 0) + (if (skip != null && tg.id in skip) 400 else 0)
             if (wp.kind == "missile") sc = -type(tg).cost - (if (tg.t == "hq") 300 else 0)
             if (wp.area != 0) for (q in s.ents) if (q !== tg && !q.dead && dist(q, tg) <= wp.area) sc += if (teamOf(q) == team) 0 else -40
@@ -523,7 +530,7 @@ class Sim(val s: State) {
     private fun flame(e: Ent, wp: Weapon, tg: Ent, x: Double, y: Double, f: Set<String>) {
         val tx = posX(tg) - x; val ty = posY(tg) - y; val l = sqrt(tx * tx + ty * ty).let { if (it == 0.0) 1.0 else it }; val team = teamOf(e)
         for (q in s.ents) {
-            if (q.dead || teamOf(q) == team || !canHit(wp, q) || dist(e, q) > wp.range || !sees(team, q) || (q !== tg && !inReach(e, wp, q))) continue
+            if (q.dead || teamOf(q) == team || !canHit(wp, q) || dist(e, q) > wp.range || !spots(team, q) || (q !== tg && !inReach(e, wp, q))) continue
             val qx = posX(q) - x; val qy = posY(q) - y; val m = sqrt(qx * qx + qy * qy).let { if (it == 0.0) 1.0 else it }
             if (q !== tg && (qx * tx + qy * ty) / (m * l) < wp.cone) continue
             hits.add(Hit(q, wp.dmg, e.o, false)); if ("nap" in f) ignite(q, e.o, 1)
@@ -669,17 +676,27 @@ class Sim(val s: State) {
         if (left.size <= 1) s.over = left.firstOrNull() ?: -1
     }
 
-    /** Any unit next to a station that isn't its team's tries to take it. Enemies next to it hold it up. */
+    /**
+     * Any vehicle next to a station that isn't its team's tries to take it. Enemies next to it hold it up. While the side that has it still has
+     * a structure on its pads or a vehicle within two tiles, it can't be taken: those have to go first, so a station never changes hands from under its defenders.
+     */
     private fun capture() {
-        for (n in s.nodes) {
+        for ((i, n) in s.nodes.withIndex()) {
             var team = -1; var who = -1; var mixed = false
             for (e in s.ents) { if (e.dead || type(e).cls == "s" || dist(e.x, e.y, n.x, n.y) > 1) continue; val tm = teamOf(e); if (team == -1) { team = tm; who = e.o } else if (tm != team) mixed = true }
             val own = if (n.owner >= 0) s.players[n.owner].team else -1
             if (team < 0 || team == own) { if (n.cap > 0) n.cap--; continue }
             if (mixed) continue
             val px = planeX(n.x, n.y); val py = planeY(n.y)
+            if (s.cfg.rules.guard && own >= 0) { val g = guard(i); if (g != null) { if (n.cap > 0) n.cap--; if (told.add(i)) ev.add(Ev("held", g.id, px, py, o = who, w = type(g).cls)); continue } }
             if (n.by != who) { n.by = who; n.cap = 0; if (n.owner >= 0) ev.add(Ev("capping", 0, px, py, o = n.owner)) }
             if (++n.cap >= Data.CAPTURE_TICKS) { n.owner = who; n.cap = 0; n.by = -1; ev.add(Ev("capture", 0, px, py, n.x, n.y, who)) }
         }
     }
+    /** What keeps a station with the side that has it: one of its structures on the station's pads, or one of its vehicles within two tiles. Structures come first. Null if nothing does. */
+    fun guard(i: Int): Ent? { val n = s.nodes[i]; if (n.owner < 0) return null; val team = s.players[n.owner].team; var near: Ent? = null
+        for (e in s.ents) { if (e.dead || teamOf(e) != team) continue
+            if (type(e).cls == "s") { if (map.zone[key(e.x, e.y)].let { it != null && it.first == "node" && it.second == i }) return e } else if (near == null && dist(e.x, e.y, n.x, n.y) <= 2) near = e }
+        return near }
+    private val told = HashSet<Int>()   // stations whose defence has been reported this turn; for messages only
 }

@@ -64,6 +64,13 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     val goingBack get() = back != null && ids.isEmpty()
     /** The one who has the battle open plays another version of the game. */
     var mismatch = false; private set
+    /** This device's checksum of the battle as it stands. */
+    var hash: () -> Long = { 0L }
+    /** The battle is being worked out again because the devices did not agree on it: what is on screen is not to be trusted, even if it was made from the same orders. */
+    var redo = false; private set
+    private var mended = -1
+    /** How often the battle was worked out again. Orders and checksums say which working-out they belong to, so that what was still under way from before it does not count. */
+    private var epoch = 0
     /** Host only: a bot's orders for a player, whether they are still in the battle, and the turn being planned. */
     var botOrders: (Int) -> Orders = { Orders() }
     var alive: (Int) -> Boolean = { true }
@@ -114,7 +121,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         if (slots.map { it.team }.distinct().size < 2) slots.forEachIndexed { i, s -> s.team = i }
         val used = HashSet<Int>(); for (s in slots) { if (!used.add(s.color)) { s.color = (0 until Data.COLORS.size).first { it !in used }; used.add(s.color) } }
     }
-    private fun mapText(): String? { if (map in Data.MAPS) return null; return MapText.text(Data.map(map)) }
+    private fun mapText(): String? { if (Data.known(map)) return null; return MapText.text(Data.map(map)) }
     private fun lobbyMsg() = buildJsonObject { put("k", "lobby"); put("h", myId); put("map", map); mapText()?.let { put("mt", it) }; put("rules", Wire.rules(rules))
         put("slots", JsonArray(slots.map { s -> buildJsonObject { put("k", s.kind); put("id", s.id); put("n", s.name); put("t", s.team); put("l", s.level); put("r", if (s.ready) 1 else 0); put("c", s.color) } })) }
     private fun changed() { if (host && phase == "lobby") room.send(null, lobbyMsg()) }
@@ -142,7 +149,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     fun again() { if (!host || phase != "play" || !over) return
         for (i in ids.indices) if (ids[i] != "" && ids[i] != myId && (i in off || i in gone)) slots.firstOrNull { it.id == ids[i] }?.let { it.kind = "open"; it.id = ""; it.name = "" }
         toLobby(); unready(); changed(); onAgain() }
-    private fun toLobby() { phase = "lobby"; over = false; ids = emptyList(); me = -1; note = ""; notice = null; got.clear(); off.clear(); gone.clear(); away.clear(); asked.clear(); absent = emptyList(); history.clear(); hashes.clear(); claims.clear(); locked = false; busy = false }
+    private fun toLobby() { phase = "lobby"; map = map.removePrefix("old_"); rules = rules.copy(guard = true); over = false; mended = -1; epoch = 0; ids = emptyList(); me = -1; note = ""; notice = null; got.clear(); off.clear(); gone.clear(); away.clear(); asked.clear(); absent = emptyList(); history.clear(); hashes.clear(); claims.clear(); locked = false; busy = false }
     /** Moves a base to the next team. Bases with the same team number fight together. */
     fun team(i: Int) { val s = slots.getOrNull(i) ?: return; if (!host || phase != "lobby") return; s.team = (s.team + 1) % slots.size; unready(); changed() }
     /** Every base for itself, or the bases split into two teams. */
@@ -156,7 +163,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         val players = ArrayList<PlayerCfg>(); val who = ArrayList<String>()
         slots.forEachIndexed { seat, s -> if (s.kind == "human" || s.kind == "ai") { val ai = s.kind == "ai"
             players.add(PlayerCfg(s.name, if (ai) "ai" else "human", s.team, s.color, seat, if (ai) Bot.BONUS[s.level] ?: 0.0 else 0.0, if (ai) s.level else null)); who.add(s.id) } }
-        val c = Cfg(map, System.nanoTime(), null, false, players, rules); cfg = c; ids = who; me = who.indexOf(myId); phase = "play"; over = false; history.clear(); hashes.clear(); claims.clear(); got.clear(); off.clear(); gone.clear(); away.clear(); busy = false; locked = false; planFrom = System.currentTimeMillis()
+        val c = Cfg(map, System.nanoTime(), null, false, players, rules); cfg = c; ids = who; me = who.indexOf(myId); phase = "play"; over = false; mended = -1; epoch = 0; history.clear(); hashes.clear(); claims.clear(); got.clear(); off.clear(); gone.clear(); away.clear(); busy = false; locked = false; planFrom = System.currentTimeMillis()
         room.send(null, buildJsonObject { put("k", "start"); put("cfg", Wire.cfg(c)); put("ids", JsonArray(who.map { JsonPrimitive(it) })); mapText()?.let { put("mt", it) } })
         onStart(c, me)
     }
@@ -170,7 +177,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     fun lock(o: Orders) {
         if (phase != "play" || locked || me < 0) return
         locked = true
-        if (host) { got[me] = turn() to o; tellLocked(); check() } else room.send(null, buildJsonObject { put("k", "orders"); put("t", turn()); put("o", Wire.orders(o)) })
+        if (host) { got[me] = turn() to o; tellLocked(); check() } else room.send(null, buildJsonObject { put("k", "orders"); put("t", turn()); put("e", epoch); put("o", Wire.orders(o)) })
     }
     /** Takes this player's orders back, as long as the turn has not begun. If it has, it simply comes. */
     fun unlock() { if (phase != "play" || !locked || busy) return; locked = false; if (host) { got.remove(me); tellLocked() } else room.send(null, buildJsonObject { put("k", "unlock"); put("t", turn()) }) }
@@ -184,7 +191,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     private fun say(text: String) { note = text; room.send(null, buildJsonObject { put("k", "note"); put("x", text) }) }
     /** How the battle began. Together with every turn's orders this is all it takes to pick it up again. */
     fun about() = buildJsonObject { put("cfg", Wire.cfg(cfg!!)); put("ids", JsonArray(ids.map { JsonPrimitive(it) })); mapText()?.let { put("mt", it) } }
-    private fun resumeMsg() = JsonObject(about() + mapOf("k" to JsonPrimitive("resume"), "turns" to JsonArray(history)))
+    private fun resumeMsg() = JsonObject(about() + mapOf("k" to JsonPrimitive("resume"), "e" to JsonPrimitive(epoch), "turns" to JsonArray(history)))
     /** Host only: opens a battle again from what [about] gave and the turns played since. The others are waited for until they are back, except those in [without]: bots play for them until then. */
     fun restore(j: JsonObject, turns: List<JsonObject>, without: Set<Int> = emptySet()) {
         if (!host) return
@@ -213,19 +220,25 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         got.clear(); busy = true
         val sent = Wire.bundle(b); history.add(sent)
         room.send(null, buildJsonObject { put("k", "turn"); put("t", turn()); put("b", sent) })
-        onTurn(b)
+        onTurn(Wire.bundle(sent))   // the very same orders the others get, as they get them
     }
-    /** The turn has been played out on this device. [t] is the turn that now begins and [hash] the battle's checksum. [over]: the battle has ended. */
-    fun turnEnded(t: Int, hash: Long, over: Boolean = false) {
+    /** The turn has been played out on this device. [now] is the turn that now begins and [hash] the battle's checksum. [over]: the battle has ended. */
+    fun turnEnded(now: Int, hash: Long, over: Boolean = false) {
+        val t = if (over) now + 1 else now   // the last turn of a battle does not begin another one, and its checksum must not pass for that of the turn before
         locked = false; lockedSeats = emptySet(); busy = false; planFrom = System.currentTimeMillis(); this.over = over
-        if (!host) { room.send(null, buildJsonObject { put("k", "done"); put("t", t); put("h", hash) }); return }
+        if (!host) { room.send(null, buildJsonObject { put("k", "done"); put("t", t); put("e", epoch); put("h", hash) }); return }
         hashes[t] = hash; hashes.remove(t - 8)
-        for ((id, c) in claims) compare(id, c.first, c.second)
+        for ((id, c) in claims.toList()) compare(id, c.first, c.second)
         if (!over) check()
     }
-    private fun compare(id: String, t: Int, h: Long) { val mine = hashes[t] ?: return; if (mine == h) return
-        val who = cfg?.players?.getOrNull(ids.indexOf(id))?.name ?: "A player"; note = "$who is out of step: the battle differs between devices."
-        room.send(null, buildJsonObject { put("k", "note"); put("x", note) }) }
+    private fun compare(id: String, t: Int, h: Long) { val mine = hashes[t] ?: return; if (mine == h || t <= mended || t != turn() + (if (over) 1 else 0)) return
+        if (!busy) mend(id) }
+    /** The devices do not agree on the battle. That should never happen; if it does, all of them work it out again from the orders, which are the same everywhere. Should even that not help, it is said. */
+    private fun mend(id: String = "") { val t = turn()
+        if (mended >= 0 && t - mended < 2) { val who = cfg?.players?.getOrNull(ids.indexOf(id))?.name ?: "A player"; mended = t; say("$who is out of step: the battle differs between devices."); return }
+        mended = t; epoch++; val turns = history.toList(); redo = true; adopt(turns); redo = false; hashes[turn()] = hash(); mended = turn() - 1
+        val again = JsonObject(resumeMsg() + mapOf("redo" to JsonPrimitive(1))); for (i in ids) if (i != "" && i != myId) room.send(i, again); tellLocked(); planFrom = System.currentTimeMillis()
+        say("The devices disagreed about the battle, so it was worked out again. Please plan this turn once more.") }
 
     private fun peer(id: String, joined: Boolean) {
         if (joined) return
@@ -243,6 +256,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     }
     private fun leftMsg(what: String, by: String, seat: Int) = buildJsonObject { put("k", "left"); put("x", what); put("by", by); put("s", seat); if (seat == me) put("h", 1) }
 
+    private fun current(m: JsonObject) = ((m["e"] as? JsonPrimitive)?.int ?: 0) == epoch
     private fun recv(f: String, m: JsonObject) { runCatching { take(f, m) } }   // a message that makes no sense is dropped
     private fun take(f: String, m: JsonObject) {
         val k = (m["k"] as? JsonPrimitive)?.content ?: return
@@ -261,8 +275,8 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
                 val s = known ?: slots.firstOrNull { it.kind == "open" } ?: run { room.send(f, buildJsonObject { put("k", "full"); put("x", "That room is full.") }); return }
                 s.kind = "human"; s.id = f; s.name = (m["n"] as? JsonPrimitive)?.content?.take(16)?.ifBlank { null } ?: "Player"; changed()
             }
-            "orders" -> { val seat = ids.indexOf(f); val t = m["t"]!!.jsonPrimitive.int; if (seat < 0 || phase != "play" || t != turn() + (if (busy) 1 else 0)) return; got[seat] = t to Wire.orders(m["o"]!!.jsonObject); tellLocked(); check() }
-            "done" -> { val t = m["t"]!!.jsonPrimitive.int; val h = m["h"]!!.jsonPrimitive.long; claims[f] = t to h; compare(f, t, h) }
+            "orders" -> { val seat = ids.indexOf(f); val t = m["t"]!!.jsonPrimitive.int; if (seat < 0 || !current(m) || phase != "play" || t != turn() + (if (busy) 1 else 0)) return; got[seat] = t to Wire.orders(m["o"]!!.jsonObject); tellLocked(); check() }
+            "done" -> { val t = m["t"]!!.jsonPrimitive.int; val h = m["h"]!!.jsonPrimitive.long; if (current(m)) { claims[f] = t to h; compare(f, t, h) } }
             "ready" -> { if (phase != "lobby") return; slots.firstOrNull { it.id == f }?.let { it.ready = m["r"]!!.jsonPrimitive.int != 0; changed() } }
             "unlock" -> if (m["t"]!!.jsonPrimitive.int == turn() && !busy) { got.remove(ids.indexOf(f)); tellLocked() }
             "color" -> color(slots.indexOfFirst { it.id == f }, f)
@@ -277,7 +291,8 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
                 greeted = slots.any { it.id == myId } }   // a lobby without this player in it is not an answer to their hello: keep asking
             "full" -> { note = (m["x"] as? JsonPrimitive)?.content ?: "That room is full."; mismatch = m["v"] != null; phase = "closed" }
             "resume" -> { if (phase == "closed") return; useMap(m); val c = Wire.cfg(m["cfg"]!!.jsonObject, map); ids = m["ids"]!!.jsonArray.map { it.jsonPrimitive.content }; cfg = c; me = ids.indexOf(myId); rules = c.rules
-                phase = "play"; locked = false; greeted = true; note = ""; onResume(c, me, m["turns"]!!.jsonArray.map { it.jsonObject }) }
+                phase = "play"; locked = false; greeted = true; note = ""; redo = m["redo"] != null; epoch = (m["e"] as? JsonPrimitive)?.int ?: 0; onResume(c, me, m["turns"]!!.jsonArray.map { it.jsonObject }); redo = false
+                room.send(null, buildJsonObject { put("k", "done"); put("t", turn()); put("e", epoch); put("h", hash()) }) }
             "start" -> { useMap(m); val c = Wire.cfg(m["cfg"]!!.jsonObject, map); ids = m["ids"]!!.jsonArray.map { it.jsonPrimitive.content }; cfg = c; me = ids.indexOf(myId); rules = c.rules; phase = "play"; over = false; locked = false; onStart(c, me) }
             "turn" -> { if (phase != "play") return; val t = m["t"]!!.jsonPrimitive.int; if (t < turn()) return   // a turn this device already has, from before it rejoined
                 if (t != turn()) { note = "This device is out of step with the host."; return }
@@ -292,7 +307,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     }
     /** A map the host made comes along as text; everything else is known by its id. */
     private fun useMap(m: JsonObject) { val text = (m["mt"] as? JsonPrimitive)?.content
-        map = if (text != null) { val own = MapText.read("u_net", text) ?: error("bad map"); Data.register(own); own.id } else (m["map"] ?: m["cfg"]!!.jsonObject["map"])!!.jsonPrimitive.content.also { check(it in Data.MAPS) } }
+        map = if (text != null) { val own = MapText.read("u_net", text) ?: error("bad map"); Data.register(own); own.id } else (m["map"] ?: m["cfg"]!!.jsonObject["map"])!!.jsonPrimitive.content.also { check(Data.known(it)) } }
 
     /** Leaves the room: for now ("pause") or for good ("end"). The others are told, and asked whether they stop too. */
     fun close(what: String = "pause") {

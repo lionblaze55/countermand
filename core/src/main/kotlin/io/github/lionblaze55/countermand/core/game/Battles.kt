@@ -28,7 +28,11 @@ class Battles(private val dir: File) {
 
     /** What there is to go back to, the last one played first. */
     fun list(): List<Saved> = now
-    private fun note(id: String, h: JsonObject, turn: Int, at: Long) {
+    /** A battle from before pads were given out fairly goes on with the map as it was. */
+    private fun asItWas(h: JsonObject): JsonObject { if (((h["v"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0) >= 4) return h
+        val cfg = h["cfg"]!!.jsonObject; val map = JsonPrimitive(Data.oldId(cfg["map"]!!.jsonPrimitive.content)); val mt = (h["mt"] as? JsonPrimitive)?.let { mapOf("mt" to JsonPrimitive(MapText.asOld(it.content))) } ?: emptyMap()
+        return JsonObject(h + mt + mapOf("cfg" to JsonObject(cfg + mapOf("map" to map)))) }
+    private fun note(id: String, head: JsonObject, turn: Int, at: Long) { val h = asItWas(head)
         fun s(k: String) = (h[k] as? JsonPrimitive)?.content ?: ""
         heads[id] = h; val old = s("v").toIntOrNull() !in Net.SAME_SINCE..Net.RULES
         // a map somebody made travels in the file, so the battle outlives any change to that map
@@ -43,7 +47,10 @@ class Battles(private val dir: File) {
     fun add(id: String, turn: JsonObject) { val was = now.firstOrNull { it.id == id } ?: return; runCatching { file(id).appendText("$turn\n") }; now = listOf(was.copy(turn = was.turn + 1, at = System.currentTimeMillis())) + now.filter { it.id != id } }
     /** How a battle began and every turn since. A line cut short by the game being killed as it was written is left out: that turn is simply planned again. */
     fun read(id: String): Pair<JsonObject, List<JsonObject>>? { val h = heads[id] ?: return null
-        val turns = ArrayList<JsonObject>(); for (l in file(id).readLines().drop(1)) turns.add(runCatching { Json.parseToJsonElement(l).jsonObject }.getOrNull() ?: break)
+        val lines = runCatching { file(id).readLines() }.getOrNull() ?: return null
+        val turns = ArrayList<JsonObject>(); for (l in lines.drop(1)) turns.add(runCatching { Json.parseToJsonElement(l).jsonObject }.getOrNull() ?: break)
+        // the cut line has to leave the file too, or the next turn is written onto the end of it and lost with it
+        if (turns.size < lines.size - 1) runCatching { file(id).writeText(lines.take(turns.size + 1).joinToString("\n", postfix = "\n")) }
         return h to turns }
     fun drop(id: String) { file(id).delete(); heads.remove(id); now = now.filter { it.id != id } }
 }

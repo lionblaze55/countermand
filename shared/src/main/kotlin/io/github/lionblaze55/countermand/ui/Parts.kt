@@ -21,10 +21,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,7 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
@@ -44,6 +51,7 @@ import io.github.lionblaze55.countermand.core.game.Dot
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.gfx.Terrain
 import io.github.lionblaze55.countermand.core.sim.Hex
+import kotlinx.coroutines.launch
 import kotlin.math.min
 
 /** The sizes text comes in. */
@@ -127,6 +135,13 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
     Box(Modifier.heightIn(min = 44.dp).clip(Look.small).clickable { if (sound != null) play(sound); onClick() }.padding(horizontal = 10.dp), Alignment.Center) { Txt(text, 14f, color, bold = true, lines = 1) }
 }
 
+/** Things side by side that slide when there are more than fit. An arrow at either end says so, and slides them when pressed: a row that happens to end where the panel does would look complete. */
+@Composable internal fun SlideRow(content: @Composable RowScope.() -> Unit) { val at = rememberScrollState(); val run = rememberCoroutineScope(); val play = LocalSound.current
+    Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) { Row(Modifier.fillMaxWidth().horizontalScroll(at), Arrangement.spacedBy(6.dp), content = content)
+        @Composable fun more(right: Boolean) = Box(Modifier.align(if (right) Alignment.CenterEnd else Alignment.CenterStart).fillMaxHeight().width(44.dp).background(Brush.horizontalGradient(listOf(Look.Sheet.copy(alpha = 0f), Look.Sheet).let { if (right) it else it.reversed() })).clickable { play("click"); run.launch { at.animateScrollBy(at.viewportSize * (if (right) 0.7f else -0.7f)) } }, if (right) Alignment.CenterEnd else Alignment.CenterStart) {
+            Canvas(Modifier.size(16.dp, 22.dp)) { val a = size.width * (if (right) 0.3f else 0.7f); val b = size.width * (if (right) 0.75f else 0.25f); for (y in listOf(0.15f, 0.85f)) drawLine(Look.Ink, Offset(a, size.height * y), Offset(b, size.height * 0.5f), 2.5.dp.toPx(), StrokeCap.Round) } }
+        if (at.canScrollBackward) more(false); if (at.canScrollForward) more(true) } }
+
 /** A thin line between rows of a list. */
 @Composable fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
 
@@ -143,19 +158,28 @@ object Type { const val Game = 40f; const val Title = 21f; const val Head = 16f;
     val tapped = rememberUpdatedState(onTap ?: { _, _ -> })
     val tap = if (onTap == null) Modifier else Modifier.pointerInput(m.id) { val (k, ox, oy) = fit(size.width.toFloat(), size.height.toFloat()); fun go(p: Offset) = tapped.value((p.x - ox) / k, (p.y - oy) / k)
         awaitEachGesture { val d = awaitFirstDown(); d.consume(); go(d.position); drag(d.id) { it.consume(); go(it.position) } } }
+    // the tiles are drawn once into a picture of their own, and again only when what can be seen changes: on a huge map there are thousands of them, and this is drawn with every frame
+    val tiles = remember(m, over?.seen) { arrayOfNulls<ImageBitmap>(1) }
     Canvas(modifier.then(tap)) {
         val (k, ox, oy) = fit(size.width, size.height)
         fun ink(hex: Int, dim: Float = 1f) = Color(0xFF000000 or hex.toLong()).let { if (dim == 1f) it else Color(it.red * dim, it.green * dim, it.blue * dim) }
+        val pw = size.width.toInt().coerceAtLeast(1); val ph = size.height.toInt().coerceAtLeast(1)
+        val base = tiles[0]?.takeIf { it.width == pw && it.height == ph } ?: ImageBitmap(pw, ph).also { tiles[0] = it; CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(it), size) {
         val own = Terrain.THEMES[m.theme] ?: Terrain.THEMES.getValue("jungle")
         for (r in 0 until m.h) for (c in 0 until m.w) { val t = m.t[r * m.w + c]; if (t == Tile.OUT) continue
             val th = Terrain.THEMES[m.land(r * m.w + c)] ?: own
             val col = when (t) { Tile.ROCK -> ink(th.rock, 0.8f); Tile.WATER -> ink(if (own.hard) 0x0A111C else own.water); Tile.TREES -> ink(th.b, 0.7f); Tile.COVER -> ink(th.rock); Tile.PAD -> ink(0xA9A796); Tile.TELE -> ink(0x59E0FF); else -> ink(th.a) }
             drawCircle(col, k * 0.6f, Offset(ox + Hex.planeX(c, r).toFloat() * k, oy + Hex.planeY(r).toFloat() * k)) }
         over?.seen?.let { seen -> for (r in 0 until m.h) for (c in 0 until m.w) if (!seen[r * m.w + c] && m.t[r * m.w + c] != Tile.OUT) drawCircle(Color(0x8C050A10), k * 0.6f, Offset(ox + Hex.planeX(c, r).toFloat() * k, oy + Hex.planeY(r).toFloat() * k)) }
+        } }
+        drawImage(base)
         m.nodes.forEachIndexed { i, n -> val x = ox + Hex.planeX(n[0], n[1]).toFloat() * k; val y = oy + Hex.planeY(n[1]).toFloat() * k; val s = k * 0.75f
             drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(over?.owners?.getOrNull(i)?.let { if (it < 0) Color(0xFFC9D4DE) else ink(Data.COLORS[it]) } ?: Look.Energy, Offset(x - s * 0.6f, y - s * 0.6f), Size(s * 1.2f, s * 1.2f)) }
         if (over == null) m.starts.forEachIndexed { i, p -> val x = ox + Hex.planeX(p[0], p[1]).toFloat() * k; val y = oy + Hex.planeY(p[1]).toFloat() * k; val s = k * 1.05f
             drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(ink(Data.COLORS[i % Data.COLORS.size]), Offset(x - s * 0.72f, y - s * 0.72f), Size(s * 1.44f, s * 1.44f)) }
+        // units that are there from the start, as small marks in their side's colour
+        if (over == null) for (u in m.units) { val x = ox + Hex.planeX(u.x, u.y).toFloat() * k; val y = oy + Hex.planeY(u.y).toFloat() * k; val s = k * 0.55f
+            drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2)); drawRect(ink(Data.COLORS[u.side % Data.COLORS.size]), Offset(x - s * 0.65f, y - s * 0.65f), Size(s * 1.3f, s * 1.3f)) }
         for (d in dots) { val x = ox + Dot.x(d) * k; val y = oy + Dot.y(d) * k; val s = k * (if (Dot.big(d)) 0.62f else 0.42f); val col = Dot.color(d).let { if (it == 15) Look.Energy else ink(Data.COLORS[it % Data.COLORS.size]) }
             drawRect(Color(0xFF0B1118), Offset(x - s - 1, y - s - 1), Size(s * 2 + 2, s * 2 + 2)); drawRect(col, Offset(x - s, y - s), Size(s * 2, s * 2)) }
         over?.frame?.let { f -> if (f.size == 8) clipRect { for (i in 0 until 4) { val a = i * 2; val b = (i * 2 + 2) % 8; drawLine(Color(0xD9FFFFFF), Offset(ox + f[a] * k, oy + f[a + 1] * k), Offset(ox + f[b] * k, oy + f[b + 1] * k), 1.5f * density) } } }

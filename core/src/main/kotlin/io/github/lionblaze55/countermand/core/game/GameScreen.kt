@@ -75,6 +75,7 @@ data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Bo
           /** Seconds left to plan this turn, or -1 where there is no planning timer running. */
           val planLeft: Int = -1,
           /** What is chosen under Settings. */
+          /** Whether the overview map shows. */ val mini: Boolean = false,
           val opt: Options = Options(),
           /** The map being played, by id, and, while the overview map is switched on, everything this side can see on it: each a place and a colour packed into one number (see [Dot]). */
           val mapId: String = "", val dots: List<Int> = emptyList(),
@@ -98,8 +99,8 @@ data class Options(val quality: Int = 1, val auto: Boolean = true, val bars: Boo
 
 /** One mark on the overview map, packed into a number so that a list of them compares cheaply: where it is on the map's plane, which colour, and whether it is a building. */
 object Dot {
-    fun pack(x: Double, y: Double, color: Int, big: Boolean) = ((x + 1) * 5).toInt().coerceIn(0, 255) or (((y + 1) * 5).toInt().coerceIn(0, 255) shl 8) or ((color and 15) shl 16) or (if (big) 1 shl 20 else 0)
-    fun x(d: Int) = (d and 255) / 5f - 1f; fun y(d: Int) = ((d shr 8) and 255) / 5f - 1f; fun color(d: Int) = (d shr 16) and 15; fun big(d: Int) = d and (1 shl 20) != 0
+    fun pack(x: Double, y: Double, color: Int, big: Boolean) = ((x + 1) * 5).toInt().coerceIn(0, 1023) or (((y + 1) * 5).toInt().coerceIn(0, 1023) shl 10) or ((color and 15) shl 20) or (if (big) 1 shl 24 else 0)
+    fun x(d: Int) = (d and 1023) / 5f - 1f; fun y(d: Int) = ((d shr 10) and 1023) / 5f - 1f; fun color(d: Int) = (d shr 20) and 15; fun big(d: Int) = d and (1 shl 24) != 0
 }
 
 /** A label beside the finger. [tone]: "" for a plain order, "hit" for an attack, "pal" for a friend, "bad" for something that will not work. */
@@ -119,7 +120,9 @@ data class NetHud(val kind: String, val host: Boolean, val state: String, val in
 /** The map editor's state, for its buttons. */
 data class EditHud(val name: String, val theme: String, val w: Int, val h: Int, val bases: Int, val brush: Char, val canUndo: Boolean, val changed: Boolean, val problems: List<String>, val mirror: Boolean = false,
                    /** Whether single tiles can be given another land's look (not on a station). */
-                   val canMix: Boolean = true)
+                   val canMix: Boolean = true,
+                   /** For placing units: which is picked, whose they are, every side there is with its colour, how many are placed, and why the last one was not. */
+                   val unit: String = "", val side: Char = 'A', val sides: List<Pair<Char, Int>> = emptyList(), val units: Int = 0, val refused: String = "")
 
 /** The selected unit, for its card: what it is, how hurt it is, and its numbers as label and value. */
 data class Sel(val kind: String, val name: String, val tag: String, val health: Float, val shield: Float, val chips: List<Pair<String, String>>, val mine: Boolean, val color: Int)
@@ -268,7 +271,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         val (h, lines) = battles?.read(id) ?: return; fun s(k: String) = (h[k] as? JsonPrimitive)?.content ?: ""
         leaveNet(); val net = s("kind") != "bots"; mission = Campaign.MISSIONS.firstOrNull { it.id == s("mission") }
         val cfg = Wire.cfg(h["cfg"] as JsonObject, battles!!.list().first { it.id == id }.mapId); me = s("me").toInt()
-        if (!net && mission == null) { mapId = cfg.map; level = s("level"); rules = cfg.rules; again = cfg }
+        if (!net && mission == null) { mapId = cfg.map.removePrefix("old_"); level = s("level"); rules = cfg.rules.copy(guard = true); again = cfg }
         replay(cfg, lines.map { it["b"] as JsonObject }, net); step = (lines.lastOrNull()?.get("s") as? JsonPrimitive)?.content?.toInt() ?: 0; file = id; head = h
         if (sim.s.over != null) forget() else if (net) look()
     }
@@ -327,12 +330,12 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         s.onStart = { cfg, seat -> me = seat.coerceAtLeast(0); mission = null; netTurns.clear(); without = emptySet(); begin(cfg); file = Net.newId(); head = netHead(s); battles?.start(file, head!!) }
         s.onResume = { cfg, seat, turns -> stopReplay(); val was = file.ifEmpty { Net.newId() }; netTurns.clear(); me = seat.coerceAtLeast(0)
             // most of the time the battle on screen is the one everybody else has, and then nothing on it is touched
-            if (running || battles?.read(was)?.second?.map { it["b"] } != turns) { mission = null; replay(cfg, turns, true) }
+            if (running || s.redo || battles?.read(was)?.second?.map { it["b"] } != turns) { mission = null; replay(cfg, turns, true) }
             file = was; without = emptySet(); head = netHead(s); if (sim.s.over != null) forget() else battles?.start(file, head!!, turns.map { JsonObject(mapOf("b" to it)) }) }
         s.onTurn = { b -> netTurns.add(b) }
         s.onTalk = { seat, kind, d -> runCatching { listen(seat, kind, d) } }
         s.botOrders = { i -> bot.orders(now(), i, now().s.cfg.players[i].diff ?: "normal", memory[i]) }
-        s.alive = { now().s.players.getOrNull(it)?.alive == true }; s.turn = { now().s.turn }
+        s.alive = { now().s.players.getOrNull(it)?.alive == true }; s.turn = { now().s.turn }; s.hash = { now().hash() }
     }
     /** Leaves the room. A battle stays in the list to go back to; [forGood] takes it off and tells the others so. */
     fun leaveNet(forGood: Boolean = false) { net?.close(if (forGood) "end" else "pause"); if (forGood) forget(); file = ""; head = null; net = null; netTurns.clear(); scanLan(false); me = 0 }
@@ -349,7 +352,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     var edit: MapEdit? = null; private set
     /** The editor's map, kept while it is being tried out in a battle, to go back to. */
     private var draft: MapEdit? = null
-    private val painted = HashMap<Int, Char>()   // tiles changed by the stroke in progress, shown as flat colour until the landscape is rebuilt
+    private val painted = HashMap<Int, Rgb>()   // tiles changed by the stroke in progress, shown as flat colour until the landscape is rebuilt
     private var painting = false
 
     /** Opens the editor on a map. */
@@ -358,25 +361,33 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun backToEdit() { draft?.let { edit = it; mission = null; attract = false; rebuildEdit(false) } }
     /** Leaves the editor. The main menu's backdrop goes back to an ordinary map. */
     fun closeEdit() { edit = null; draft = null; newMatch(if (mapId.startsWith("u_")) "fords" else mapId) }
-    fun editBrush(ch: Char) { edit?.brush = ch }
+    fun editBrush(ch: Char) { edit?.let { it.brush = ch; if (ch != '!') it.unit = "" } }
+    /** Picks a unit to place, "-" to take units off, or "" for neither. */
+    fun editUnit(kind: String) { edit?.let { it.brush = '!'; it.unit = kind } }
+    /** Picks whose units are placed. Their pictures are drawn again in that side's colour. */
+    fun editSide(side: Char) { edit?.let { if (it.side != side) { it.side = side; portraits.clear() } } }
+    private fun sideColor() = edit?.let { it.sides().indexOf(it.side) }?.coerceAtLeast(0) ?: 0
     fun editMirror() { edit?.let { it.mirror = !it.mirror } }
     fun editUndo() { if (edit?.undo() == true) { ui("click"); rebuildEdit(true) } else ui("deny") }
     fun editTheme(theme: String) { edit?.let { it.theme = theme; rebuildEdit(true) } }
     fun editName(name: String) { edit?.let { if (name.isNotBlank()) it.name = name.trim() } }
 
     /** Builds the landscape again from the editor's text. Every base gets a headquarters so its place and colour show. */
+    /** One more picture for the lists of what to build, until they are all there. */
+    private fun nextPortrait(color: Int) { (Data.STRUCTURES + Data.VEHICLES + "hq").firstOrNull { !portraits.containsKey(it) }?.let { portraits[it] = view.portrait(it, color, 232, 192) } }
     private fun rebuildEdit(keepView: Boolean) {
         val e = edit ?: return; val m = e.map(); Data.register(m)
         val r = view.rig; val cam = floatArrayOf(r.tx, r.tz, r.td, r.ty)
         sim = Sim.create(Cfg(m.id, 1, null, false, m.starts.indices.map { PlayerCfg("Base ${it + 1}", "idle", it, it, it) }))
         view.load(sim); plan = Plan(); undo.clear(); selected = 0; group.clear(); adding = false; placing = null; aiming = false; menu = ""; running = false; before.clear(); painted.clear()
-        if (keepView) { r.tx = cam[0]; r.tz = cam[1]; r.td = cam[2]; r.ty = cam[3] } else { view.look(m.w / 2, m.h / 2, 52f); r.ty = 0f }
+        if (keepView) { r.tx = cam[0]; r.tz = cam[1]; r.td = cam[2]; r.ty = cam[3] } else { view.lookWhole(); r.ty = 0f }
         view.clampCam(); view.jump(); view.fog(null, 0f, true)
     }
     private fun paintAt(x: Float, y: Float) { val e = edit ?: return; val t = view.tileAt(x, y); val land = e.brush in MapText.LAND_CHARS
-        if (e.paint(t[0], t[1])) { ui("tick"); for (p in listOf(t, e.opposite(t[0], t[1]))) if (p[0] in 0 until e.w && p[1] in 0 until e.h && (!land || e.at(p[0], p[1]) != ' ')) painted[p[1] * e.w + p[0]] = if (land) e.brush else e.at(p[0], p[1]) } }
+        val fresh = painted.isEmpty(); if (e.brush == '!') { if (e.paint(t[0], t[1])) { ui("tick"); for (p in listOf(t, e.opposite(t[0], t[1]))) if (p[0] in 0 until e.w && p[1] in 0 until e.h) painted[p[1] * e.w + p[0]] = e.unitAt(p[0], p[1])?.let { Rgb.hex(Data.COLORS[e.sides().indexOf(it.side).coerceAtLeast(0)]) } ?: tint('.') } else if (e.refused != "" && fresh && !moved) ui("deny"); return }
+        if (e.paint(t[0], t[1])) { ui("tick"); for (p in listOf(t, e.opposite(t[0], t[1]))) if (p[0] in 0 until e.w && p[1] in 0 until e.h && (!land || e.at(p[0], p[1]) != ' ')) painted[p[1] * e.w + p[0]] = tint(if (land) e.brush else e.at(p[0], p[1])) } }
     private fun tint(ch: Char) = when (ch) { '#' -> Rgb.of(0.35f, 0.33f, 0.36f); '~' -> Rgb.of(0.15f, 0.5f, 0.85f); 't' -> Rgb.of(0.2f, 0.6f, 0.25f); 'c' -> Rgb.of(0.6f, 0.45f, 0.3f); 'o' -> Rgb.of(0.75f, 0.75f, 0.78f)
-        'H' -> Renderer.YELLOW; 'N' -> Rgb.of(1f, 0.55f, 0.15f); ' ' -> Rgb.of(0.02f, 0.02f, 0.03f); in '1'..'9' -> Rgb.of(0.35f, 0.88f, 1f)
+        'H', in 'A'..'F' -> Renderer.YELLOW; 'N' -> Rgb.of(1f, 0.55f, 0.15f); ' ' -> Rgb.of(0.02f, 0.02f, 0.03f); in '1'..'9' -> Rgb.of(0.35f, 0.88f, 1f)
         'j' -> Rgb.of(0.25f, 0.5f, 0.2f); 'd' -> Rgb.of(0.75f, 0.55f, 0.32f); 'i' -> Rgb.of(0.72f, 0.82f, 0.9f); 'l' -> Rgb.of(0.42f, 0.3f, 0.3f); else -> Rgb.of(0.6f, 0.62f, 0.5f) }
 
     /** Seconds left to plan this turn, where the battle's rules set a planning time. */
@@ -388,9 +399,9 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     var mission: Mission? = null; private set
     private var step = 0
 
-    /** The battle on screen once more from the start: the same map, sides and rules. */
+    /** The battle on screen once more from the start: the same map, sides and rules. If it began in an older version, it is the map and the rules of today. */
     fun playAgain() { val c = again; if (mission != null || c == null) { mission?.let { newMission(it) } ?: newMatch(); return }
-        leaveNet(); val n = Cfg(c.map, seed ?: System.nanoTime(), null, false, c.players, c.rules); again = n; begin(n); if (draft == null) keep(mapOf("level" to level)) }
+        leaveNet(); val n = Cfg(c.map.removePrefix("old_"), seed ?: System.nanoTime(), null, false, c.players, c.rules.copy(guard = true)); again = n; begin(n); if (draft == null) keep(mapOf("level" to level)) }
     /** Starts a fresh battle against bots, every side for itself. */
     fun newMatch(map: String = mapId, botLevel: String = level, with: Rules = rules) {
         leaveNet(); mapId = map; level = botLevel; rules = with; mission = null; again = null
@@ -588,6 +599,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         net?.let { n -> if (n.phase == "play") { if (!n.locked && sim.s.players[me].alive) { n.lock(mineOrders); ui("execute"); placing = null; aiming = false; adding = false; menu = "" } } else ui("deny"); return }
         lockHere(mineOrders)
     }
+    /** Takes these orders over as the plan, as if they had been given by hand. The checks use it. */
+    fun planAs(o: Orders) { plan = Plan(HashMap(o.units.mapValues { (_, u) -> Draft(u.p, u.t, u.make, u.special, u.strike, u.g) }), ArrayList(o.builds), ArrayList(o.ups)) }
     private fun orders() = Orders(plan.ups, plan.builds, plan.units.filterKeys { it > 0 }.mapValues { (id, d) -> UnitOrder(d.p, d.t, d.g, d.special, d.strike, d.make, if (d.make != null) first(id) ?: UnitOrder() else null) })
 
     // --- one device passed round ---
@@ -665,8 +678,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         if (attract) return
         fingers[id] = Finger(x, y)
         edit?.let { e -> // in the editor one finger paints (unless the hand is picked), two move the view
-            if (fingers.size == 1) { downX = x; downY = y; moved = false; dragUnit = 0; dragTo = null; painting = e.brush != '?'; if (painting) { e.stroke(); paintAt(x, y) } }
-            else { if (painting && painted.isEmpty()) e.undo(); painting = false; moved = true; pinch = 0f }
+            if (fingers.size == 1) { downX = x; downY = y; moved = false; dragUnit = 0; dragTo = null; painting = e.paints; if (painting) { e.stroke(); paintAt(x, y) } }
+            else { if (painting && painted.isEmpty()) e.takeBack(); painting = false; moved = true; pinch = 0f }
             return }
         if (fingers.size == 1) {
             downX = x; downY = y; moved = false; dragUnit = 0; dragTo = null; dragStop = -1
@@ -705,7 +718,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             if (turning && abs(turn(0f, view.rig.ty)) < 0.21f) view.rig.ty += turn(view.rig.ty, 0f)
             turning = false; twist = 0f; return
         }
-        if (edit != null) { if (painting) { painting = false; if (painted.isNotEmpty()) rebuildEdit(true) else edit?.undo() }; return }
+        if (edit != null) { if (painting) { painting = false; if (painted.isNotEmpty()) rebuildEdit(true) else edit?.takeBack() }; return }
         box?.let { b -> pickBox(b); box = null; boxing = false; return }
         val e = ent(dragUnit)
         if (!moved) tap(x, y)
@@ -719,6 +732,8 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     private fun pickBox(b: FloatArray) { val all = units().filter { e -> mine(e) && spot(e)?.let { it[0] in b[0]..b[2] && it[1] in b[1]..b[3] } == true }; val l = all.filter { mobile(it) }.ifEmpty { all.take(1) }
         deselect(); if (l.isEmpty()) { refuse("None of your units are in there"); return }; selected = l[0].id; if (l.size > 1) group = LinkedHashSet(l.map { it.id }); ui("select") }
 
+    /** Whether the overview map shows: when it is switched on, and always on a map too large to keep in mind. */
+    private val mini get() = opt.mini || sim.w * sim.h > 900
     /** Turns the view back the way it started and puts the zoom back, staying over the same spot. */
     fun resetView() { view.rig.ty += turn(view.rig.ty, 0f); view.rig.td = HOME_DIST }
 
@@ -813,13 +828,14 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             heat += (0f - heat) * (1 - kotlin.math.exp(-dt * 1.2f))
             view.updateCam(dt); view.fog(null, dt); view.grid = 0.55f
             view.units(sim, 1f, dt, 0, true) { null }
-            for ((k, ch) in painted) view.tile(k % e.w, k / e.w, tint(ch), 0.8f)
+            for ((k, c) in painted) view.tile(k % e.w, k / e.w, c, 0.8f)
+            if (e.brush == '!') nextPortrait(sideColor())
             view.effects(dt); view.frame(dt)
             hud = Hud(0, 0, 0, true, 0f, 5f, false, false, false, false, "", emptyList(), "", false, "", 0, e.name, "", false,
-                edit = EditHud(e.name, e.theme, e.w, e.h, e.bases(), e.brush, e.canUndo, e.changed, e.problems(), e.mirror, e.canMix), opt = opt)
+                edit = EditHud(e.name, e.theme, e.w, e.h, e.bases(), e.brush, e.canUndo, e.changed, e.problems(), e.mirror, e.canMix, e.unit, e.side, e.sides().mapIndexed { i, c -> c to Data.COLORS[i] }, e.unitCount, e.refused), opt = opt, color = if (e.brush == '!') Data.COLORS[sideColor()] else 0x2f9bff)
             return }
         // one picture for the build list per frame until they are all there
-        (Data.STRUCTURES + Data.VEHICLES + "hq").firstOrNull { !portraits.containsKey(it) }?.let { portraits[it] = view.portrait(it, sim.s.cfg.players[me].color, 232, 192) }
+        nextPortrait(sim.s.cfg.players[me].color)
         // a device that cannot keep up gets its graphics lowered a step, once frames have been slow for a few seconds on end
         if (opt.auto && opt.quality > 0 && !attract && dt < 0.5f) { slow = if (dt > 0.036f) slow + dt else (slow - dt * 2).coerceAtLeast(0f)
             if (slow > 4f) { setOpt(opt.copy(quality = opt.quality - 1)); tell("Graphics lowered to keep things smooth. Settings can change it back", 6f) } }
@@ -879,6 +895,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         fun warn(text: String, x: Double, y: Double) { if (time - warnedAt < 1.5f) return; warnedAt = time; ui("alarm"); tell(text, 3f, true); pings.add(floatArrayOf(x.toFloat(), y.toFloat(), 3f)) }
         for (q in l) when (q.k) {
             "capping" -> if (q.o in here) warn(who(q.o) + "Power station under attack", q.x, q.y)
+            "held" -> if (q.o in here) tell(who(q.o) + if (q.w == "s") "This station is defended: destroy the buildings on its pads first" else "This station is defended: drive off the vehicles near it first", 3.5f, true)
             "capture" -> if (q.o in here) tell(who(q.o) + "Power station captured", 2.5f)
             "dmg" -> sim.byId[q.id]?.let { e -> if (e.t == "hq" && e.o in here && !hqWarned) { hqWarned = true; warn(who(e.o) + "Your headquarters is under attack", sim.posX(e), sim.posY(e)) } }
             "lost" -> if (q.o in here) { ui("lost"); tell(who(q.o) + "Orbital strike lost: the drone was destroyed", 3f, true) }
@@ -1000,7 +1017,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             if (w != null) { chips.add("DMG" to n(w.dmg)); chips.add("RNG" to w.range.toString()) } else if (st.heal > 0) chips.add("REPAIR" to n(st.heal))
             if (st.speed > 0) chips.add("SPD" to n(st.speed))
             Sel(it.t, type(it).name, if (mine(it)) (if (it.id < 0) "Appears when the turn starts" else if (planning) whySpecial(it) ?: "" else "") else s.cfg.players[it.o].name, (it.hp / st.hp).toFloat().coerceIn(0f, 1f), if (st.shield > 0 || it.sh > 0) (it.sh / max(1.0, max(st.shield, it.sh))).toFloat() else -1f, chips, mine(it), Data.COLORS[s.cfg.players[it.o].color % Data.COLORS.size]) }
-        hud = Hud(s.turn, if (planning) energy() else s.players[me].energy, sim.income(me), planning, if (running) (sim.ticks - done) / Data.TPS.toFloat() else sim.ticks / Data.TPS.toFloat(), sim.ticks / Data.TPS.toFloat(),
+        hud = Hud(s.turn, if (planning || waiting()) energy() else s.players[me].energy, sim.income(me), planning, if (running) (sim.ticks - done) / Data.TPS.toFloat() else sim.ticks / Data.TPS.toFloat(), sim.ticks / Data.TPS.toFloat(),
             own, own && e!!.t == "factory", planning && own && e!!.id > 0 && Data.UP[e.t] != null, planning && own && crew().any(::busy), title, items, told.ifEmpty { hint }, undo.isNotEmpty(), result,
             s.nodes.count { it.owner == me }, sim.map.name, level, abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f,
             if (s.over != null) "Battle over" else if (live != null) "Replay" else if (running) "Combat" else if (waiting()) "Waiting" else "Planning", sel, s.players.mapIndexed { i, p -> Who(s.cfg.players[i].name, Data.COLORS[s.cfg.players[i].color % Data.COLORS.size], p.alive) }, if (planning) menu else "", Data.COLORS[s.cfg.players[me].color % Data.COLORS.size],
@@ -1014,11 +1031,11 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
             canFire = planning && e != null && lobber(e) != null, fireOn = firing || draft?.g != null, idle = if (planning) idlers().size else 0,
             tip = tip, box = box?.let { b -> listOf(b[0] / view.vw, b[1] / view.vh, b[2] / view.vw, b[3] / view.vh) }, boxing = boxing, allies = allies(), marking = marking, chat = said.map { it.first to it.second },
             canReplay = log.isNotEmpty() && !running, battles = battles?.list() ?: emptyList(), planLeft = if (timed()) kotlin.math.ceil(planLeft).toInt().coerceAtLeast(0) else -1, opt = opt, mapId = sim.map.id,
-            dots = if (!opt.mini || attract) emptyList() else { val all = net != null && !s.players[me].alive
+            mini = mini, dots = if (!mini || attract) emptyList() else { val all = net != null && !s.players[me].alive
                 s.ents.filter { all || it.o == me || s.players.getOrNull(it.o)?.team == team || sim.shown(team, it) }.map { Dot.pack(px(it).toDouble(), pz(it).toDouble(), if (it.o < 0) 15 else s.cfg.players[it.o].color % Data.COLORS.size, type(it).cls == "s" || it.t == "hq") } },
-            owners = if (!opt.mini || attract) emptyList() else s.nodes.map { if (it.owner < 0) -1 else s.cfg.players[it.owner].color % Data.COLORS.size },
-            seen = if (!opt.mini || attract || (net != null && !s.players[me].alive)) null else sim.vis[team]?.let { v -> java.util.BitSet(v.size).also { b -> for (k in v.indices) if (v[k].toInt() != 0) b.set(k) } },
-            frame = if (!opt.mini || attract) emptyList() else listOf(0 to 0, 1 to 0, 1 to 1, 0 to 1).flatMap { (x, y) -> val p = view.ground(x * view.vw.toFloat(), y * view.vh.toFloat()); listOf(p[0], p[2]).map { Math.round((it / 2.5f - 0.5f) * 10) / 10f } },
+            owners = if (!mini || attract) emptyList() else s.nodes.map { if (it.owner < 0) -1 else s.cfg.players[it.owner].color % Data.COLORS.size },
+            seen = if (!mini || attract || (net != null && !s.players[me].alive)) null else sim.vis[team]?.let { v -> java.util.BitSet(v.size).also { b -> for (k in v.indices) if (v[k].toInt() != 0) b.set(k) } },
+            frame = if (!mini || attract) emptyList() else listOf(0 to 0, 1 to 0, 1 to 1, 0 to 1).flatMap { (x, y) -> val p = view.ground(x * view.vw.toFloat(), y * view.vh.toFloat()); listOf(p[0], p[2]).map { Math.round((it / 2.5f - 0.5f) * 10) / 10f } },
             alert = told != "" && toldBad, out = net?.phase == "play" && !s.players[me].alive, coming = planning && selected < 0)
     }
 

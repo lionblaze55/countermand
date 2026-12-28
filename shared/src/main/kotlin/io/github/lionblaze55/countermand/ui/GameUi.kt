@@ -223,15 +223,15 @@ interface UpdateView {
 /** One map to pick: its picture from above, its name and how many sides it has. */
 @Composable internal fun MapCard(m: GameMap, on: Boolean, onClick: () -> Unit) {
     val c = LocalAccent.current; val play = LocalSound.current
-    Column(Modifier.width(88.dp).clip(Look.small).clickable { play("click"); onClick() }, Arrangement.spacedBy(1.dp)) {
-        MapPicture(m, Modifier.size(88.dp, 52.dp).clip(Look.small).background(Color(0xFF0B1118)).border(if (on) 2.dp else 1.dp, if (on) c else Look.Line, Look.small).padding(3.dp))
+    Column(Modifier.width(83.dp).clip(Look.small).clickable { play("click"); onClick() }, Arrangement.spacedBy(1.dp)) {
+        MapPicture(m, Modifier.size(83.dp, 50.dp).clip(Look.small).background(Color(0xFF0B1118)).border(if (on) 2.dp else 1.dp, if (on) c else Look.Line, Look.small).padding(3.dp))
         Txt(m.name, Type.Small, if (on) Color.White else Color(0xFFDCE6EF), bold = on, lines = 1, lineHeight = 1.2f, modifier = Modifier.padding(top = 3.dp))
         Txt("${m.starts.size} sides", Type.Tiny, Look.Dim, lineHeight = 1.15f)
     }
 }
 /** Every map there is to play on, as pictures in one row. With more than fit, the row slides sideways. */
 @Composable internal fun MapRow(now: String, pick: (String) -> Unit) =
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { for (m in Data.BATTLE_MAPS.values + Data.ownMaps()) MapCard(m, now == m.id) { pick(m.id) } }
+    SlideRow { for (m in Data.BATTLE_MAPS.values + Data.ownMaps()) MapCard(m, now == m.id) { pick(m.id) } }
 
 /** A battle on this device: the map, who plays, and the rules. Against bots, or with [people] taking turns on the device. */
 @Composable private fun BotsPage(host: Host, room: NetHud?, people: Boolean, close: () -> Unit, start: () -> Unit) {
@@ -239,7 +239,7 @@ interface UpdateView {
     LaunchedEffect(Unit) { val n = host.playerName.ifEmpty { "You" }; host.game { it.setUp(n, people) } }
     val r = room ?: return; fun set(f: (Session) -> Unit) = host.game { it.setUp(f) }
     val humans = r.slots.count { it.kind == "human" }; val bots = r.slots.filter { it.kind == "ai" }
-    Sheet(700, close, if (people) "Play on this device" else "Play against bots", ROOM_TABS, tab, { tab = it },
+    Sheet(744, close, if (people) "Play on this device" else "Play against bots", ROOM_TABS, tab, { tab = it },
         note = when { r.canStart != "" -> r.canStart; tab == "Rules" -> "The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station, with no limit on planning."
             tab == "Players" -> if (people) "Everyone plans in turn and hands the device on." else if (r.slots.size > 2) "Bases with the same team number fight together." else ""
             else -> "${r.mapName}, ${if (r.rules == Rules()) "standard rules" else "your rules"}. " + (if (humans > 1) "$humans players here" else "You") + (if (bots.isEmpty()) "." else " against ${if (bots.size == 1) "a bot" else "${bots.size} bots"}.") },

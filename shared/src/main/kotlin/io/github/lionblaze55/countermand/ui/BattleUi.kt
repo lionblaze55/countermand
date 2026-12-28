@@ -47,7 +47,7 @@ import io.github.lionblaze55.countermand.core.game.Item
             // The other thumb has what picks units. The saved groups stand beside Army where they fit, and over it on a narrow screen
             val middle = maxWidth - 280.dp - 204.dp; val roomy = middle > 128.dp + 156.dp; val groups = s.groups.any { it > 0 }; val over = groups && middle < 141.dp + 50.dp * s.groups.count { it > 0 }
             // vehicles with nothing to do are asked for every turn, so that button is down there too, unless a low screen is full already
-            val below = s.guide == "" && !(s.opt.mini && over && maxHeight < 356.dp); val high = 1 + (if (over) 1 else 0) + (if (below) 1 else 0)
+            val below = s.guide == "" && !(s.mini && over && maxHeight < 356.dp); val high = 1 + (if (over) 1 else 0) + (if (below) 1 else 0)
             val idle: @Composable () -> Unit = { if (s.planning && s.idle > 0) TextBtn("${s.idle} without orders", size = 14f, minHeight = tap, sound = null) { host.game { it.nextIdle() } } }
             // top left: the turn, and who is still in
             Ltr { Row(Modifier.align(Alignment.TopStart).height(tap).panel().padding(horizontal = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -143,7 +143,7 @@ import io.github.lionblaze55.countermand.core.game.Item
                 else if (s.picked > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Save as group", Type.Small, Look.Dim, modifier = Modifier.weight(1f)); for (i in 0 until 3) TextBtn("${i + 1}", size = 14f, minHeight = 44.dp, sound = null) { host.game { it.saveGroup(i) } } }
             } } }
             // the overview map, if it is switched on: above the bottom-left buttons. A tap on it moves the view there
-            if (s.opt.mini && (roomy || !side || (s.hint == "" && !wait)) && s.result == "" && s.menuKind == "" && s.guide == "") Data.map(s.mapId).let { m ->
+            if (s.mini && (roomy || !side || (s.hint == "" && !wait)) && s.result == "" && s.menuKind == "" && s.guide == "") Data.map(s.mapId).let { m ->
                 MapPicture(m, Modifier.align(Alignment.BottomStart).padding(bottom = (tap + 8.dp) * (if (s.planning) high else 1)).size(136.dp, (136f * ((m.h - 1) * 0.866f + 1) / (m.w + 0.5f)).coerceIn(60f, 130f).dp).panel(Look.small).padding(3.dp), s.dots, s) { x, y -> host.game { it.lookAt(x, y) } } }
             // bottom left: every fighting vehicle at once, and the groups that have been saved
             if (s.planning && s.result == "") {
@@ -226,7 +226,7 @@ import io.github.lionblaze55.countermand.core.game.Item
 }
 
 /** The small picture of a unit type, on its faint tile. Empty until the game has drawn it. */
-@Composable private fun Portrait(host: Host, kind: String, w: Int, h: Int) {
+@Composable internal fun Portrait(host: Host, kind: String, w: Int, h: Int) {
     val c = LocalAccent.current   // the pictures are in the player's colour
     var img by remember(kind, c) { mutableStateOf(host.picture(kind)) }
     if (img == null) LaunchedEffect(kind, c) { while (img == null) { withFrameNanos { }; img = host.picture(kind) } }

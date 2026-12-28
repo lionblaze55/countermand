@@ -19,11 +19,16 @@ class Upgrade(val id: String, val name: String, val cost: Int, val desc: String,
 class Special(val id: String, val name: String, val cd: Int, val need: String?, val aim: Boolean, val desc: String)
 class Orbital(val cost: Int, val range: Int, val radius: Int, val dmg: Double, val at: Double)
 
+/** A unit that is on a map from the start, for the side whose base has number [side]. */
+class Placed(val kind: String, val side: Int, val x: Int, val y: Int)
+
 /** A map, ready to play on. [zone]: for every pad, the base ("hq") or station ("node") it belongs to. */
 class GameMap(val id: String, val name: String, val theme: String, val w: Int, val h: Int, val t: IntArray,
               val starts: List<IntArray>, val nodes: List<IntArray>, val zone: Map<Int, Pair<String, Int>>, val tele: Map<Int, Int>,
               /** For maps with more than one kind of land: for each tile, 0 for the map's own or a place in [MapText.LANDS] counted from 1. Only looks differ; the rules never read it. */
-              val biome: IntArray? = null) {
+              val biome: IntArray? = null,
+              /** Its pads are given out the old way: see [MapText.parse]. */ val old: Boolean = false,
+              /** Units that stand on it when a battle begins, besides every side's headquarters. */ val units: List<Placed> = emptyList()) {
     /** The kind of land tile [k] looks like. */
     fun land(k: Int): String = biome?.getOrNull(k)?.takeIf { it > 0 }?.let { MapText.LANDS.getOrNull(it - 1) } ?: theme
 }
@@ -67,13 +72,32 @@ object Data {
         }
     }
     val SPECIALS: Map<String, Special> = root["SPECIALS"]!!.jsonObject.mapValues { (_, v) -> v.jsonObject.let { Special(it.s("id")!!, it.s("name")!!, it.i("cd"), it.s("need"), it.i("aim") != 0, it.s("desc")!!) } }
-    /** The maps for ordinary battles. */
-    val BATTLE_MAPS: Map<String, GameMap> = root["maps"]!!.jsonObject.mapValues { (id, v) ->
+    /** The maps as the reference rules have them. */
+    private val REFERENCE: Map<String, GameMap> = root["maps"]!!.jsonObject.mapValues { (id, v) ->
         val o = v.jsonObject
         GameMap(id, o.s("name")!!, o.s("theme")!!, o.i("w"), o.i("h"), o["t"]!!.jsonArray.map { it.jsonPrimitive.int }.toIntArray(), o["starts"]!!.jsonArray.map(::pair), o["nodes"]!!.jsonArray.map(::pair),
             o["zone"]!!.jsonObject.entries.associate { (k, z) -> k.toInt() to (z.jsonArray[0].jsonPrimitive.content to z.jsonArray[1].jsonPrimitive.int) },
             o["tele"]!!.jsonObject.entries.associate { (k, z) -> k.toInt() to z.jsonPrimitive.int })
     }
+    /** What is different from the reference: loose pads that were as close to one station as to another went to whichever was listed first, which gave one side a pad on the other's bank. */
+    private fun changed(m: GameMap): GameMap? { fun k(x: Int, y: Int) = y * m.w + x
+        return when (m.id) {
+            // the pads on the river banks move back to their own side's half
+            "fords" -> { val t = m.t.copyOf(); t[k(7, 5)] = Tile.OPEN; t[k(11, 9)] = Tile.OPEN; t[k(5, 7)] = Tile.PAD; t[k(13, 7)] = Tile.PAD
+                GameMap(m.id, m.name, m.theme, m.w, m.h, t, m.starts, m.nodes, m.zone - k(7, 5) - k(11, 9) + (k(5, 7) to ("node" to 1)) + (k(13, 7) to ("node" to 3)), m.tele) }
+            "keep" -> GameMap(m.id, m.name, m.theme, m.w, m.h, m.t, m.starts, m.nodes, m.zone + (k(14, 9) to ("node" to 5)), m.tele)
+            "slag" -> GameMap(m.id, m.name, m.theme, m.w, m.h, m.t, m.starts, m.nodes, m.zone + (k(16, 8) to ("node" to 5)) + (k(10, 12) to ("node" to 6)) + (k(16, 12) to ("node" to 3)), m.tele)
+            else -> null } }
+    /** The huge map, which tools/huge-map.py draws. */
+    private val HUGE = MapText.read("country", Data::class.java.getResource("/countermand/maps/country.map")!!.readText())!!
+    /** The maps for ordinary battles, smallest first. */
+    val BATTLE_MAPS: Map<String, GameMap> = REFERENCE.mapValues { changed(it.value) ?: it.value } + (HUGE.id to HUGE)
+    /** Maps as they were before they were changed, for battles that began on them. Their ids start with "old_". */
+    private val OLD: Map<String, GameMap> = REFERENCE.values.filter { changed(it) != null }.associate { m -> "old_${m.id}" to GameMap("old_${m.id}", m.name, m.theme, m.w, m.h, m.t, m.starts, m.nodes, m.zone, m.tele) }
+    /** The map a battle from before the changes was on. */
+    fun oldId(id: String) = "old_$id".takeIf { it in OLD } ?: id
+    /** Whether every device has this map, so that its id is enough to name it. */
+    fun known(id: String) = id in MAPS || id in OLD
     /** Every map there is: the ones for ordinary battles and the campaign's own. */
     val MAPS: Map<String, GameMap> = BATTLE_MAPS + MapText.CAMPAIGN.associateBy { it.id }
     /** Maps made in the editor, or sent by the host of a multiplayer battle. Their ids start with "u_". */
@@ -83,7 +107,7 @@ object Data {
     /** The player's own maps that are ready to play on, by name. The map being edited ("u_edit") is not one of them. */
     fun ownMaps(): List<GameMap> = own.values.filter { it.id != "u_edit" && !it.id.startsWith("u_net") }.sortedBy { it.name.lowercase() }
     /** Any map by its id. */
-    fun map(id: String): GameMap = MAPS[id] ?: own.getValue(id)
+    fun map(id: String): GameMap = MAPS[id] ?: OLD[id] ?: own.getValue(id)
     /** Player colours as 0xRRGGBB. */
     val COLORS: List<Int> = root["COLORS"]!!.jsonArray.map { it.jsonObject["hex"]!!.jsonPrimitive.int }
     fun up(type: String, id: String): Upgrade? = UP[type]?.firstOrNull { it.id == id }

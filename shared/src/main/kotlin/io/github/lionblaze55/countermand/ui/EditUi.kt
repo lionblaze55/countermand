@@ -91,7 +91,7 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
     fun name(base: String) = store?.freeName(base) ?: base
     val bring = host.openFile
     val (_, wide, high) = MapEdit.SIZES[size]
-    Sheet(700, close, "Map editor", note = said.ifEmpty { "$wide by $high tiles. " + if (store == null) "Maps cannot be saved on this device." else host.mapsHint },
+    Sheet(744, close, "Map editor", note = said.ifEmpty { "$wide by $high tiles. " + if (store == null) "Maps cannot be saved on this device." else host.mapsHint },
         footer = { if (bring != null && store != null) QuietBtn("Import") { bring({ t -> runCatching { MapText.read("u_in", t.replace("\r", "").trim()) }.getOrNull() != null }) { text -> said = if (text == null) "No map was picked." else store.add(text)?.let { m -> Data.register(m); mine = Data.ownMaps(); "Imported ${m.name}." } ?: "That file is not a Countermand map." } }
             TextBtn("Start a new map", main = true) { open(MapEdit.blank(name("My map"), theme, wide, high)) } }) {
         Field("New map", 88.dp) { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -99,7 +99,7 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
             Choice(MapEdit.THEMES.map { it to landName(it) }, theme) { theme = it } } }
         Rule()
         Txt("Or start from a copy", Type.Small + 0.5f, Look.Dim)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { for (m in Data.BATTLE_MAPS.values) MapCard(m, false) { open(MapEdit.from(m, name(m.name + " copy"))) } }
+        SlideRow { for (m in Data.BATTLE_MAPS.values) MapCard(m, false) { open(MapEdit.from(m, name(m.name + " copy"))) } }
         if (mine.isNotEmpty()) { Rule(); Txt("Your maps", Type.Small + 0.5f, Look.Dim) }
         mine.forEachIndexed { i, m -> if (i > 0) Rule()
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
@@ -114,17 +114,17 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
 
 /** The editor itself: what to paint down the left, the map's name and its buttons along the top, and what is still wrong with it at the bottom. */
 @Composable internal fun EditorHud(host: Host, s: Hud, backs: Int, leave: () -> Unit, test: () -> Unit) {
-    val e = s.edit ?: return; val tap = LocalTap.current; val c = LocalAccent.current
+    val e = s.edit ?: return; val tap = LocalTap.current; val c = Look.Blue
     var asking by remember { mutableStateOf("") }; var typed by remember { mutableStateOf("") }; var note by remember { mutableStateOf("") }
     // the Back button or Esc: put away what is open, or leave, asking first if there are changes
     val before = remember { backs }
     LaunchedEffect(backs) { if (backs > before) { if (e.changed) asking = "leave" else leave() } }
     fun save() { val store = host.maps ?: return; host.game { g -> g.edit?.let { Data.register(store.save(it)) } }; note = "Saved. It is in the list of maps for a battle." }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)) {
+    CompositionLocalProvider(LocalAccent provides Look.Blue) { Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)) {
         // the name gives way to the buttons where there is little room
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
             Box(Modifier.weight(1f)) { Row(Modifier.height(tap).panel().clickable { typed = e.name; asking = "name" }.padding(horizontal = 11.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f, fill = false), Arrangement.Center) { Txt(e.name, 16f, bold = true, lineHeight = 1.15f, lines = 1); Txt("${e.w} × ${e.h}, ${e.bases} ${if (e.bases == 1) "base" else "bases"}", 11.5f, Look.Dim, lineHeight = 1.15f, lines = 1) }
+                Column(Modifier.weight(1f, fill = false), Arrangement.Center) { Txt(e.name, 16f, bold = true, lineHeight = 1.15f, lines = 1); Txt("${e.w} × ${e.h}, " + (if (e.brush == '!') "${e.units} ${if (e.units == 1) "unit" else "units"}" else "${e.bases} ${if (e.bases == 1) "base" else "bases"}"), 11.5f, Look.Dim, lineHeight = 1.15f, lines = 1) }
                 Icon(Icons.PEN, 17.dp, c)
             } }
             IconBtn(Icons.UNDO, "Undo", enabled = e.canUndo) { host.game { it.editUndo() } }
@@ -134,24 +134,34 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
             TextBtn("Save", enabled = host.maps != null && e.problems.isEmpty(), main = e.changed && e.problems.isEmpty(), minHeight = tap, sound = "buy") { save() }
             IconBtn(Icons.X, "Close") { if (e.changed) asking = "leave" else leave() }
         }
-        // what a finger paints. With Look picked, one finger moves the view; two fingers always do
-        Column(Modifier.align(Alignment.TopStart).padding(top = tap + 8.dp).width(222.dp).panel().padding(5.dp), Arrangement.spacedBy(4.dp)) {
-            for (row in MapEdit.BRUSHES.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (b in row) Btn(Modifier.weight(1f), on = e.brush == b.ch, minHeight = 44.dp, pad = PaddingValues(horizontal = 4.dp), onClick = { host.game { it.editBrush(b.ch) } }) { Txt(b.name, 13f, bold = true, lines = 1) }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        // what a finger paints. With Look picked, one finger moves the view; two fingers always do. Units have a list of their own in the same place
+        val units = e.brush == '!'
+        Column(Modifier.align(Alignment.TopStart).padding(top = tap + 8.dp).width(if (units) 282.dp else 222.dp).panel().padding(5.dp), Arrangement.spacedBy(4.dp)) {
+            // their pictures are in the colour of the side they are for
+            if (units) CompositionLocalProvider(LocalAccent provides Color(0xFF000000 or s.color.toLong())) { for (row in (listOf("tiles", "", "-") + MapText.UNITS).chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (u in row) when (u) {
+                    "tiles" -> Btn(Modifier.weight(1f), minHeight = 46.dp, pad = PaddingValues(horizontal = 4.dp), onClick = { host.game { it.editBrush('?') } }) { Txt("Tiles", 13f, bold = true, lines = 1) }
+                    "", "-" -> Btn(Modifier.weight(1f), on = e.unit == u, minHeight = 46.dp, pad = PaddingValues(horizontal = 2.dp), onClick = { host.game { it.editUnit(u) } }) { Txt(if (u == "") "Look" else "Remove", 13f, bold = true, lines = 1) }
+                    else -> UnitBtn(host, u, e.unit == u, Modifier.weight(1f)) { host.game { it.editUnit(u) } } } } }
+            else for (row in (MapEdit.BRUSHES + null).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (b in row) if (b == null) Btn(Modifier.weight(1f), minHeight = 44.dp, pad = PaddingValues(horizontal = 4.dp), onClick = { host.game { it.editUnit("") } }) { Txt("Units", 13f, c, bold = true, lines = 1) }
+                    else Btn(Modifier.weight(1f), on = e.brush == b.ch, minHeight = 44.dp, pad = PaddingValues(horizontal = 4.dp), onClick = { host.game { it.editBrush(b.ch) } }) { Txt(b.name, 13f, bold = true, lines = 1) }
             }
         }
-        val line = e.problems.firstOrNull() ?: note.ifEmpty { "Ready to play. Save it to use it in battles, or try it against bots first." }
+        val line = if (units && e.refused != "") e.refused + "." else if (units && note == "") (if (e.unit == "") "Pick a side and a unit, then tap where it starts." else if (e.unit == "-") "Tap a unit to take it off the map." else "Tap to place ${Data.T.getValue(e.unit).name} for side ${e.side}.") else e.problems.firstOrNull() ?: note.ifEmpty { "Ready to play. Save it to use it in battles, or try it against bots first." }
         LaunchedEffect(e.changed) { if (e.changed) note = "" }
-        Txt(line, 14f, if (e.problems.isEmpty()) Look.Ink else Look.Energy, center = true, modifier = Modifier.align(Alignment.BottomEnd).padding(start = 268.dp).widthIn(max = 480.dp).panel(Look.shape).padding(horizontal = 16.dp, vertical = 8.dp))
+        Txt(line, 14f, if (if (units) e.refused == "" else e.problems.isEmpty()) Look.Ink else Look.Energy, center = true, modifier = Modifier.align(Alignment.BottomEnd).padding(start = if (units) 60.dp + 51.dp * e.sides.size.coerceAtLeast(2) else 268.dp).widthIn(max = 480.dp).panel(Look.shape).padding(horizontal = 16.dp, vertical = 8.dp))
         // what a tile looks like, apart from what it is: paint any tile with the look of another kind of land. Not on a station, whose floor is all of one kind
-        if (e.canMix) Row(Modifier.align(Alignment.BottomStart).panel().padding(start = 10.dp, end = 5.dp, top = 5.dp, bottom = 5.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+        if (units) Row(Modifier.align(Alignment.BottomStart).panel().padding(start = 10.dp, end = 5.dp, top = 5.dp, bottom = 5.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+            Txt("Side", Type.Small, Look.Dim, modifier = Modifier.padding(end = 3.dp))
+            for ((side, color) in e.sides) { val on = e.side == side
+                Box(Modifier.size(46.dp).clip(Look.small).background(Color(0xFF000000 or color.toLong())).border(if (on) 3.dp else 1.dp, if (on) Color.White else Look.Line, Look.small).clickable { host.sound("click"); host.game { it.editSide(side) } }, Alignment.Center) { Txt("$side", 17f, Color.White, bold = true, lines = 1, lineHeight = 1f) } } }
+        else if (e.canMix) Row(Modifier.align(Alignment.BottomStart).panel().padding(start = 10.dp, end = 5.dp, top = 5.dp, bottom = 5.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
             Txt("Paint", Type.Small, Look.Dim, modifier = Modifier.padding(end = 3.dp))
             for (b in MapEdit.LANDS) { val on = e.brush == b.ch; val land = Terrain.THEMES.getValue(MapText.LANDS[MapText.LAND_CHARS.indexOf(b.ch)])
                 Box(Modifier.size(46.dp).clip(Look.small).background(Color(0xFF000000 or land.a.toLong())).border(if (on) 3.dp else 1.dp, if (on) Color.White else Look.Line, Look.small).clickable { host.sound("click"); host.game { it.editBrush(b.ch) } }, Alignment.BottomCenter) {
                     Txt(b.name, 11f, Color.White, bold = true, lines = 1, modifier = Modifier.fillMaxWidth().background(Color(0x99000000)), center = true, lineHeight = 1.3f) } }
         }
-    }
+    } }
     when (asking) {
         "name" -> Prompt(host, "Name of the map", "", typed, 24, "Use this name", { typed = it }, "Cancel", { asking = "" }) { val n = typed; host.game { it.editName(n) }; asking = "" }
         "leave" -> Sheet(520, onDismiss = { asking = "" }, title = "This map has changes that are not saved",
@@ -160,6 +170,11 @@ internal fun typed(kind: String, text: String, max: Int): String = when (kind) {
                 if (host.maps != null && e.problems.isEmpty()) TextBtn("Save and leave", main = true) { save(); asking = ""; leave() } else TextBtn("Keep editing", main = true) { asking = "" } }) { }
     }
 }
+
+/** A unit to place: its picture with its short name under it. */
+@Composable private fun UnitBtn(host: Host, kind: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) = Box(modifier.height(46.dp).clip(Look.small).background(Look.Button).border(if (on) 2.dp else 1.dp, if (on) LocalAccent.current else Look.Line, Look.small).clickable { host.sound("click"); onClick() }, Alignment.Center) {
+    Portrait(host, kind, 66, 46); Txt(SHORT[kind] ?: "", 11f, Color.White, bold = true, lines = 1, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)), center = true, lineHeight = 1.25f) }
+private val SHORT = mapOf("tank" to "Walker", "hover" to "Hover", "spider" to "Artillery", "drone" to "Drone", "striker" to "Striker", "mech" to "Mech", "plasma" to "Plasmoid", "factory" to "Factory", "laser" to "Laser", "rocket" to "Rocket", "incend" to "Incendiary", "repair" to "Repair", "silo" to "Silo")
 
 /** What a kind of land is called. The space station is Space, because Station is what a power station is called in the editor. */
 internal fun landName(id: String) = if (id == "station") "Space" else id.cap()

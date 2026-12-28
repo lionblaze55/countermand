@@ -140,7 +140,9 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
     private val shadowWorld = Program(gl, "shadow world", Shaders.SHADOW_WORLD_VS, Shaders.SHADOW_WORLD_FS)
     private val pools = HashMap<String, Pool>(); private val ghosts = HashMap<String, Pool>()
     internal val flat = Batch(gl, 60000); internal val glow = Batch(gl, 40000); internal val smoke = Batch(gl, 12000); internal val bars = Batch(gl, 24000)
-    private var groundMesh: GpuMesh? = null; private var sceneryMesh: GpuMesh? = null; private var castMesh: GpuMesh? = null; private var waterMesh: GpuMesh? = null
+    /** A block of the landscape on the graphics chip, and where it is. */
+    private class Block(val ground: GpuMesh, val scenery: GpuMesh, val cast: Int, val box: FloatArray) { fun delete() { ground.delete(); scenery.delete() } }
+    private var blocks: Array<Block?> = arrayOfNulls(0); private var waterMesh: GpuMesh? = null
     private var fogTex = 0
     private val shadowSize = if (quality > 1) 2048 else 1024
     private var shadowTex = 0; private var shadowFbo = 0
@@ -173,15 +175,21 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
     }
 
     // --- scene setup ---
-    /** Builds the landscape for a battle and forgets everything about the last one. */
-    fun load(sim: Sim) {
+    private fun recast(sim: Sim) {
         this.sim = sim
         views.clear(); born.clear(); parts = ArrayList(); beams = ArrayList(); rings = ArrayList(); chunks = ArrayList(); decals = ArrayList(); late = ArrayList(); reaches.clear()
+    }
+    /** Builds the landscape for a battle and forgets everything about the last one. */
+    fun load(sim: Sim) {
+        recast(sim)
+        val old = if (blocks.isEmpty()) null else terrain
         terrain = Terrain(sim.map, quality)
         dustC = Rgb.hex(terrain.th.c).times(0.8f)
         val layout = listOf(0 to 3, 1 to 3, 2 to 3)
-        groundMesh?.delete(); sceneryMesh?.delete(); castMesh?.delete(); waterMesh?.delete()
-        groundMesh = GpuMesh(gl, layout, terrain.ground, null); sceneryMesh = GpuMesh(gl, layout, terrain.scenery, null); castMesh = GpuMesh(gl, layout, terrain.cast, null)
+        // only what looks different is built again: nothing for another battle on the same map, a few blocks for a stroke in the editor
+        val change = old?.let { terrain.changedFrom(it) } ?: run { blocks.forEach { it?.delete() }; blocks = arrayOfNulls(terrain.blocks); (0 until terrain.blocks).toSet() }
+        for (some in change.chunked(8)) for ((i, b) in terrain.build(some)) { blocks[i]?.delete(); blocks[i] = Block(GpuMesh(gl, layout, b.ground, null), GpuMesh(gl, layout, b.scenery, null), b.cast, terrain.box(i)) }
+        waterMesh?.delete()
         val m = sim.map; val x0 = -Terrain.MARGIN * S; val x1 = (m.w + Terrain.MARGIN) * S; val z0 = -Terrain.MARGIN * S; val z1 = (m.h * Hex.ROW.toFloat() + Terrain.MARGIN) * S; val y = -0.3f
         waterMesh = if (terrain.hasWater) GpuMesh(gl, listOf(0 to 3), floatArrayOf(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0), null) else null
         if (fogTex == 0) fogTex = gl.genTexture()
@@ -199,7 +207,7 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
     fun resize(w: Int, h: Int) { vw = max(1, w); vh = max(1, h); fov = if (vw < vh) 46f else 32f }
     /** Gives back the graphics memory this renderer holds: the landscape, the shadow map and the small pictures. Call it before making another in its place. */
     fun dispose() {
-        groundMesh?.delete(); sceneryMesh?.delete(); castMesh?.delete(); waterMesh?.delete(); groundMesh = null; sceneryMesh = null; castMesh = null; waterMesh = null; fullMesh?.delete(); dropGlow()
+        blocks.forEach { it?.delete() }; blocks = arrayOfNulls(0); waterMesh?.delete(); waterMesh = null; fullMesh?.delete(); dropGlow()
         for (t in intArrayOf(fogTex, shadowTex, picTex, picDepth)) if (t != 0) gl.deleteTexture(t); fogTex = 0; shadowTex = 0; picTex = 0; picDepth = 0
         if (shadowFbo != 0) gl.deleteFramebuffer(shadowFbo); shadowFbo = 0; if (picFbo != 0) gl.deleteFramebuffer(picFbo); picFbo = 0
         for (pr in listOf(partProg, worldProg, waterProg, batchProg, shadowPart, shadowWorld, blurProg)) if (pr != null) gl.deleteProgram(pr.id)
@@ -226,13 +234,17 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         val k = rig.dist * 2 * tan(fov * PIf / 360) / vh; val c = cos(rig.yaw); val s = sin(rig.yaw); val fy = dy * k / sin(rig.pitch); val fx = dx * k
         rig.tx -= fx * c + fy * s; rig.tz -= -fx * s + fy * c; clampCam()
     }
-    fun clampCam() { rig.tx = rig.tx.coerceIn(0f, sim.map.w * S); rig.tz = rig.tz.coerceIn(0f, sim.map.h * Hex.ROW.toFloat() * S); rig.td = rig.td.coerceIn(11f, 92f) }
+    fun clampCam() { rig.tx = rig.tx.coerceIn(0f, sim.map.w * S); rig.tz = rig.tz.coerceIn(0f, sim.map.h * Hex.ROW.toFloat() * S); rig.td = rig.td.coerceIn(11f, farthest()) }
+    /** How far out the view goes: far enough to see all of a large map. */
+    private fun farthest(): Float { val t = 2 * tan(fov * PIf / 360); return max(max(sim.map.h * Hex.ROW.toFloat() * S / t, sim.map.w * S / t * vh / vw) * 1.02f, 92f).coerceAtMost(190f) }
     /** Zooms by a factor, keeping the point under sx, sy (if given) where it is. */
     fun zoom(f: Float, sx: Float = Float.NaN, sy: Float = 0f) {
         val before = if (sx.isNaN()) null else ground(sx, sy); val o = rig.td
         rig.td *= f; clampCam()
         if (before != null) { val k = 1 - rig.td / o; rig.tx += (before[0] - rig.tx) * k; rig.tz += (before[2] - rig.tz) * k; clampCam() }
     }
+    /** Shows as much of the map as will do, a little to the right of the middle, clear of what is down the left side of the editor. */
+    fun lookWhole() { val t = 2 * tan(fov * PIf / 360); val m = sim.map; look(m.w / 2, m.h / 2, max(m.w * S / (t * vw / vh * 0.55f), m.h * Hex.ROW.toFloat() * S / (t * 0.7f)).coerceIn(30f, 85f)); rig.tx -= rig.td * t * vw / vh * 0.19f; clampCam() }
     /** Points the camera at a tile. */
     fun look(c: Int, r: Int, dist: Float = 0f) { rig.tx = wx(Hex.planeX(c, r)); rig.tz = wx(Hex.planeY(r)); if (dist > 0) rig.td = dist; clampCam() }
     /** Skips the easing: the camera is where it was heading. */
@@ -249,9 +261,15 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         Mat4.mul(vp, proj, view); Mat4.invert(inv, vp)
         camR[0] = view[0]; camR[1] = view[4]; camR[2] = view[8]; camU[0] = view[1]; camU[1] = view[5]; camU[2] = view[9]
         // the sun's view of the area around the camera, snapped to steps so shadows don't crawl
-        val e = min(r.dist * 0.75f, 62f); val step = e / 64; val gx = floor(r.x / step) * step; val gz = floor(r.z / step) * step
-        val lv = FloatArray(16); Mat4.lookAt(lv, gx - 26, 50f, gz - 20, gx, 0f, gz); Mat4.mul(lightVP, M.ortho(-e, e, -e, e, 1f, 130f), lv)
+        val e = min(r.dist * 0.75f, 115f); val f = max(1f, e / 62f); val step = e / 64; val gx = floor(r.x / step) * step; val gz = floor(r.z / step) * step
+        val lv = FloatArray(16); Mat4.lookAt(lv, gx - 26 * f, 50f * f, gz - 20 * f, gx, 0f, gz); Mat4.mul(lightVP, M.ortho(-e, e, -e, e, 1f, 130f * f), lv)
     }
+    /** Whether any of a block can be seen through a camera. */
+    private fun inView(m: FloatArray, b: FloatArray): Boolean { val out = IntArray(4)
+        for (i in 0 until 8) { val x = b[if (i and 1 == 0) 0 else 2]; val z = b[if (i and 2 == 0) 1 else 3]; val y = if (i and 4 == 0) Terrain.DEEP.toFloat() else 9f
+            val cx = m[0] * x + m[4] * y + m[8] * z + m[12]; val cy = m[1] * x + m[5] * y + m[9] * z + m[13]; val cw = m[3] * x + m[7] * y + m[11] * z + m[15]
+            if (cx < -cw) out[0]++; if (cx > cw) out[1]++; if (cy < -cw) out[2]++; if (cy > cw) out[3]++ }
+        return out.none { it == 8 } }
     /** The point on the ground (or at height [y]) under a screen position. */
     fun ground(sx: Float, sy: Float, y: Float = 0f): FloatArray {
         fun un(z: Float): FloatArray { val x = sx / vw * 2 - 1; val yy = 1 - sy / vh * 2; val w = inv[3] * x + inv[7] * yy + inv[11] * z + inv[15]
@@ -405,34 +423,35 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         gl.enable(Gl.DEPTH_TEST); gl.depthMask(true); gl.disable(Gl.BLEND); gl.disable(Gl.CULL_FACE)
         if (quality > 0) { // what the sun sees
             gl.bindFramebuffer(Gl.FRAMEBUFFER, shadowFbo); gl.viewport(0, 0, shadowSize, shadowSize); gl.clear(Gl.DEPTH_BUFFER_BIT)
-            shadowWorld.use(); shadowWorld.m4("uVP", lightVP); castMesh?.draw()
+            shadowWorld.use(); shadowWorld.m4("uVP", lightVP); for (b in blocks) if (b != null && inView(lightVP, b.box)) b.scenery.draw(n = b.cast)
             shadowPart.use(); shadowPart.m4("uVP", lightVP); for (p in pools.values) p.draw()
             gl.bindFramebuffer(Gl.FRAMEBUFFER, screenFbo)
         }
         gl.viewport(0, 0, vw, vh)
         val back = if (th.hard) th.bed else fogc   // round and under a station there is only space
         gl.clearColor(((back shr 16) and 255) / 255f, ((back shr 8) and 255) / 255f, (back and 255) / 255f, 1f); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
+        fun bounds(p: Program) { p.f3("uFrom", 0f, 0f, 0f); p.f3("uTo", sim.map.w * S, 0f, sim.map.h * Hex.ROW.toFloat() * S) }
         fun light(p: Program) {
             p.m4("uVP", vp); p.m4("uLVP", lightVP); p.f3("uSunDir", sun[0], sun[1], sun[2]); p.f3("uEye", eye[0], eye[1], eye[2]); p.f1("uTime", time)
             val sc = Rgb.hex(th.sun); p.f3("uSunCol", sc.r * th.sunI, sc.g * th.sunI, sc.b * th.sunI)
             val hi = if (quality > 0) 1.1f else 1.9f; val a = Rgb.hex(th.amb); val g = Rgb.hex(th.gnd); p.f3("uHemiSky", a.r * hi, a.g * hi, a.b * hi); p.f3("uHemiGnd", g.r * hi, g.g * hi, g.b * hi)
-            val sk = Rgb.hex(th.sky); p.f3("uSky", sk.r, sk.g, sk.b); p.f3("uGnd", g.r, g.g, g.b); p.rgb("uFogCol", fogc); p.f1("uEnv", if (quality > 0) 0.85f else 0f); p.f1("uShadowOn", if (quality > 0) 1f else 0f)
+            val sk = Rgb.hex(th.sky); p.f3("uSky", sk.r, sk.g, sk.b); p.f3("uGnd", g.r, g.g, g.b); p.rgb("uFogCol", fogc); p.f1("uEnv", if (quality > 0) 0.85f else 0f); p.f1("uHaze", max(0f, rig.dist / 92f - 1)); bounds(p); p.f1("uShadowOn", if (quality > 0) 1f else 0f)
             gl.activeTexture(Gl.TEXTURE0 + 1); gl.bindTexture(Gl.TEXTURE_2D, shadowTex); p.i1("uShadow", 1); gl.activeTexture(Gl.TEXTURE0)
         }
         fun fogUniforms(p: Program) { gl.activeTexture(Gl.TEXTURE0); gl.bindTexture(Gl.TEXTURE_2D, fogTex); p.i1("uFog", 0); p.f3("uFO", -1f, -1f, 0f); p.f3("uFS", terrain.fogW.toFloat() / Terrain.RES, terrain.fogH.toFloat() / Terrain.RES, 0f); p.rgb("uFowC", 0x0a1420) }
         // ground and scenery
         worldProg.use(); light(worldProg); fogUniforms(worldProg)
         worldProg.f1("uGround", 1f); worldProg.f1("uHard", if (th.hard) 1f else 0f); worldProg.f1("uRough", if (th.hard) 0.55f else 0.93f); worldProg.f1("uMetal", if (th.hard) 0.35f else 0f); worldProg.f1("uGrid", grid)
-        groundMesh?.draw()
+        val near = blocks.filter { it != null && inView(vp, it.box) }; for (b in near) b!!.ground.draw()
         worldProg.f1("uGround", 0f); worldProg.f1("uRough", 0.85f); worldProg.f1("uMetal", if (th.hard) 0.4f else 0f)
-        sceneryMesh?.draw()
+        for (b in near) b!!.scenery.draw()
         // models
         partProg.use(); light(partProg); partProg.f1("uGhost", 0f)
         for (p in pools.values) p.draw()
         // see-through things, back to front by kind
         gl.enable(Gl.BLEND); gl.blendFunc(Gl.SRC_ALPHA, Gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false)
         waterMesh?.let { waterProg.use(); waterProg.m4("uVP", vp); waterProg.f1("uTime", time); waterProg.f1("uLava", if (terrain.lava) 1f else 0f)
-            val c = Rgb.hex(th.water); val s = Rgb.hex(th.sky); waterProg.f3("uC", c.r, c.g, c.b); waterProg.f3("uSky", s.r, s.g, s.b); fogUniforms(waterProg); it.draw() }
+            val c = Rgb.hex(th.water); val s = Rgb.hex(th.sky); waterProg.f3("uC", c.r, c.g, c.b); waterProg.f3("uSky", s.r, s.g, s.b); bounds(waterProg); fogUniforms(waterProg); it.draw() }
         batchProg.use(); batchProg.m4("uVP", vp); batchProg.f1("uTime", time)
         flat.draw()
         partProg.use(); partProg.f1("uGhost", 1f); for (p in ghosts.values) p.draw()

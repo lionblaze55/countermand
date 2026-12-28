@@ -23,8 +23,8 @@ class GoldenTest {
     private fun replay(name: String) {
         val g = Json.parseToJsonElement(javaClass.getResource("/golden/$name.json")!!.readText()).jsonObject
         val c = g["cfg"]!!.jsonObject
-        val cfg = Cfg(c["map"]!!.jsonPrimitive.content, c["seed"]!!.jsonPrimitive.long, c["len"]?.jsonPrimitive?.doubleOrNull, false,
-            c["players"]!!.jsonArray.map { it.jsonObject.let { p -> PlayerCfg(p["name"]!!.jsonPrimitive.content, "ai", p["team"]!!.jsonPrimitive.int, p["color"]!!.jsonPrimitive.int, p["seat"]!!.jsonPrimitive.int, p["bonus"]!!.jsonPrimitive.double) } })
+        val cfg = Cfg(io.github.lionblaze55.countermand.core.data.Data.oldId(c["map"]!!.jsonPrimitive.content), c["seed"]!!.jsonPrimitive.long, c["len"]?.jsonPrimitive?.doubleOrNull, false,
+            c["players"]!!.jsonArray.map { it.jsonObject.let { p -> PlayerCfg(p["name"]!!.jsonPrimitive.content, "ai", p["team"]!!.jsonPrimitive.int, p["color"]!!.jsonPrimitive.int, p["seat"]!!.jsonPrimitive.int, p["bonus"]!!.jsonPrimitive.double) } }, Rules(guard = false))
         val sim = Sim.create(cfg)
         g["turns"]!!.jsonArray.forEachIndexed { i, turn ->
             val tn = turn.jsonObject

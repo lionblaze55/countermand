@@ -28,7 +28,7 @@ class NetTest {
             s.onStart = { cfg, _ -> sim = Sim.create(cfg); mem = cfg.players.map { BotMemory() } }
             s.onTurn = { b -> log.add(Wire.bundle(b)); val g = sim!!; g.begin(b); var n = 0; while (n++ < g.ticks && g.s.over == null) g.step(); if (g.s.over == null) g.end(); hashes.add(g.hash()); byTurn[g.s.turn] = g.hash(); turns++; s.turnEnded(g.s.turn, g.hash(), g.s.over != null) }
             s.botOrders = { i -> bot.orders(sim!!, i, sim!!.s.cfg.players[i].diff ?: "normal", mem[i]) }
-            s.alive = { sim!!.s.players[it].alive }; s.turn = { sim!!.s.turn }
+            s.alive = { sim!!.s.players[it].alive }; s.turn = { sim!!.s.turn }; s.hash = { sim!!.hash() }
         }
         /** Plays this device's own seat the way a person would: plans (here, with a bot's help) and locks. */
         fun act() { s.pump(); val g = sim ?: return; if (s.phase == "play" && !s.locked && s.me >= 0 && g.s.over == null && g.s.players[s.me].alive) s.lock(bot.orders(g, s.me, "normal", mem[s.me])) }
@@ -85,6 +85,18 @@ class NetTest {
         battle(host, gs)
     }
 
+    @Test fun devicesThatDisagreeWorkTheBattleOutAgain() {
+        val h = LanHost("Host", 47980, announce = false); val host = Session(h, Net.newId(), "Ann"); val ids = List(2) { Net.newId() }
+        val all = (listOf(host) + ids.mapIndexed { i, id -> Session(LanGuest("127.0.0.1:${h.port}", id), id, "Guest $i") }).mapIndexed { i, s -> Device(s, 40 + i) }
+        host.setMap("keep"); assertTrue(until(8000, all) { host.slots.count { it.kind == "human" } == 3 }); host.seat(host.slots.indexOfFirst { it.kind == "open" }, "ai", "normal"); host.setRules(Rules(len = 2.0))
+        assertTrue(until(3000, all) { all.all { it.s.rules.len == 2.0 } }); all.drop(1).forEach { it.s.ready(true) }; assertTrue(until(3000, all) { host.canStart() == "" }); host.start(); assertTrue(until(5000, all) { all.all { it.sim != null } })
+        fun play(n: Int) { val to = all.minOf { it.sim!!.s.turn } + n; val end = System.currentTimeMillis() + 20_000; while (System.currentTimeMillis() < end && all.minOf { it.sim!!.s.turn } < to) { all.forEach { it.act() }; Thread.sleep(2) }; assertTrue("the battle stalled at ${all.map { it.sim!!.s.turn }} for $to: '${host.note}'", all.minOf { it.sim!!.s.turn } >= to) }
+        play(2)
+        // something goes wrong on a guest's device, and later on the host's own: energy that is not there, a station that changed hands
+        for (d in listOf(all[1], all[0])) { d.sim!!.s.players[0].energy += 500; d.sim!!.s.nodes[0].owner = 1; play(3); assertTrue(until(4000, all) { all.map { it.sim!!.s.turn }.distinct().size == 1 && all.map { it.sim!!.hash() }.distinct().size == 1 }); assertTrue("nobody was told: '${host.note}'", "worked out again" in host.note); play(2) }
+        assertEquals(1, all.map { it.sim!!.hash() }.distinct().size); all.forEach { it.s.close() }
+    }
+
     @Test fun aDroppedPlayerIsWaitedForCanRejoinAndTheHostCanComeBackToo() {
         fun now() = System.currentTimeMillis()
         val h = LanHost("Host", 47920, announce = false); val hid = Net.newId(); val ids = List(2) { Net.newId() }; val at = "127.0.0.1:${h.port}"
@@ -137,7 +149,7 @@ class NetTest {
         assertTrue("the longer battle did not win: ${first.log.size} ${late.log.size} for ${host2.log.size}", until(8000, listOf(first, late)) { late.sim != null && first.log.size == host2.log.size && late.log.size == host2.log.size })
         assertEquals(host2.sim!!.hash(), first.sim!!.hash()); assertEquals(first.sim!!.hash(), late.sim!!.hash()); assertEquals(listOf("Guest 1"), first.s.missing()); first.s.playOn(); play(listOf(first, late), 2); agree(listOf(first, late))
         // somebody on the way back to another battle is not taken in
-        val lost = Session(LanGuest("127.0.0.1:${h3.port}", ids[1]), ids[1], "Guest 1", Session.Back(seed + 1, emptyList())); assertTrue(until(5000, listOf(first, late)) { lost.pump(); lost.phase == "closed" }); assertTrue(lost.note, "another battle" in lost.note)
+        val lost = Session(LanGuest("127.0.0.1:${h3.port}", ids[1]), ids[1], "Guest 1", Session.Back(seed + 1, emptyList())); val away = until(5000, listOf(first, late)) { lost.pump(); lost.phase == "closed" }; assertTrue("somebody looking for another battle was not turned away: ${lost.phase} '${lost.note}' ${lost.room.state}, host ${first.s.phase} '${first.s.note}'", away); assertTrue(lost.note, "another battle" in lost.note)
         // giving up: the other is told so
         late.s.close("end"); assertTrue(until(5000, listOf(first)) { first.s.notice?.what == "end" }); first.s.close()
         println("dropped, waited for, rejoined, replaced by a bot, and the host came back: turn ${host2.sim!!.s.turn}, checksums equal throughout")

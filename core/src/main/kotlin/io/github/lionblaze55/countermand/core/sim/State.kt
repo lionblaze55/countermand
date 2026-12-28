@@ -19,7 +19,9 @@ data class Rules(val len: Double = Data.ACTION, val start: Int = Data.START_ENER
                  /** Seconds each player gets to plan a turn; 0 is as long as they like. When it runs out, what they have planned so far is what happens. */
                  val plan: Int = 0,
                  /** Structures take more and more damage from turn 26 on, so that a battle between two walls still ends. */
-                 val siege: Boolean = false)
+                 val siege: Boolean = false,
+                 /** A station can't be taken from a side that has a structure on its pads or a vehicle within two tiles of it. Off only in battles from before this was so. */
+                 val guard: Boolean = true)
 
 class Player(var energy: Int, var alive: Boolean, val team: Int, var kills: Int = 0, var lost: Int = 0, var built: Int = 0, var dmg: Double = 0.0, var rep: Double = 0.0, var dod: Int = 0)
 class Node(val x: Int, val y: Int, var owner: Int = -1, var cap: Int = 0, var by: Int = -1)

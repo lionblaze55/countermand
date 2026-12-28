@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.sp
 
 object Look {
     val Ink = Color(0xFFEEF4FA); val Dim = Color(0xFF9DB0C2); val Energy = Color(0xFFFFC85A); val Bad = Color(0xFFFF6257); val Ok = Color(0xFF56E39A); val Shield = Color(0xFF7FDCFF)
-    val Line = Color(0x1FFFFFFF)
+    val Line = Color(0x1FFFFFFF); val Blue = Color(0xFF2F9BFF)
     val Panel = Color(0xE00C131A); /** Behind text that is read rather than glanced at: menus. */ val Sheet = Color(0xFA0D151D); val Button = Color(0xF01B2631); val ButtonDown = Color(0xFF2A3A4A); val ButtonOff = Color(0xB3131B23)
     val Card = Color(0x0AFFFFFF); val CardLine = Color(0x14FFFFFF)
     /** How round corners are, everywhere. */
@@ -69,7 +69,7 @@ object Look {
 }
 
 /** The player's colour, which lights up the things that act; the game's typeface; and the size of a round button. */
-val LocalAccent = compositionLocalOf { Color(0xFF2F9BFF) }
+val LocalAccent = compositionLocalOf { Look.Blue }
 val LocalFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 val LocalTap = compositionLocalOf { 48.dp }
 /** Left to right, whatever is around it: with the buttons swapped for a left hand their places change sides, but what is on them still reads the usual way. */

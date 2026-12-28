@@ -15,6 +15,7 @@ import io.github.lionblaze55.countermand.core.net.Wire
 import io.github.lionblaze55.countermand.core.data.Tile
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.core.game.MapEdit
 import io.github.lionblaze55.countermand.core.gfx.wx
 import io.github.lionblaze55.countermand.core.sim.Hex
 import androidx.compose.ui.ImageComposeScene
@@ -57,11 +58,13 @@ fun main(args: Array<String>) {
     System.setProperty("java.awt.headless", "true")
     java.awt.Toolkit.getDefaultToolkit().systemEventQueue.push(object : java.awt.EventQueue() { override fun postEvent(e: java.awt.AWTEvent) { if (e is java.awt.ActiveEvent) OnThisThread.post { e.dispatch() } } })
     if (args.firstOrNull() == "look") { look(args.drop(1)); return }
+    if (args.firstOrNull() == "leak") { leak(); return }
+    if (args.firstOrNull() == "duo") { duo(args.getOrNull(1)?.toIntOrNull() ?: 14); return }
     // a phone held sideways: 800 x 360 dp at 2 pixels per dp. SHOT_W / SHOT_H (in dp) try other screens.
     val density = 2f; val wDp = (System.getenv("SHOT_W") ?: "800").toInt(); val hDp = (System.getenv("SHOT_H") ?: "360").toInt()
     val w = (wDp * density).toInt(); val h = (hDp * density).toInt()
     val gfx = Headless(w, h)
-    val game = GameScreen(gfx.gl, args.firstOrNull()?.takeIf { it != "walk" && it != "screens" && it != "planning" } ?: "fords", "easy", 2, seed = 11L) // the same battle every time, so the checks below mean something
+    val game = GameScreen(gfx.gl, args.firstOrNull()?.takeIf { it !in listOf("walk", "screens", "planning", "scenario", "monkey") } ?: "fords", "easy", 2, seed = 11L) // the same battle every time, so the checks below mean something
     game.view.screenFbo = gfx.target
     game.resize(w, h)
     val sim = game.sim
@@ -103,6 +106,7 @@ fun main(args: Array<String>) {
     fun tap(x: Float, y: Float) { game.pointerDown(1, x, y); game.pointerUp(1, x, y); frames(1) }
     // only the walk through the screens, which is quick: ./gradlew :desktop:run --args="walk"
     if (args.firstOrNull() == "walk") { walk(w, h, density, host, game, { host.typer?.invoke(it) }, { host.sentOut }) { frames(it) }; return }
+    if (args.firstOrNull() == "monkey") { monkey(args.getOrNull(1)?.toIntOrNull() ?: 1500, args.getOrNull(2)?.toIntOrNull() ?: 1, w, h, density, host, game, { host.typer?.invoke(it) }) { frames(it) }; return }
     fun tapTile(c: Int, r: Int) { val p = game.view.project(wx(Hex.planeX(c, r)), 0f, wx(Hex.planeY(r))); tap(p[0], p[1]) }
     fun tapUnit(id: Int) { val p = game.view.screen(id) ?: error("unit $id is not drawn"); tap(p[0], p[1]) }
     fun turn() { game.execute(); var n = 0; do { frames(1, 0.1f); n++ } while (!game.hud.planning && game.hud.result == "" && n < 400) }
@@ -155,6 +159,24 @@ fun main(args: Array<String>) {
         println("stop, routes, group upgrades, reasons, the factory's exit, edges and news: ok")
     }
     if (args.firstOrNull() == "planning") { frames(20); planning(); return }
+    /** Units placed in the editor, and the huge map. By itself: ./gradlew :desktop:run --args="scenario" */
+    fun scenario() { val sized = if (System.getenv("SHOT_W") != null) { File("desktop/out/sizes").mkdirs(); "sizes/${wDp}x$hDp-" } else ""
+        val e = MapEdit.blank("Last stand", "ice", 21, 15); game.editMap(e); frames(3); game.editUnit(""); frames(16)
+        check(!e.paints && game.hud.edit!!.sides.map { it.first } == listOf('A', 'B')) { "the sides offered are ${game.hud.edit!!.sides}" }
+        shot("${sized}60-units", menu = "edit"); game.editUnit("tank"); tapTile(6, 4); tapTile(6, 6); game.editUnit("factory"); tapTile(6, 9); game.editUnit("laser"); tapTile(10, 6); game.editSide('B'); game.editUnit("mech"); tapTile(14, 5); game.editMirror(); game.editUnit("drone"); tapTile(13, 9); game.editMirror(); frames(16)
+        check(e.unitCount == 7 && e.unitAt(14, 5)?.side == 'B' && e.unitAt(6, 4)?.kind == "tank" && e.opposite(13, 9).let { e.unitAt(it[0], it[1]) }?.side == 'A') { "units placed: ${e.map().units.map { "${it.kind} ${it.side} ${it.x},${it.y}" }}" }
+        check(game.sim.s.ents.size == 9) { "the editor shows ${game.sim.s.ents.size} units" }; shot("${sized}61-units-placed", menu = "edit")
+        // a building can't stand in a wood, and the editor says why
+        game.editBrush('t'); tapTile(11, 12); game.editUnit("silo"); tapTile(11, 12); frames(1); check(e.unitCount == 7 && game.hud.edit!!.refused != "" && e.canUndo) { "a silo in the trees: ${game.hud.edit!!.refused}" }; shot("${sized}62-units-refused", menu = "edit"); game.editUnit("-"); tapTile(6, 6); check(e.unitCount == 6) { "Remove did not take a unit off" }
+        // it is saved with its units and played with them
+        val m = host.maps.save(e); Data.register(m); game.newMatch(m.id, "easy"); game.attract = false; frames(20); check(game.sim.s.ents.count { it.o == 0 } == 5 && game.sim.s.ents.count { it.o == 1 } == 3 && game.sim.s.nodes[0].owner == 0) { "the battle began with ${game.sim.s.ents.map { "${it.t}${it.o}" }}, station ${game.sim.s.nodes[0].owner}" }
+        val tank = game.sim.s.ents.first { it.t == "tank" }; tapUnit(tank.id); check(game.hud.sel?.kind == "tank") { "a unit from the map can't be picked" }; shot("${sized}63-scenario"); game.deselect(); game.execute(); frames(330); check(game.sim.s.turn == 2) { "the scenario's first turn did not run" }
+        // the largest map there can be: painted and zoomed out until all of it shows
+        val (_, bw, bh) = MapEdit.SIZES.last(); val big = MapEdit.blank("Huge", "desert", bw, bh); game.editMap(big); frames(3); repeat(30) { game.zoom(1.3f) }; frames(60); game.editBrush('#'); tapTile(20, 20); check(big.at(20, 20) == '#') { "painting on the huge map missed" }; shot("${sized}64-huge", menu = "edit"); game.closeEdit()
+        run { game.newMatch("country", "easy"); game.attract = true; frames(20); val v = game.view; repeat(30) { v.zoom(1.3f) }; v.look(game.sim.w / 2, game.sim.h / 2); v.jump(); frames(4); shot("${sized}65-country", menu = "none") }
+        game.newMatch("country", "easy"); game.attract = false; game.setOpt(game.opt.copy(mini = true)); frames(40); shot("${sized}66-country-battle"); game.setOpt(game.opt.copy(mini = false)); host.maps.delete(m); Data.forget(m.id)
+        println("units in the editor and the huge map: ok") }
+    if (args.firstOrNull() == "scenario") { frames(20); scenario(); return }
     // only the fullest screens, to see how they fit another size: SHOT_W=640 ./gradlew :desktop:run --args="screens"
     if (args.firstOrNull() == "screens") { host.playerName = "Ann"; File("desktop/out/sizes").mkdirs(); fun at(name: String, paused: Boolean = false, menu: String? = null) = shot("sizes/${wDp}x$hDp-$name", paused, menu)
         game.setOpt(game.opt.copy(auto = false)); turn(); game.attract = true; for (m in listOf("", "bots", "here", "campaign", "multi", "battles", "editor", "settings", "help")) at("menu-$m", menu = m)
@@ -163,7 +185,7 @@ fun main(args: Array<String>) {
         val gun = game.sim.spawn("spider", 0, spots[0].first, spots[0].second); game.sim.spawn("spider", 0, spots[1].first, spots[1].second); game.sim.occupancy(); game.sim.refresh(); game.setOpt(game.opt.copy(mini = true)); turn()
         tapUnit(gun.id); frames(30); at("unit"); for (i in 0..2) game.saveGroup(i); game.fireAtTile(); at("unit-hint"); game.closeMenu(); game.selectKind(); at("unit-group"); game.setOpt(game.opt.copy(left = true)); frames(1); at("left"); game.setOpt(game.opt.copy(left = false)); game.build(); at("build"); game.closeMenu(); game.deselect(); at("battle"); at("pause", paused = true); at("pause-settings", paused = true, menu = "settings")
         game.newMission(io.github.lionblaze55.countermand.core.game.Campaign.MISSIONS[0]); frames(5); at("mission"); game.newMatch("crown", "easy"); lose(0); game.execute(); frames(340); at("result")
-        val e = io.github.lionblaze55.countermand.core.game.MapEdit.blank("My map", "desert", 21, 15); game.editMap(e); frames(5); at("edit", menu = "edit"); game.closeEdit(); game.attract = true
+        val e = MapEdit.blank("My map", "desert", 21, 15); game.editMap(e); frames(5); at("edit", menu = "edit"); game.closeEdit(); game.attract = true
         game.hostRoom("lan", "Ann"); game.net { it.setMap("crown"); for (i in 1..5) it.seat(i, "ai", "easy") }; frames(5); at("room", menu = "multi"); game.leaveNet(); return }
 
     // large pictures of two models with nothing behind them, for the app icon and the website (tools/icon.py)
@@ -246,7 +268,7 @@ fun main(args: Array<String>) {
     check(game.hud.guideAt.startsWith("2 of")) { "planning a factory did not move the guide on: '${game.hud.guideAt}' ${game.hud.hint}" }; shot("14-mission-step-2")
     println("mission guide: ok")
     // the map editor: paint a wall of cliff with one stroke, see the problem it causes, take it back, save
-    val draft = io.github.lionblaze55.countermand.core.game.MapEdit.blank("My map", "desert", 21, 15); game.editMap(draft); frames(20); shot("15-editor", menu = "edit")
+    val draft = MapEdit.blank("My map", "desert", 21, 15); game.editMap(draft); frames(20); shot("15-editor", menu = "edit")
     check(game.hud.edit?.problems?.isEmpty() == true) { "a blank map should be playable: ${game.hud.edit?.problems}" }
     game.editBrush('#'); val a = game.view.project(wx(Hex.planeX(10, 0)), 0f, wx(Hex.planeY(0))); val b = game.view.project(wx(Hex.planeX(10, 14)), 0f, wx(Hex.planeY(14)))
     game.pointerDown(1, a[0], a[1]); for (i in 1..60) game.pointerMove(1, a[0] + (b[0] - a[0]) * i / 60f, a[1] + (b[1] - a[1]) * i / 60f); frames(1); shot("16-editor-painting", menu = "edit"); game.pointerUp(1, b[0], b[1]); frames(2)
@@ -260,6 +282,7 @@ fun main(args: Array<String>) {
     Data.register(host.maps.save(draft)); shot("18-editor-list", menu = "editor")
     game.newMatch("u_edit", "easy"); frames(10); check(game.hud.edit == null && game.hud.energy > 0) { "trying the map out did not start a battle" }; turn(); game.backToEdit(); frames(2); check(game.hud.edit != null) { "did not get back to the editor" }
     game.closeEdit(); frames(2); println("map editor: ok")
+    scenario()
     // multiplayer on this machine: this game hosts on the local network, a second player joins from another thread\'s session, and two turns are played
     game.attract = true; shot("19-multiplayer", menu = "multi")
     game.hostRoom("lan", "Ann"); frames(5); check(game.hud.net?.state == "online") { "hosting did not come up: ${game.hud.net}" }

@@ -65,7 +65,7 @@ import io.github.lionblaze55.countermand.core.net.Session
     val state = when (room.state) { "online" -> if (room.host) "Others can join now" else "Connected"; "connecting" -> "Connecting"; "reconnecting" -> "Connection lost, trying again"; else -> "Not connected" }
     // Back has to be pressed twice: once could be an accident, and would drop this device (or, for the host, everyone) out
     if (asked) LaunchedEffect(Unit) { delay(4000); asked = false }
-    Sheet(700, onDismiss = null, backKey = { if (closed || asked) leave() else asked = true },
+    Sheet(744, onDismiss = null, backKey = { if (closed || asked) leave() else asked = true },
         // the room's code or address, its tabs and how the connection is stay in view while the list under them scrolls
         head = { Column { Txt(if (room.kind == "code") "Room code" else if (room.host) "Your address" else "Host", Type.Tiny, Look.Dim, lineHeight = 1.1f)
             Txt(if (room.kind == "code") room.info.chunked(3).joinToString(" ") else room.info, if (room.kind == "code") 26f else 18f, LocalAccent.current, bold = true, spacing = if (room.kind == "code") 3f else 0f, lineHeight = 1.1f) } },

@@ -28,11 +28,12 @@ const val S = 2.5f
 fun wx(v: Float) = (v + 0.5f) * S
 fun wx(v: Double) = ((v + 0.5) * S).toFloat()
 
-class Terrain(val map: GameMap, quality: Int) {
+class Terrain(val map: GameMap, val quality: Int) {
     companion object {
         const val MARGIN = 8      // scenery tiles around the playable map
         const val RES = 4         // fog texture detail per tile
         const val DEEP = -7.0     // how far down a station's pits and edges go
+        const val BLOCK = 10      // the landscape is built in blocks this many tiles across, so that only those in view are drawn and only those changed are built again
         val THEMES = mapOf(
             "desert" to Theme(0xd9b48a, 0xc99a6c, 0xfff0d2, 3.1f, 0x9db4d8, 0x8a5a34, 0xa87a50, 0x946542, 0xbf9466, 0x8d5238, 0xb58258, 0x2d7f8f, 0x6b4a30, false),
             "ice" to Theme(0xb5cde0, 0xa6c2d8, 0xfff4e2, 2.7f, 0xa8c8f0, 0x708aa8, 0xa9bfd0, 0x8fabc2, 0xc6d6e2, 0x60778f, 0xcfdde8, 0x1f6fa0, 0x476a86, false),
@@ -55,7 +56,8 @@ class Terrain(val map: GameMap, quality: Int) {
     private val mixed = map.biome != null && !th.hard
     private fun landAt(c: Int, r: Int) = if (mixed && c >= 0 && r >= 0 && c < w && r < h) map.land(r * w + c).let { if (it in THEMES && it != "station") it else theme } else theme
     private val palettes = HashMap<String, Array<Rgb>>()
-    private fun palette(land: String) = palettes.getOrPut(land) { val t = THEMES.getValue(land); arrayOf(Rgb.hex(t.a), Rgb.hex(t.b), Rgb.hex(t.c), Rgb.hex(t.rock), Rgb.hex(t.top), Rgb.hex(t.bed)) }
+    init { for ((land, t) in THEMES) palettes[land] = arrayOf(Rgb.hex(t.a), Rgb.hex(t.b), Rgb.hex(t.c), Rgb.hex(t.rock), Rgb.hex(t.top), Rgb.hex(t.bed)) }
+    private fun palette(land: String) = palettes.getValue(land)
     /** The six ground colours at a plane position. Where two kinds of land meet they run into each other over a ragged strip, so the seam does not follow the tiles' edges. */
     private fun colours(x0: Double, y0: Double): Array<Rgb> {
         if (!mixed) return palette(theme)
@@ -66,13 +68,34 @@ class Terrain(val map: GameMap, quality: Int) {
         add(t[0], t[1]); for (n in Hex.around(t[0], t[1])) add(n[0], n[1])
         return if (sum <= 0f) palette(theme) else Array(6) { Rgb(acc[it * 3] / sum, acc[it * 3 + 1] / sum, acc[it * 3 + 2] / sum) }
     }
-    /** Ground and scenery as triangles: 9 numbers a corner (position, normal, colour). [cast] is the scenery that throws shadows. */
-    val ground: FloatArray; val scenery: FloatArray; val cast: FloatArray
+    /** One block of the landscape. Ground and scenery are triangles: 9 numbers a corner (position, normal, colour). The first [cast] corners of the scenery throw shadows. */
+    class Block(val ground: FloatArray, val scenery: FloatArray, val cast: Int)
+    private val W = w + MARGIN * 2; private val H = ceil(h * Hex.ROW).toInt() + MARGIN * 2
+    /** How many blocks there are, across and down. */
+    val across = (W + BLOCK - 1) / BLOCK; val down = (H + BLOCK - 1) / BLOCK; val blocks = across * down
+    /** The block a plane position is in. */
+    private fun blockAt(x: Double, y: Double) = ((floor(y).toInt() + MARGIN) / BLOCK).coerceIn(0, down - 1) * across + ((floor(x).toInt() + MARGIN) / BLOCK).coerceIn(0, across - 1)
+    /** Where a block is in the world, with room for what sticks out of it: least x, least z, most x, most z. */
+    fun box(b: Int): FloatArray { val x = b % across * BLOCK - MARGIN - 1.5; val y = b / across * BLOCK - MARGIN - 1.5; return floatArrayOf(wx(x), wx(y), wx(x + BLOCK + 3), wx(y + BLOCK + 3)) }
+    /** The blocks that look different on this map than on [old], or null if everything does. */
+    fun changedFrom(old: Terrain): Set<Int>? {
+        if (old.w != w || old.h != h || old.map.theme != map.theme || old.quality != quality || old.round != round) return null
+        val out = HashSet<Int>()
+        for (r in 0 until h) for (c in 0 until w) { val k = r * w + c; if (map.t[k] == old.map.t[k] && map.land(k) == old.map.land(k)) continue
+            val far = if (c < 2 || r < 2 || c >= w - 2 || r >= h - 2) MARGIN + 3 else 3 // a river at the edge runs on past it
+            var y = r * Hex.ROW - far; while (true) { var x = c - far.toDouble(); while (true) { out.add(blockAt(x, y)); if (x >= c + far + 1) break; x = min(x + BLOCK, c + far + 1.0) }; if (y >= r * Hex.ROW + far) break; y = min(y + BLOCK, r * Hex.ROW + far) } }
+        return out }
+    /** Builds some of the blocks, several at a time where the device can. */
+    fun build(which: Collection<Int>): Map<Int, Block> { val out = java.util.concurrent.ConcurrentHashMap<Int, Block>(); val todo = java.util.concurrent.ConcurrentLinkedQueue(which); var failed: Throwable? = null
+        fun work() { try { while (true) { val b = todo.poll() ?: return; out[b] = block(b) } } catch (e: Throwable) { failed = e } }
+        val more = List(min(Runtime.getRuntime().availableProcessors(), which.size).coerceAtMost(6) - 1) { kotlin.concurrent.thread { work() } }; work(); more.forEach { it.join() }; failed?.let { throw it }; return out }
+    private fun block(b: Int): Block { val x0 = b % across * BLOCK; val y0 = b / across * BLOCK; val (s, n) = buildScenery(b)
+        return Block(if (th.hard) buildDecks(b) else buildGround(if (quality > 0) 5 else 3, x0, y0, min(x0 + BLOCK, W), min(y0 + BLOCK, H)), s, n) }
     val hasWater = map.t.any { it == Tile.WATER } && !th.hard
     val lava = map.theme == "lava"
 
     // fog of war: a small picture laid over the map. Red is how well a tile is seen, green is whether it is on the map at all.
-    val fogW = ceil((w + 1) * RES.toDouble()).toInt(); val fogH = ceil((h * Hex.ROW + 1.2) * RES).toInt()
+    val fogW = ceil((w + 2) * RES.toDouble()).toInt(); val fogH = ceil((h * Hex.ROW + 1.2) * RES).toInt()
     val fogPixels: ByteBuffer = Buffers.bytes(fogW * fogH * 4)
     private val fogMap = IntArray(fogW * fogH)
     private val fogNow = FloatArray(w * h)
@@ -92,9 +115,11 @@ class Terrain(val map: GameMap, quality: Int) {
         return a / b
     }
 
+    /** Whether the map is one big hexagon, with nothing in its corners. */
+    private val round = w == h && w % 2 == 1 && listOf(0, w - 2, (h - 1) * w, h * w - 2).all { map.t[it] == Tile.OUT } && map.t[h / 2 * w] != Tile.OUT
     /** How far outside the map a plane position is, in tiles. */
     private fun beyond(x: Double, y: Double): Double {
-        if (map.starts.size == 6) { val t = Hex.fromPlane(x, y); return Hex.dist(t[0], t[1], (w - 1) / 2, (h - 1) / 2) - (w - 1) / 2.0 }
+        if (round) { val dy = (y - Hex.planeY(h / 2)) / Hex.ROW; val dx = x - Hex.planeX(w / 2, h / 2) - dy / 2; return max(abs(dx), max(abs(dy), abs(dx + dy))) - w / 2 - 0.5 }
         return max(max(-0.5 - x, x - w + 0.5), max(-0.5 - y, y - (h - 1) * Hex.ROW - 0.5))
     }
 
@@ -129,22 +154,20 @@ class Terrain(val map: GameMap, quality: Int) {
     init {
         for (y in 0 until fogH) for (x in 0 until fogW) { val t = Hex.fromPlane((x + 0.5) / RES - 1, (y + 0.5) / RES - 1); val i = if (ok(t[0], t[1])) t[1] * w + t[0] else -1
             fogMap[y * fogW + x] = i; fogPixels.put((y * fogW + x) * 4 + 1, (if (i < 0) 0 else 255).toByte()) }
-        ground = if (th.hard) buildDecks() else buildGround(if (quality > 0) 5 else 3)
-        val (all, shadowed) = buildScenery(); scenery = all; cast = shadowed
     }
 
-    private fun buildGround(N: Int): FloatArray {
-        val W = w + MARGIN * 2; val H = ceil(h * Hex.ROW).toInt() + MARGIN * 2; val row = W * N + 1
-        val grid = FloatArray(row * (H * N + 1) * 3)
-        for (j in 0..H * N) for (i in 0..W * N) { // corners pushed off the grid a little so the ground doesn't look like graph paper
+    private fun buildGround(N: Int, x0: Int, y0: Int, x1: Int, y1: Int): FloatArray {
+        val row = (x1 - x0) * N + 1
+        val grid = FloatArray(row * ((y1 - y0) * N + 1) * 3)
+        for (j in y0 * N..y1 * N) for (i in x0 * N..x1 * N) { // corners pushed off the grid a little so the ground doesn't look like graph paper
             var x = i.toDouble() / N - MARGIN; var y = j.toDouble() / N - MARGIN
             // ...but less so on banks and cliff faces, where a corner out of place makes a spike or a slit
             val edge = max(sm(0.2, 0.4, mask(Tile.ROCK, x, y)) * sm(0.9, 0.7, mask(Tile.ROCK, x, y)), sm(0.15, 0.35, mask(Tile.WATER, x, y, true)) * sm(0.9, 0.7, mask(Tile.WATER, x, y, true)))
             val push = 0.5 / N * (1 - 0.75 * edge)
             x += (h2(i.toDouble(), j.toDouble()) - 0.5) * push; y += (h2(i + 50.0, j.toDouble()) - 0.5) * push
-            val k = (j * row + i) * 3; grid[k] = wx(x); grid[k + 1] = height(x, y).toFloat(); grid[k + 2] = wx(y)
+            val k = ((j - y0 * N) * row + i - x0 * N) * 3; grid[k] = wx(x); grid[k + 1] = height(x, y).toFloat(); grid[k + 2] = wx(y)
         }
-        val out = FloatArray(W * N * H * N * 2 * 27); var o = 0
+        val out = FloatArray((x1 - x0) * N * (y1 - y0) * N * 2 * 27); var o = 0
         fun tri(a: Int, b: Int, d: Int) {
             val ux = grid[b] - grid[a]; val uy = grid[b + 1] - grid[a + 1]; val uz = grid[b + 2] - grid[a + 2]; val vx = grid[d] - grid[a]; val vy = grid[d + 1] - grid[a + 1]; val vz = grid[d + 2] - grid[a + 2]
             var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx; val l = sqrt(nx * nx + ny * ny + nz * nz).let { if (it == 0f) 1f else it }; nx /= l; ny /= l; nz /= l
@@ -158,8 +181,8 @@ class Terrain(val map: GameMap, quality: Int) {
             c = c.times((0.94 + n2 * 0.1).toFloat())
             for (p in intArrayOf(a, b, d)) { out[o++] = grid[p]; out[o++] = grid[p + 1]; out[o++] = grid[p + 2]; out[o++] = nx; out[o++] = ny; out[o++] = nz; out[o++] = c.r; out[o++] = c.g; out[o++] = c.b }
         }
-        for (j in 0 until H * N) for (i in 0 until W * N) {
-            val a = (j * row + i) * 3; val b = a + 3; val d = a + row * 3; val e = d + 3
+        for (j in y0 * N until y1 * N) for (i in x0 * N until x1 * N) {
+            val a = ((j - y0 * N) * row + i - x0 * N) * 3; val b = a + 3; val d = a + row * 3; val e = d + 3
             if ((i + j) % 2 != 0) { tri(a, d, b); tri(b, d, e) } else { tri(a, d, e); tri(a, e, b) }
         }
         return out
@@ -167,8 +190,8 @@ class Terrain(val map: GameMap, quality: Int) {
 
     /** A station's floor, built tile by tile so every bulkhead, pit and edge follows the tiles exactly: a deck plate
      *  for each open tile, a block with a sloped rim for each wall tile, and sheer sides wherever a tile is higher than the one beside it. */
-    private fun buildDecks(): FloatArray {
-        var out = FloatArray(1 shl 16); var o = 0
+    private fun buildDecks(b: Int): FloatArray {
+        var out = FloatArray(1 shl 14); var o = 0
         val A = Rgb.hex(th.a); val B = Rgb.hex(th.b); val C = Rgb.hex(th.c); val R = Rgb.hex(th.rock); val T = Rgb.hex(th.top); val D = Rgb.hex(th.bed)
         class P(val x: Double, val y: Double, val z: Double, val c: Rgb)
         /** One triangle, turned so that it faces the way given. */
@@ -185,6 +208,7 @@ class Terrain(val map: GameMap, quality: Int) {
         fun side(y: Double, top: Double) = if (y >= 0) T.mix(R, 0.55f).times((0.8 + 0.25 * (if (top > 0) y / top else 1.0)).toFloat()) else R.times(0.5f).mix(D, sm(0.0, -4.5, y).toFloat())
         val rad = 1 / sqrt(3.0); val rim = 0.16; val inset = 0.8
         for (r in 0 until h) for (c in 0 until w) {
+            if (blockAt(Hex.planeX(c, r), Hex.planeY(r)) != b) continue
             val top = deck(c, r); if (top <= DEEP) continue
             val X = Hex.planeX(c, r); val Y = Hex.planeY(r); val wall = code(c, r) == Tile.ROCK
             val cx = DoubleArray(6) { X + rad * cos(Math.toRadians(30.0 + 60 * it)) }; val cy = DoubleArray(6) { Y + rad * sin(Math.toRadians(30.0 + 60 * it)) }
@@ -207,12 +231,12 @@ class Terrain(val map: GameMap, quality: Int) {
         return out.copyOf(o)
     }
 
-    private fun buildScenery(): Pair<FloatArray, FloatArray> {
+    private fun buildScenery(b: Int): Pair<FloatArray, Int> {
         class Put(val name: String, val x: Float, val y: Float, val z: Float, val r: Float, val s: Float, val land: String)
         val list = ArrayList<Put>(); var land = theme
         fun put(name: String, x: Double, y: Double, r: Double, s: Double, z: Double? = null) { list.add(Put(name, wx(x), (z ?: (height(x, y) - 0.03)).toFloat(), wx(y), r.toFloat(), s.toFloat(), land)) }
         for (y in 0 until h) for (x in 0 until w) {
-            val c = code(x, y); val X = Hex.planeX(x, y); val Y = Hex.planeY(y); land = landAt(x, y)
+            val c = code(x, y); val X = Hex.planeX(x, y); val Y = Hex.planeY(y); if (blockAt(X, Y) != b) continue; land = landAt(x, y)
             fun r(n: Int) = h2(x * 7.0 + n, y * 13.0 + n * 3)
             fun at(n: Int, rad: Double): DoubleArray { val a = r(n) * 6.283; val d = sqrt(r(n + 1)) * rad; return doubleArrayOf(X + cos(a) * d, Y + sin(a) * d) }
             when {
@@ -231,9 +255,9 @@ class Terrain(val map: GameMap, quality: Int) {
             }
         }
         land = theme
-        if (!th.hard) for (i in 0 until 300) { // greenery outside the border
+        if (!th.hard) for (i in 0 until max(300, (W + H) * 4)) { // greenery outside the border
             val x = h2(i.toDouble(), 1.0) * (w + MARGIN * 2) - MARGIN; val y = h2(i.toDouble(), 2.0) * (h * Hex.ROW + MARGIN * 2) - MARGIN
-            if (beyond(x, y) > 0.4 && mask(Tile.WATER, x, y, true) < 0.1) put(if (h2(i.toDouble(), 3.0) > 0.4) "tree0" else "stone", x, y, h2(i.toDouble(), 4.0) * 6, 1 + h2(i.toDouble(), 5.0))
+            if (blockAt(x, y) == b && beyond(x, y) > 0.4 && mask(Tile.WATER, x, y, true) < 0.1) put(if (h2(i.toDouble(), 3.0) > 0.4) "tree0" else "stone", x, y, h2(i.toDouble(), 4.0) * 6, 1 + h2(i.toDouble(), 5.0))
         }
         fun bake(items: List<Put>): FloatArray {
             val out = FloatArray(items.sumOf { Meshes.get("${it.name}@${it.land}").size / Meshes.STRIDE } * 9); var o = 0
@@ -244,7 +268,8 @@ class Terrain(val map: GameMap, quality: Int) {
                     out[o++] = m[k + 6]; out[o++] = m[k + 7]; out[o++] = m[k + 8] } }
             return out
         }
-        return bake(list) to bake(list.filter { it.name != "tuft" && it.name != "pad" })
+        val (low, high) = list.partition { it.name == "tuft" || it.name == "pad" } // too low to throw a shadow
+        return bake(high + low) to high.sumOf { Meshes.get("${it.name}@${it.land}").size / Meshes.STRIDE }
     }
 
     /** Eases the fog of war towards what the player's team can see. True if the picture changed and must be sent to the graphics chip again. */

@@ -38,6 +38,14 @@ class BotTest {
         }
     }
 
+    /** The huge map takes longer, but a battle on it ends too, and working out a turn stays quick. */
+    @Test fun matchesEndOnTheHugeMap() {
+        val map = "country"; val seats = 4; for (each in listOf(false, true)) {
+            val t = System.nanoTime(); val r = play(map, List(seats) { "normal" }, List(seats) { if (each) it else it % 2 }, 7, 160)
+            println("$map${if (each) ", everyone for themselves" else ""}: team ${r.first} won on turn ${r.second}, ${(System.nanoTime() - t) / 1_000_000 / r.second} ms a turn")
+            if (!each) assertTrue("$map did not finish", r.first != null) } // everyone for themselves, with nobody but bots, can go on for hundreds of turns there
+    }
+
     @Test fun levelsRankInOrder() {
         assertTrue("hard should beat easy most of the time", wins("hard", "easy") >= 28)
         assertTrue("normal should beat easy most of the time", wins("normal", "easy") >= 28)

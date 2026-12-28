@@ -79,12 +79,13 @@ class Bot(private val rnd: Random = Random.Default) {
         }
         fun close(e: Ent, x: Int, y: Int) = close(type(e).cls == "a", x, y)
         val homeThreat = threat(hq.x, hq.y, 6)
+        val rich = if (diff == "easy") 0 else min(6, me.energy / 1500)   // with more energy than it can spend, a bot builds a bigger army from more factories
         val frontNode = held.minByOrNull { d(foeHq, it) }
         val fx = frontNode?.x ?: hq.x; val fy = frontNode?.y ?: hq.y // the held station closest to the enemy, or home
 
         // hurt units go and get repaired
-        mine.firstOrNull { it.t == "repair" }?.let { shop ->
-            for (e in units) { val f = e.hp / sim.stats(e).hp; if (e.t != "drone" && (f < 0.4 || (f < 0.85 && d(e, shop) <= 2))) { if (d(e, shop) > 2) go(e, close(e, shop.x, shop.y)) else busy.add(e.id) } }
+        val shops = mine.filter { it.t == "repair" }; if (shops.isNotEmpty()) {
+            for (e in units) { val shop = shops.minBy { d(e, it) }; val f = e.hp / sim.stats(e).hp; if (e.t != "drone" && (f < 0.4 || (f < 0.85 && d(e, shop) <= 2))) { if (d(e, shop) > 2) go(e, close(e, shop.x, shop.y)) else busy.add(e.id) } }
         }
 
         // drones: call a strike, or scout
@@ -107,7 +108,7 @@ class Bot(private val rnd: Random = Random.Default) {
         // take power stations: enough force for what is known to be there
         fun spare() = units.filter { it.id !in busy && it.t !in SIEGE && it.t != "drone" }
         class Goal(val n: Node, val th: Double, val far: Int)
-        val goals = s.nodes.filter { !ally(it) }.map { Goal(it, threat(it.x, it.y, 4), d(hq, it)) }.sortedBy { it.far + it.th / 80 }.take(lv.cap)
+        val goals = s.nodes.filter { !ally(it) }.map { Goal(it, threat(it.x, it.y, 4), d(hq, it)) }.sortedBy { it.far + it.th / 80 }.take(if (units.size > lv.max) 3 else lv.cap)   // a big army goes for their base and leaves only a few to gather stations
         // don't walk into a stronger group alone (the easy level hasn't learned that)
         if (lv.wary && homeThreat < 80) for (e in units) if (e.id !in busy && !type(e).arm) {
             val th = threat(e.x, e.y, 5)
@@ -124,6 +125,8 @@ class Bot(private val rnd: Random = Random.Default) {
                 val e = p.e; val n = p.g.n; val th = p.g.th; val f = force[n] ?: 0.0
                 if (e.id in busy || (f > 0 && f > th * 1.2) || (type(e).arm && th < 100 && s.turn > 8)) continue
                 val tg = if (th > 0) armed.filter { d(it, n) <= 4 && sim.canHit(sim.stats(e).w!!, it) }.minByOrNull { d(it, e) } else null
+                    // what stands on its pads has to go before it can be taken
+                    ?: foes.filter { q -> type(q).cls == "s" && q.t != "hq" && sim.map.zone[sim.key(q.x, q.y)].let { it != null && it.first == "node" && s.nodes[it.second] === n } && sim.canHit(sim.stats(e).w!!, q) }.minByOrNull { d(it, e) }
                 if (tg != null && d(e, n) < 6) hit(e, tg)
                 else {
                     val sp = Hex.around(n.x, n.y).filter { free(it[0], it[1], type(e).cls == "a") && "${sim.key(it[0], it[1])}n" !in aimed }.minByOrNull { d(it[0], it[1], e.x, e.y) } ?: continue
@@ -136,7 +139,7 @@ class Bot(private val rnd: Random = Random.Default) {
         // the army: defend, hold a line, or push together
         val army = units.filter { it.id !in busy && it.t != "drone" }; val power = army.sumOf { value(it) }
         mem.seen = max(armed.filter { type(it).speed != 0.0 }.sumOf { value(it) }, mem.seen * 0.8)
-        val need = max(250.0 + 45 * min(s.turn, 14), mem.seen) * lv.push * (if (s.turn > 16) max(0.5, 1 - (s.turn - 16) * 0.03) else 1.0)
+        val need = max(250.0 + 45 * min(s.turn, 14), mem.seen) * lv.push * (if (s.turn > 16) max(0.5, 1 - (s.turn - 16) * 0.03) else 1.0) * (1 - rich * 0.08)
         // agreeing on targets brings them down before they can shoot back
         val picked = HashMap<Int, Int>()
         fun pref(e: Ent, f: Ent) = (if (lv.focus) -min(4, picked[f.id] ?: 0) * 0.9 - (1 - f.hp / type(f).hp) * 1.5 else 0.0) + d(e, f) * (if (e.t in SIEGE) 0.4 else 1.0) +
@@ -154,7 +157,7 @@ class Bot(private val rnd: Random = Random.Default) {
                 val step = s.nodes.filter { it.owner >= 0 && !ally(it) && d(hq, it) < d(foeHq, hq) }.minByOrNull { d(hq, it) }
                 val viaStation = step != null && power < need * 1.4 && s.turn < 25
                 val gx = if (viaStation) step!!.x else foeHq.x; val gy = if (viaStation) step!!.y else foeHq.y
-                val mid = army.sumOf { d(it.x, it.y, gx, gy) }.toDouble() / army.size
+                val mid = army.map { d(it.x, it.y, gx, gy) }.sorted().take(10).average()   // where the head of the army is; the rest catches up as it can
                 val late = army.filter { d(it, hq) < 5 && d(it.x, it.y, gx, gy) > mid + 4 }
                 val wait = lv.group && late.size < army.size && late.sumOf { value(it) } < 300
                 for (e in army) {
@@ -196,7 +199,7 @@ class Bot(private val rnd: Random = Random.Default) {
         // first decide what kind of factory it is going to be
         factories.forEachIndexed { i, f -> if (s.turn > 4 && "hangar" !in f.up && "arm" !in f.up) upgrade(f, listOf(if (i % 2 != 0) "hangar" else if (rnd.nextDouble() < 0.7) "arm" else "hangar")) }
         for (f in factories) {
-            if (total >= lv.max) break
+            if (total >= lv.max + rich * 3) break
             val pending = ups.filter { it.first == f.id }.map { it.second }
             val weight = linkedMapOf("tank" to (if (s.turn < 8) 3.0 else 1.6), "hover" to 2.0, "spider" to (if (units.count { it.t == "spider" } < 1 + total / 4.0) 2.4 else 0.3),
                 "drone" to (if (units.any { it.t == "drone" }) 0.1 else if (s.turn > 2) 2.0 else 0.5), "striker" to 2.0 + flyers, "mech" to 9.0, "plasma" to 5.0)
@@ -209,15 +212,15 @@ class Bot(private val rnd: Random = Random.Default) {
             for (q in can) { r -= weight.getValue(q); if (r <= 0) { kind = q; break } }
             val o = ord(f); o.make = kind; o.p = listOf(close(false, fx, fy)); cash -= cost(kind); if (Data.T.getValue(kind).arm) arm = 1
         }
-        if (s.turn > 3 && has("factory") < 2 + (if (diff == "hard" && s.turn > 14) 1 else 0) && held.size >= 2 && diff != "easy") place("factory", hq.x, hq.y)
-        if (s.turn > 6 && has("repair") == 0 && held.size >= 2) place("repair", fx, fy)
+        if (s.turn > 3 && has("factory") < 2 + (if (diff == "hard" && s.turn > 14) 1 else 0) + rich / 2 && held.size >= 2 && diff != "easy") { if (rich > 0) place("factory", fx, fy) else place("factory", hq.x, hq.y) }   // on a long front, at the front
+        if (s.turn > 6 && held.size >= 2 && (has("repair") == 0 || (rich > 0 && has("repair") < 3 && mine.none { it.t == "repair" && d(it.x, it.y, fx, fy) < 10 }))) place("repair", fx, fy)
         if (s.turn > 4 && held.isNotEmpty() && rnd.nextDouble() < 0.5 && has("laser") + has("rocket") + has("incend") < min(5.0, 1 + s.turn / 8.0)) {
             val g = held.sortedWith(compareByDescending<Node> { threat(it.x, it.y, 6) }.thenBy { d(foeHq, it) })[0] // the station in most danger
             place(if (flyers > 1) "rocket" else listOf("laser", "laser", "rocket", "incend").random(rnd), g.x, g.y)
         }
         if (s.turn > 12 && has("silo") < 1 + s.turn / 20) place("silo", hq.x, hq.y)
         for (e in mine.sortedByDescending { type(it).cost }) {
-            if (rnd.nextDouble() > lv.ups * 0.6 || e.up.size >= 4 || e.hp < sim.stats(e).hp * 0.5) continue
+            if (rnd.nextDouble() > lv.ups * (if (rich > 0) 1.0 else 0.6) || e.up.size >= 4 || e.hp < sim.stats(e).hp * 0.5) continue
             upgrade(e, when (e.t) {
                 "striker" -> listOf("twin", "shield", if (flyers > 0) "hunt" else "plate")
                 "rocket" -> listOf("shield", "n1", "n2", if (flyers > 0) "aa" else "conc")

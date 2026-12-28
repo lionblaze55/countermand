@@ -103,10 +103,7 @@ class MainActivity : ComponentActivity(), Host {
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
+        wholeScreen()
         val density = resources.displayMetrics.density
         // how sharp the game is drawn goes by the graphics level in Settings: 1.6 pixels to a dp on Medium, as the browser version did
         scale = scaleFor(io.github.lionblaze55.countermand.core.game.Options.read(java.io.File(filesDir, "options.json"))?.quality ?: 1)
@@ -151,6 +148,11 @@ class MainActivity : ComponentActivity(), Host {
             }
         })
     }
+
+    /** Hides the system's bars; a swipe from the edge shows them for a moment. */
+    private fun wholeScreen() = WindowInsetsControllerCompat(window, window.decorView).run { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) }
+    /** The keyboard, the file chooser and a call can bring the bars back for good on some phones. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) wholeScreen() }
 
     /** Hands every finger to the game, by its id, in the game picture's pixels. */
     private fun touch(e: MotionEvent) {
