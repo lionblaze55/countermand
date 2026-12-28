@@ -223,8 +223,8 @@ interface UpdateView {
 /** One map to pick: its picture from above, its name, and how many sides it has or the teams it is made for. */
 @Composable internal fun MapCard(m: GameMap, on: Boolean, onClick: () -> Unit) {
     val c = LocalAccent.current; val play = LocalSound.current
-    Column(Modifier.width(83.dp).clip(Look.small).clickable { play("click"); onClick() }, Arrangement.spacedBy(1.dp)) {
-        MapPicture(m, Modifier.size(83.dp, 50.dp).clip(Look.small).background(Color(0xFF0B1118)).border(if (on) 2.dp else 1.dp, if (on) c else Look.Line, Look.small).padding(3.dp))
+    Column(Modifier.width(82.dp).clip(Look.small).clickable { play("click"); onClick() }, Arrangement.spacedBy(1.dp)) {
+        MapPicture(m, Modifier.size(82.dp, 50.dp).clip(Look.small).background(Color(0xFF0B1118)).border(if (on) 2.dp else 1.dp, if (on) c else Look.Line, Look.small).padding(3.dp))
         Txt(m.name, Type.Small, if (on) Color.White else Color(0xFFDCE6EF), bold = on, lines = 1, lineHeight = 1.2f, modifier = Modifier.padding(top = 3.dp))
         Txt(sidesNote(m), Type.Tiny, Look.Dim, lines = 1, lineHeight = 1.15f)
     }
