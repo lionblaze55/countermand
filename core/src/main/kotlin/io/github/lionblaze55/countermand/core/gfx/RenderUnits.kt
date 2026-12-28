@@ -29,6 +29,7 @@ private fun rnd() = Random.nextFloat()
  * step ago (on the map's plane), [team] is whose eyes we look through.
  */
 fun Renderer.units(sim: Sim, alpha: Float, dt: Float, team: Int, showAll: Boolean, prev: (Int) -> FloatArray?) {
+    this.sim = sim   // the battle on screen can be swapped for another one on the same map: a saved one coming back, or the last turn being watched again
     val seen = HashSet<Int>(); val st = St(grey, floatArrayOf(0f, 99f, 1f, 0f), false)
     for (n in sim.s.nodes) node(n, st)
     for (e in sim.s.ents) {
@@ -75,9 +76,9 @@ fun Renderer.units(sim: Sim, alpha: Float, dt: Float, team: Int, showAll: Boolea
 
 private fun faceEnemy(sim: Sim, e: Ent): Float { val hq = sim.s.ents.firstOrNull { it.t == "hq" && sim.teamOf(it) != sim.teamOf(e) } ?: return 0f; return atan2((sim.posX(hq) - sim.posX(e)).toFloat(), (sim.posY(hq) - sim.posY(e)).toFloat()) }
 
-/** A see-through copy of a unit type on a tile: something planned but not built yet. [bad] shows it in red. */
-fun Renderer.ghost(type: String, x: Int, y: Int, o: Int, bad: Boolean = false) {
-    val v = View(); v.x = wx(Hex.planeX(x, y)); v.z = wx(Hex.planeY(y)); v.aimW = 0f
+/** A see-through copy of a unit type on a tile: something planned but not built yet, facing [yaw]. [bad] shows it in red. */
+fun Renderer.ghost(type: String, x: Int, y: Int, o: Int, bad: Boolean = false, yaw: Float = 0f) {
+    val v = View(); v.yaw = yaw; v.x = wx(Hex.planeX(x, y)); v.z = wx(Hex.planeY(y)); v.aimW = yaw
     draw(type, 1, v, St(if (bad) Rgb(1f, 0.15f, 0.1f) else col(o), floatArrayOf(0f, 99f, 1f, 0f), true), 0f, false)
 }
 

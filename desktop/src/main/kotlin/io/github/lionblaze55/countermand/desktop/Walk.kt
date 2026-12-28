@@ -170,6 +170,11 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     game.closeMenu(); step(4); tap("Execute turn"); until("Execute turn did not run the turn") { !game.hud.planning }; until("the turn did not end") { game.hud.planning }
     // the buttons that need something picked first say so
     tap("Upgrade"); expect("Tap the unit or building to upgrade first", "Upgrade with nothing picked does not say why")
+    // ordering a vehicle picks it, with a word on what to do next and a way to take it back
+    run { val z = game.sim.map.zone.entries.first { it.value == ("hq" to 0) }.key; val f = game.sim.spawn("factory", 0, z % game.sim.w, z / game.sim.w); game.sim.occupancy(); game.sim.refresh(); step(60)
+        val p = game.view.screen(f.id)!!; game.pointerDown(1, p[0], p[1]); game.pointerUp(1, p[0], p[1]); expect("Build a vehicle", "tapping a factory"); tap("Walker Tank"); expect("Take back", "the new vehicle's card"); expect("Appears when the turn starts", "what the card says")
+        expect("Tap where the new Walker Tank should go, or an enemy to attack", "what to do with it"); check(!sees("Save as group")) { "a vehicle that is not there yet can't join a group" }
+        tap("Take back"); gone("Take back", "taking it back"); expect("Vehicle Factory", "taking it back does not go back to the factory"); game.deselect(); game.sim.s.ents.remove(f); game.sim.refresh(); step(8) }
     // vehicles without orders are offered; the last turn can be watched again and skipped
     game.replayTurn(); expect("Skip replay", "watching the last turn again"); tap("Skip replay"); expect("Execute turn", "skipping the replay")
     // the menu during a battle: a tap beside it goes back to the battle, also from a page behind it; Back goes up one page. The settings take effect at once

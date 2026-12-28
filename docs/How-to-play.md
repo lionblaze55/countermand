@@ -39,10 +39,14 @@ tap the planned structure to take it back.
 
 ## Vehicles
 
-Tap a factory and pick a vehicle. A factory builds one a turn, and the vehicle appears beside it when you press Execute.
+Tap a factory and pick a vehicle. A factory builds one a turn.
 
-To choose where new vehicles go, drag from the factory to a tile. They head there by themselves until you drag
-again; **Stop** on the factory's card takes it back.
+A see-through copy shows beside the factory, where the vehicle will appear, and is selected right away. Give it orders like
+any other: tap or drag to a tile, an enemy to attack or a friend to follow. It sets off as soon as the turn starts.
+**Take back** on its card cancels it. Upgrades, specials and groups have to wait until it is built.
+
+To give all of a factory's vehicles a place to go, drag from the factory to a tile. They head there by themselves, unless
+you send one somewhere else, until you drag again. **Stop** on the factory's card takes it back.
 
 | Vehicle | Cost | What it does |
 |---|---|---|
@@ -134,7 +138,8 @@ be found and picked even when the building hides it.
 | Play turns faster or slower | **1x** beside the clock, while a turn runs |
 | Stop a unit | Select it and tap the square button on its card. This also halts one still following an order from an earlier turn |
 | Send something further than the screen shows | Drag the order to the edge of the screen: the view moves along |
-| Choose where a factory's vehicles go | Drag from the factory |
+| Send a new vehicle off at once | Order it, then tap a tile or an enemy |
+| Give all of a factory's vehicles a place to go | Drag from the factory |
 | Move the view | Drag the ground with one finger |
 | Zoom | Pinch |
 | Turn the view | Twist with two fingers. Small twists are ignored |
@@ -236,7 +241,8 @@ game at any time.
   **Keep playing with a bot** goes on without them; they can still join later. On a local network everyone has to
   be on the same network again.
 - If one of you has played further than the others, that is the battle that goes on.
-- A battle saved by a version of the game with other rules can't be continued.
+- Battles saved since version 3.2.0 can be continued. If the rules ever change so that an older one would play out
+  differently, the list says so.
 
 ## Map editor
 

@@ -30,7 +30,7 @@ class Battles(private val dir: File) {
     fun list(): List<Saved> = now
     private fun note(id: String, h: JsonObject, turn: Int, at: Long) {
         fun s(k: String) = (h[k] as? JsonPrimitive)?.content ?: ""
-        heads[id] = h; val old = s("v") != Net.RULES.toString()
+        heads[id] = h; val old = s("v").toIntOrNull() !in Net.SAME_SINCE..Net.RULES
         // a map somebody made travels in the file, so the battle outlives any change to that map
         val map = (h["mt"] as? JsonPrimitive)?.let { t -> MapText.read("u_net$id", t.content)!!.also(Data::register) } ?: Data.map(h["cfg"]!!.jsonObject["map"]!!.jsonPrimitive.content)
         val others = h["cfg"]!!.jsonObject["players"]!!.jsonArray.map { it.jsonObject }.filterIndexed { i, _ -> i.toString() != s("me") }; val (people, bots) = others.partition { it["k"]!!.jsonPrimitive.content == "human" }

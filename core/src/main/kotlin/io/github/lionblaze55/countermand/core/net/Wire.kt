@@ -8,18 +8,20 @@ object Wire {
     private fun pt(p: IntArray) = JsonArray(listOf(JsonPrimitive(p[0]), JsonPrimitive(p[1])))
     private fun pt(e: JsonElement) = e.jsonArray.let { intArrayOf(it[0].jsonPrimitive.int, it[1].jsonPrimitive.int) }
 
+    private fun unit(u: UnitOrder): JsonObject = buildJsonObject {
+        u.p?.let { put("p", JsonArray(it.map(::pt))) }; u.t?.let { put("t", it) }; u.g?.let { put("g", pt(it)) }; if (u.special) put("s", 1); u.strike?.let { put("k", pt(it)) }; u.make?.let { put("m", it) }; u.first?.let { put("f", unit(it)) } }
+    private fun unit(u: JsonObject, new: Boolean = false): UnitOrder = UnitOrder((u["p"] as? JsonArray)?.take(24)?.map(::pt), (u["t"] as? JsonPrimitive)?.int, u["g"]?.let(::pt), u["s"] != null, u["k"]?.let(::pt), (u["m"] as? JsonPrimitive)?.content,
+        if (new) null else (u["f"] as? JsonObject)?.let { unit(it, true) })
     fun orders(o: Orders): JsonObject = buildJsonObject {
         if (o.ups.isNotEmpty()) put("u", JsonArray(o.ups.map { JsonArray(listOf(JsonPrimitive(it.first), JsonPrimitive(it.second))) }))
         if (o.builds.isNotEmpty()) put("b", JsonArray(o.builds.map { JsonArray(listOf(JsonPrimitive(it.first), JsonPrimitive(it.second), JsonPrimitive(it.third))) }))
-        if (o.units.isNotEmpty()) put("n", buildJsonObject { for ((id, u) in o.units) put(id.toString(), buildJsonObject {
-            u.p?.let { put("p", JsonArray(it.map(::pt))) }; u.t?.let { put("t", it) }; u.g?.let { put("g", pt(it)) }; if (u.special) put("s", 1); u.strike?.let { put("k", pt(it)) }; u.make?.let { put("m", it) } }) })
+        if (o.units.isNotEmpty()) put("n", buildJsonObject { for ((id, u) in o.units) put(id.toString(), unit(u)) })
         if (o.quit) put("q", 1)
     }
     fun orders(j: JsonObject): Orders = Orders(
         (j["u"] as? JsonArray)?.take(40)?.map { it.jsonArray[0].jsonPrimitive.int to it.jsonArray[1].jsonPrimitive.content } ?: emptyList(),
         (j["b"] as? JsonArray)?.take(40)?.map { Triple(it.jsonArray[0].jsonPrimitive.content, it.jsonArray[1].jsonPrimitive.int, it.jsonArray[2].jsonPrimitive.int) } ?: emptyList(),
-        (j["n"] as? JsonObject)?.entries?.take(200)?.associate { (id, v) -> val u = v.jsonObject
-            id.toInt() to UnitOrder((u["p"] as? JsonArray)?.take(24)?.map(::pt), (u["t"] as? JsonPrimitive)?.int, u["g"]?.let(::pt), u["s"] != null, u["k"]?.let(::pt), (u["m"] as? JsonPrimitive)?.content) } ?: emptyMap(),
+        (j["n"] as? JsonObject)?.entries?.take(200)?.associate { (id, v) -> id.toInt() to unit(v.jsonObject) } ?: emptyMap(),
         j["q"] != null)
 
     /** One turn: every side's orders, by seat. */

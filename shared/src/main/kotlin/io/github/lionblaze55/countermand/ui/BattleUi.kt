@@ -139,7 +139,8 @@ import io.github.lionblaze55.countermand.core.game.Item
                     if (s.canFire) TextBtn("Fire at tile", on = s.fireOn, size = 14f, minHeight = 44.dp, sound = null) { host.game { it.fireAtTile() } }
                     if (s.picked > 0) TextBtn(if (s.stops > 1) "Stops: ${s.stops}" else "Stops", on = s.adding, size = 14f, minHeight = 44.dp, sound = null) { host.game { it.addStop() } }
                     if (s.ofKind > 1) TextBtn("All ${s.ofKind}", on = s.picked == s.ofKind && s.picked > 1, size = 14f, minHeight = 44.dp, sound = null) { host.game { it.selectKind() } } }
-                if (s.picked > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Save as group", Type.Small, Look.Dim, modifier = Modifier.weight(1f)); for (i in 0 until 3) TextBtn("${i + 1}", size = 14f, minHeight = 44.dp, sound = null) { host.game { it.saveGroup(i) } } }
+                if (s.coming && s.picked == 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Ordered for ${Data.T.getValue(u.kind).cost}", Type.Small, Look.Dim, modifier = Modifier.weight(1f)); TextBtn("Take back", size = 14f, minHeight = 44.dp, sound = null) { host.game { it.takeBack() } } }
+                else if (s.picked > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Save as group", Type.Small, Look.Dim, modifier = Modifier.weight(1f)); for (i in 0 until 3) TextBtn("${i + 1}", size = 14f, minHeight = 44.dp, sound = null) { host.game { it.saveGroup(i) } } }
             } } }
             // the overview map, if it is switched on: above the bottom-left buttons. A tap on it moves the view there
             if (s.opt.mini && (roomy || !side || (s.hint == "" && !wait)) && s.result == "" && s.menuKind == "" && s.guide == "") Data.map(s.mapId).let { m ->
@@ -159,7 +160,7 @@ import io.github.lionblaze55.countermand.core.game.Item
             // the list a button opened, down the right-hand side
             if (s.menuKind != "") Ltr { Column(Modifier.align(Alignment.BottomEnd).padding(top = tap + 8.dp, bottom = 58.dp).width(300.dp).panel().padding(10.dp), Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt(s.menuTitle, 17f, bold = true); IconBtn(Icons.X, "Close", key = "Esc", size = 46.dp, glyph = 18.dp) { host.game { it.closeMenu() } } }
-                Column(Modifier.clip(Look.shape).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { if (s.menuKind == "vehicles") Txt("Drag from the factory to where new vehicles should go.", Type.Small, Look.Dim, lineHeight = 1.3f, modifier = Modifier.padding(horizontal = 8.dp)); for (it in s.menu) Card(host, it, s.menuKind != "upgrades") { id -> host.game { g -> g.choose(id) } } }
+                Column(Modifier.clip(Look.shape).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { if (s.menuKind == "vehicles") Txt("Drag from the factory to set where its vehicles go by themselves.", Type.Small, Look.Dim, lineHeight = 1.3f, modifier = Modifier.padding(horizontal = 8.dp)); for (it in s.menu) Card(host, it, s.menuKind != "upgrades") { id -> host.game { g -> g.choose(id) } } }
             } }
         } }
         // the menu, and the pages behind it, which are the main menu's own. A tap outside any of them goes back to the battle

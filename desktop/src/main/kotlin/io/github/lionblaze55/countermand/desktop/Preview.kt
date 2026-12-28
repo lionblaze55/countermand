@@ -6,6 +6,12 @@ package io.github.lionblaze55.countermand.desktop
 
 import io.github.lionblaze55.countermand.core.sim.Rules
 import io.github.lionblaze55.countermand.core.sim.Ent
+import io.github.lionblaze55.countermand.core.sim.Orders
+import io.github.lionblaze55.countermand.core.sim.UnitOrder
+import io.github.lionblaze55.countermand.core.net.LanGuest
+import io.github.lionblaze55.countermand.core.net.Net
+import io.github.lionblaze55.countermand.core.net.Session
+import io.github.lionblaze55.countermand.core.net.Wire
 import io.github.lionblaze55.countermand.core.data.Tile
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.GameScreen
@@ -100,6 +106,7 @@ fun main(args: Array<String>) {
     fun tapTile(c: Int, r: Int) { val p = game.view.project(wx(Hex.planeX(c, r)), 0f, wx(Hex.planeY(r))); tap(p[0], p[1]) }
     fun tapUnit(id: Int) { val p = game.view.screen(id) ?: error("unit $id is not drawn"); tap(p[0], p[1]) }
     fun turn() { game.execute(); var n = 0; do { frames(1, 0.1f); n++ } while (!game.hud.planning && game.hud.result == "" && n < 400) }
+    fun turnEnd() { var n = 0; while (!game.hud.planning && game.hud.result == "" && n++ < 400) frames(1, 0.1f) }
     /** Burns a side's headquarters down in the next turn. */
     fun lose(o: Int) { game.sim.s.ents.first { it.o == o && it.t == "hq" }.let { it.hp = 0.1; it.sh = 0.0; it.burn = 30 } }
     fun mine(kind: String) = sim.s.ents.filter { it.o == 0 && it.t == kind }
@@ -122,6 +129,24 @@ fun main(args: Array<String>) {
         game.sim.s.players[0].energy = 2000; val padk = game.sim.map.zone.entries.first { it.value == ("hq" to 0) && it.key !in game.sim.s.ents.map { e -> game.sim.key(e.x, e.y) } }.key; val fac = game.sim.spawn("factory", 0, padk % game.sim.w, padk / game.sim.w); game.sim.occupancy(); game.sim.refresh(); frames(90)
         val rally = open(fac, 3..5).last(); val f0 = game.view.screen(fac.id)!!; val f1 = at(rally.first, rally.second); tapUnit(fac.id); game.choose("tank"); game.pointerDown(1, f0[0], f0[1]); game.pointerMove(1, (f0[0] + f1[0]) / 2, (f0[1] + f1[1]) / 2); game.pointerMove(1, f1[0], f1[1]); frames(1); check(game.hud.tip?.text == "New vehicles go here") { "the label says ${game.hud.tip}" }; shot("34-factory-exit"); game.pointerUp(1, f1[0], f1[1]); frames(1); check(!game.hud.alert) { "an old refusal is still there after something that worked: ${game.hud.hint}" }
         turn(); val made = game.sim.s.ents.filter { it.o == 0 && it.t == "tank" }.maxBy { it.id }; repeat(2) { turn() }; check(made.id > fac.id && Hex.dist(made.x, made.y, rally.first, rally.second) <= 1) { "the new tank is at ${made.x},${made.y} and not by $rally" }
+        // a new vehicle can be told what to do before it is there: it stands beside the factory, picked, and takes orders like any other
+        game.deselect(); frames(1); val away1 = open(fac, 3..5).maxBy { (x, y) -> Hex.dist(x, y, rally.first, rally.second) }; val e1 = game.hud.energy
+        tapUnit(fac.id); game.choose("hover"); frames(1); check(game.hud.coming && game.hud.sel?.name == "Hover Tank" && game.hud.energy == e1 - Data.T.getValue("hover").cost) { "the ordered hover tank is not picked: ${game.hud.sel}" }; check(game.hud.hasOrder && game.hud.idle >= 0) { "it should follow the factory's way" }; shot("38-new-vehicle")
+        tapTile(away1.first, away1.second); check(game.hud.coming && game.hud.hasOrder && !game.hud.alert) { "sending the new tank did not work: '${game.hud.hint}'" }; shot("39-new-vehicle-sent")
+        for (kind in Data.VEHICLES.filter { it !in Data.VEHICLE_NEEDS }) { game.deselect(); tapUnit(fac.id); if (!game.hud.menu.first { it.id == kind }.on) game.choose(kind); frames(1); val p = game.sim.arrival(fac, kind, UnitOrder(), game.sim.byId[fac.id]!!.path)!!; val q = game.view.screen(kind, p[0], p[1]); game.deselect(); frames(1); var tries = 0; do { tap(q[0], q[1]) } while (!game.hud.coming && ++tries < 3); check(game.hud.coming) { "a finger on the new $kind does not pick it but ${game.hud.sel?.name}" } }
+        game.deselect(); tapUnit(fac.id); game.choose("hover"); frames(1); tapTile(away1.first, away1.second)
+        // the same with a drag, onto an enemy
+        val foe = open(fac, 3..5).maxBy { (x, y) -> Hex.dist(x, y, away1.first, away1.second) }.let { (x, y) -> game.sim.spawn("tank", 1, x, y) }; foe.hp = 500.0; game.sim.occupancy(); game.sim.refresh(); frames(90)
+        game.deselect(); frames(1); val near = game.sim.arrival(fac, "hover", UnitOrder(p = listOf(intArrayOf(away1.first, away1.second))), emptyList())!!.let { it[0] to it[1] }
+        val g1 = game.view.screen("hover", near.first, near.second); val g2 = game.view.screen(foe.id)!!; game.pointerDown(1, g1[0], g1[1]); game.pointerMove(1, (g1[0] + g2[0]) / 2, (g1[1] + g2[1]) / 2); game.pointerMove(1, g2[0], g2[1]); frames(1); check(game.hud.tip?.text == "Attack Walker Tank") { "the label says ${game.hud.tip}" }; game.pointerUp(1, g2[0], g2[1]); frames(1); shot("40-new-vehicle-attacks")
+        // what it can't do yet it says, and taking it back gives the energy back and forgets its orders
+        game.upgrades(); frames(1); check(game.hud.alert && "once it is built" in game.hud.hint) { "upgrading it: '${game.hud.hint}'" }; game.special(); frames(1); check("once it is built" in game.hud.hint) { "its special: '${game.hud.hint}'" }
+        game.takeBack(); frames(1); check(!game.hud.coming && game.hud.energy == e1 && game.hud.factory) { "taking it back left ${game.hud.energy} of $e1" }; game.undo(); frames(1)
+        // the army takes it along, and it stays picked when it has arrived
+        game.selectArmy(); frames(1); check(game.hud.picked == game.sim.s.ents.count { it.o == 0 && it.t == "tank" } + 1) { "the army left the new one out: ${game.hud.picked}" };
+        game.deselect(); tapUnit(fac.id); check(game.hud.menuKind == "vehicles") { "tapping the factory opened '${game.hud.menuKind}'" }; game.choose("hover"); frames(1); check(!game.hud.coming && game.hud.energy == e1) { "the line in the list did not take it back" }; game.choose("hover"); frames(1); check(game.hud.coming) { "ordering it again: ${game.hud.sel}" }; tapTile(away1.first, away1.second)
+        game.execute(); frames(1); check(!game.hud.coming && game.hud.sel?.name == "Hover Tank") { "it is no longer picked: ${game.hud.sel}" }; turnEnd(); val sent = game.sim.s.ents.last { it.o == 0 && it.t == "hover" }; check(sent.t == "hover" && Hex.dist(sent.x, sent.y, away1.first, away1.second) <= 1) { "the new hover tank is at ${sent.x},${sent.y} and not by $away1" }
+        println("orders for new vehicles: ok"); foe.hp = 0.0; game.sim.s.ents.remove(foe); game.sim.byId.remove(foe.id); game.sim.occupancy(); game.sim.refresh(); game.deselect(); frames(2)
         // an order dragged to the edge of the screen takes the view along
         val cam = game.view.rig.tx; val g0 = game.view.screen(made.id)!!; game.pointerDown(1, g0[0], g0[1]); game.pointerMove(1, w - 200f, g0[1]); game.pointerMove(1, w - 5f, g0[1]); frames(40); check(game.view.rig.tx > cam + 1f) { "the view did not follow to the edge" }; game.pointerCancel(); game.home(); frames(60)
         // what matters in a turn is said: an enemy at a station of ours
@@ -250,9 +275,13 @@ fun main(args: Array<String>) {
     game.net { it.teams(true) }; both(20); check(game.hud.net!!.canStart != "") { "changing the teams should ask the players to say Ready again" }
     guest.ready(true); both(20); check(game.hud.net!!.canStart == "") { "the second Ready did not reach the host" }; shot("20b-lobby-ready", menu = "multi")
     game.net { it.start() }; both(30); check(gsim != null && game.hud.net!!.phase == "play") { "the battle did not start on both sides" }; game.attract = false
-    repeat(2) { game.execute(); both(3); check(game.hud.phase == "Waiting") { "after Execute the host should wait for the other player: ${game.hud.phase}" }; if (it == 0) shot("21-waiting")
+    // the first turn builds a factory, the second a tank that is sent off at once: both devices have to work that out the same way
+    repeat(2) { if (it == 0) { game.build(); game.choose("factory"); val k = game.sim.map.zone.entries.first { z -> z.value == ("hq" to 0) }.key; tapTile(k % game.sim.w, k / game.sim.w) }
+        else { val f = game.sim.s.ents.first { e -> e.t == "factory" }; tapUnit(f.id); game.choose("tank"); frames(1); check(game.hud.coming) { "in a multiplayer battle the new tank is not picked" }; val to = Hex.disc(f.x, f.y, 4).filter { p -> game.sim.inside(p[0], p[1]) && Hex.dist(p[0], p[1], f.x, f.y) == 4 && game.sim.tile(p[0], p[1]) == Tile.OPEN }.first { p -> at(p[0], p[1]).let { q -> q[0] in 100f..w - 100f && q[1] in 100f..h - 100f } }; tapTile(to[0], to[1]); check(game.hud.hasOrder) { "it took no order" } }
+        game.execute(); both(3); check(game.hud.phase == "Waiting") { "after Execute the host should wait for the other player: ${game.hud.phase}" }; if (it == 0) shot("21-waiting")
         guest.lock(io.github.lionblaze55.countermand.core.sim.Orders()); both(20); frames((5.2f * 60).toInt()); both(30) }
     check(gturns == 2 && game.sim.s.turn == 3 && game.sim.hash() == gsim!!.hash()) { "after two turns the two sides differ: turns $gturns, ${game.sim.s.turn}, ${game.sim.hash()} and ${gsim!!.hash()}" }
+    check(gsim!!.s.ents.first { it.t == "tank" }.let { t -> gsim!!.s.ents.first { it.t == "factory" }.let { Hex.dist(it.x, it.y, t.x, t.y) } } >= 3) { "the new tank did not set off in the turn it was built" }
     check(game.hud.net!!.note == "") { "the host called someone out of step: ${game.hud.net!!.note}" }
     // --- saved battles. The guest stops: this player is asked, keeps playing, and a bot takes the guest's place
     val gone = game.sim.s.turn; guest.close(); both(20); check(game.hud.net!!.left == "pause" && game.hud.net!!.leftBy == "Ben") { "nobody asked whether to stop too: ${game.hud.net}" }; shot("22-somebody-left")
@@ -272,6 +301,8 @@ fun main(args: Array<String>) {
     repeat(2) { game.replayTurn(); frames(60); check(game.hud.phase == "Replay" && game.hud.turn == 3) { "the replay does not run: ${game.hud.phase}, turn ${game.hud.turn}" }; if (it == 0) { shot("22f-replay"); frames((4.5f * 60).toInt()) } else game.stopReplay(); frames(1); check(game.hud.planning && game.sim.s.turn == 4 && game.sim.hash() == bots) { "watching a turn again changed the battle" } }
     game.leaveNet(); game.newMatch("fords", "easy"); frames(2); val b0 = game.hud.battles.first { it.name == "Copper Gulch" }; check(b0.turn == 4 && b0.with == "a bot") { "$b0" }
     val began = System.nanoTime(); game.resume(b0.id); println("a battle of ${b0.turn} turns opened in ${(System.nanoTime() - began) / 1_000_000} ms"); check(game.sim.hash() == bots) { "Continue brought back another battle" }
+    game.attract = false; frames(60); val own = game.sim.s.ents.filter { it.o == 0 }; check(own.size > 1) { "there is nothing but a headquarters to try" }
+    for (e in own) { game.home(); game.lookAt(game.sim.posX(e).toFloat(), game.sim.posY(e).toFloat()); frames(60); game.deselect(); tapUnit(e.id); check(game.hud.sel?.mine == true) { "after Continue a tap on the ${e.t} at ${e.x},${e.y} picks ${game.hud.sel}" } }; game.deselect()
     repeat(2) { turn() }; check(game.hud.battles.first().turn == 6) { "the battle that was gone on with is not saved any further" }; game.startOver(); frames(2); check(game.hud.turn == 1 && game.hud.battles.none { it.id == b0.id } && game.hud.map == "Copper Gulch") { "Start over did not start the same battle again" }
     // a campaign mission comes back with its set-up and at its step
     game.newMission(io.github.lionblaze55.countermand.core.game.Campaign.MISSIONS[0]); frames(3); game.build(); game.choose("factory"); val pad0 = game.sim.map.zone.entries.first { it.value == ("hq" to 0) }.key; tapTile(pad0 % game.sim.w, pad0 / game.sim.w); turn(); frames(2)
@@ -295,6 +326,12 @@ fun main(args: Array<String>) {
     game.execute(); frames(330); check(game.sim.s.turn == 2 && game.sim.s.ents.any { it.t == "factory" && it.o == 0 } && game.hud.handTo == "Ann") { "the turn did not run with both plans: turn ${game.sim.s.turn}, ${game.hud.handTo}" }
     lose(0); game.takeOver(); game.execute(); frames(1); game.takeOver(); game.execute(); frames(330); check(game.hud.result == "Player 2 won") { "who won on one device: '${game.hud.result}'" }; shot("29-one-device-result"); game.leaveNet()
     planning()
+    // allies see each other's new vehicles and where they are off to
+    game.hostRoom("lan", "Ann"); frames(5); val aid = Net.newId(); val ally = Session(LanGuest("127.0.0.1", aid), aid, "Ben"); fun pair(n: Int) = repeat(n) { ally.pump(); frames(1); Thread.sleep(4) }
+    pair(150); game.net { it.setMap("keep"); it.seat(2, "ai", "easy"); it.seat(3, "ai", "easy"); it.teams(true) }; pair(20); ally.ready(true); pair(20); game.net { it.start() }; pair(30); check(game.hud.net!!.phase == "play" && game.hud.allies) { "two players on one side are not allies: ${game.hud.net}" }; game.attract = false
+    val base = game.sim.s.ents.first { it.o == 1 && it.t == "hq" }; val pad1 = game.sim.map.zone.entries.first { it.value == ("hq" to 1) }.key; val theirs = game.sim.spawn("factory", 1, pad1 % game.sim.w, pad1 / game.sim.w); game.sim.occupancy(); game.sim.refresh()
+    val off = Hex.disc(theirs.x, theirs.y, 4).first { p -> game.sim.inside(p[0], p[1]) && Hex.dist(p[0], p[1], theirs.x, theirs.y) == 4 && game.sim.walk(game.sim.key(p[0], p[1]), false) }
+    ally.talk("plan", Wire.orders(Orders(units = mapOf(theirs.id to UnitOrder(make = "tank", first = UnitOrder(p = listOf(off))))))); pair(30); game.lookAt(game.sim.posX(base).toFloat(), game.sim.posY(base).toFloat()); frames(90); shot("41-ally-plans"); ally.close(); game.leaveNet()
     // a space station has stars under it, and on High everything that shines glows
     game.newMatch("keep", "easy"); frames(20); game.zoom(1.7f); frames(60); shot("30-station")
     println("fire at a tile, the box, moving a stop, one device for two and the rest: ok")

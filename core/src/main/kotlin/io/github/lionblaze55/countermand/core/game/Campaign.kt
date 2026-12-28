@@ -39,7 +39,7 @@ object Campaign {
             steps = listOf(
                 Step("This is your Headquarters. Lose it and you lose the battle. Tap Build, pick the Vehicle Factory, then tap one of the lit pads beside the Headquarters.") { it.mine("factory") > 0 || "factory" in it.planned },
                 Step("Nothing happens until the turn runs. Tap Execute turn: both sides then carry out their orders at the same time, for five seconds.") { it.mine("factory") > 0 },
-                Step("Tap your factory, tap Vehicles and pick the Walker Tank. A factory builds one vehicle a turn. Then execute the turn.") { it.mine("tank") > 0 },
+                Step("Tap your factory, tap Vehicles and pick the Walker Tank. A factory builds one vehicle a turn. It shows beside the factory, where it will appear. Then execute the turn.") { it.mine("tank") > 0 },
                 Step("There is a power station east of here. Drag to move the view, pinch to zoom, twist with two fingers to turn it. Tap your tank, then a tile next to the station, and execute the turn.") { s -> s.stations() > 0 || s.sim.s.ents.any { e -> e.o == s.me && e.t == "tank" && s.sim.s.nodes.any { n -> Hex.dist(e.x, e.y, n.x, n.y) <= 1 } } },
                 Step("A vehicle that stands next to a station for two seconds of action takes it. Units keep their orders from turn to turn, so just execute turns until the station is yours.") { it.stations() > 0 },
                 Step("The station adds 100 energy every turn, and its pads are now yours. Tap Build and put a Laser Cannon on a pad by the station, and order a second tank from the factory. Then execute the turn.") { it.mine("laser") > 0 && it.mine("tank") >= 2 },

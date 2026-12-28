@@ -267,9 +267,11 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         return floatArrayOf(((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w + 1) * vw / 2, (1 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w) * vh / 2, (vp[2] * x + vp[6] * y + vp[10] * z + vp[14]) / w)
     }
     /** Screen position and pick radius of a unit, or null if it isn't drawn. */
-    fun screen(id: Int): FloatArray? {
-        val v = views[id] ?: return null; val e = sim.byId[id] ?: return null; val t = Data.T.getValue(e.t)
-        val h = if (e.t == "hq") 0.9f else if (t.arm) 1.2f else 0.4f; val p = project(v.x, v.y + h, v.z); val k = vh / (2 * tan(fov * PIf / 360) * rig.dist)
+    fun screen(id: Int): FloatArray? { val v = views[id] ?: return null; return spot((sim.byId[id] ?: return null).t, v.x, v.y, v.z) }
+    /** The same for a unit that is only planned, standing on its tile. */
+    fun screen(kind: String, x: Int, y: Int) = spot(kind, wx(Hex.planeX(x, y)), when (kind) { "striker" -> 2.5f; "drone" -> 2.1f; "hover" -> 0.55f; else -> 0f }, wx(Hex.planeY(y)))
+    private fun spot(kind: String, x: Float, y: Float, z: Float): FloatArray { val t = Data.T.getValue(kind)
+        val h = if (kind == "hq") 0.9f else if (t.arm) 1.2f else 0.4f; val p = project(x, y + h, z); val k = vh / (2 * tan(fov * PIf / 360) * rig.dist)
         return floatArrayOf(p[0], p[1], k * (if (t.cls == "s") 1.15f else if (t.arm) 1.2f else 0.95f))
     }
 

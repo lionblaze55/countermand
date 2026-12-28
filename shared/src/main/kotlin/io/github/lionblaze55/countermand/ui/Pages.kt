@@ -74,7 +74,7 @@ import java.util.Date
     listOf(
         "The turn" to "Everyone plans at the same time. When you press Execute turn, every side's orders play out together for a few seconds and nobody can change anything. Then you plan again. Destroy every other headquarters to win.",
         "Energy" to "Your headquarters makes energy every turn and each power station you hold adds more. Keep a vehicle next to a station for two seconds of action to take it.",
-        "Building" to "Tap Build, pick a structure, then tap one of the marked pads around your headquarters or a station you hold. Tap a factory to order a vehicle; it builds one a turn. Drag from the factory to where its vehicles should go.",
+        "Building" to "Tap Build, pick a structure, then tap one of the marked pads around your headquarters or a station you hold. Tap a factory to order a vehicle; it builds one a turn. The new vehicle shows beside it: tap where it should go, or an enemy, and it sets off as soon as it is built. Drag from the factory to give all its vehicles a place to go.",
         "Orders" to "Tap a unit, then a tile to send it there or an enemy to attack it. Or drag from the unit. The full part of its line is how far it gets this turn. It carries on next turn until it is there; the square button on its card stops it.",
         "Several units" to "Tap a vehicle twice for all of its kind, Army for all that can fight, or the dashed box to draw round some. Save them as group 1, 2 or 3 on their card.",
         "Upgrades and specials" to "Select a unit and tap Upgrade. With several of a kind picked it is for all of them. Special switches on its ability for the turn; a drone's is an orbital strike, which you aim at a tile.",

@@ -56,8 +56,8 @@ class Fire(val x: Int, val y: Int, var o: Int, var h: Int, var t: Int)
 /** Something that happened in a step, for graphics and sound. */
 class Ev(val k: String, val id: Int = 0, val x: Double = 0.0, val y: Double = 0.0, val tx: Int = 0, val ty: Int = 0, val o: Int = -1, val w: String = "", val tg: Int = 0)
 
-/** What one unit is told to do this turn. Anything left null stays as it was. */
-class UnitOrder(val p: List<IntArray>? = null, val t: Int? = null, val g: IntArray? = null, val special: Boolean = false, val strike: IntArray? = null, val make: String? = null)
+/** What one unit is told to do this turn. Anything left null stays as it was. A factory that is told to [make] a vehicle can hand it its [first] orders, which it follows from the moment it appears; without them it goes where the factory sends everything. */
+class UnitOrder(val p: List<IntArray>? = null, val t: Int? = null, val g: IntArray? = null, val special: Boolean = false, val strike: IntArray? = null, val make: String? = null, val first: UnitOrder? = null)
 
 /** One player's orders for a turn. */
 class Orders(val ups: List<Pair<Int, String>> = emptyList(), val builds: List<Triple<String, Int, Int>> = emptyList(), val units: Map<Int, UnitOrder> = emptyMap(), val quit: Boolean = false)

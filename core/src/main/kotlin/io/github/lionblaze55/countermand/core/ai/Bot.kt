@@ -50,7 +50,7 @@ class Bot(private val rnd: Random = Random.Default) {
         val lv = LEVEL[diff] ?: LEVEL.getValue("normal")
         val s = sim.s; val me = s.players[pid]; val team = me.team
         val ups = ArrayList<Pair<Int, String>>(); val builds = ArrayList<Triple<String, Int, Int>>(); val drafts = HashMap<Int, Draft>()
-        fun done() = Orders(ups, builds, drafts.mapValues { (_, d) -> UnitOrder(d.p, d.t, null, d.special, d.strike, d.make) })
+        fun done() = Orders(ups, builds, drafts.mapValues { (_, d) -> UnitOrder(d.p, d.t, null, d.special, d.strike, d.make, if (d.make != null) UnitOrder() else null) })
         val hq = s.ents.firstOrNull { it.o == pid && it.t == "hq" }
         if (hq == null || !me.alive) return done()
         fun type(e: Ent) = Data.T.getValue(e.t)

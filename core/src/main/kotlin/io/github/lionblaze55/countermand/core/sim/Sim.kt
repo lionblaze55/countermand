@@ -148,20 +148,26 @@ class Sim(val s: State) {
     fun orbitalCost(e: Ent) = Data.ORBITAL.cost - if ("link" in e.up) 100 else 0
     fun specialReady(e: Ent, extra: List<String> = emptyList()): Boolean { val sp = Data.SPECIALS[e.t] ?: return false; if (sp.id == "orbital" && !s.cfg.rules.orbital) return false; return e.sc <= 0 && (sp.need == null || sp.need in e.up || sp.need in extra) }
 
-    /** Free tile next to a factory, closest to where its vehicles are meant to go. */
-    fun exit(f: Ent, kind: String, rally: IntArray?): IntArray? {
+    /**
+     * Where a factory's next vehicle appears: on the side it is going to, whether by its [first] orders or the factory's own [path]. With first orders, even empty ones,
+     * it takes a tile with nothing on it or over it if there is one, so that it is never hidden. Battles from before there were any have none, and play out as they did.
+     */
+    fun arrival(f: Ent, kind: String, first: UnitOrder?, path: List<IntArray>, taken: Set<Int> = emptySet()): IntArray? =
+        exit(f, kind, first?.p?.firstOrNull() ?: first?.t?.let { byId[it] }?.let { intArrayOf(it.x, it.y) } ?: first?.g ?: path.firstOrNull(), taken, first != null)
+    /** Free tile next to a factory, closest to where its vehicles are meant to go. [taken]: tiles that something else planned will stand on. */
+    fun exit(f: Ent, kind: String, rally: IntArray?, taken: Set<Int> = emptySet(), clear: Boolean = false): IntArray? {
         val fly = Data.T.getValue(kind).cls == "a"; val g = if (fly) air else gnd
         val to = rally ?: enemyHq(f.o) ?: intArrayOf(f.x, f.y)
         var best: IntArray? = null; var bs = 1_000_000_000
         for (p in Hex.disc(f.x, f.y, 2)) {
             if (!inside(p[0], p[1])) continue
-            val k = key(p[0], p[1]); if (g[k] != 0 || !walk(k, fly) || (t[k] == Tile.WATER && !fly)) continue
+            val k = key(p[0], p[1]); if (k in taken || g[k] != 0 || (clear && (gnd[k] != 0 || air[k] != 0)) || !walk(k, fly) || (t[k] == Tile.WATER && !fly)) continue
             // an aircraft does not come out over a building or a power station, its own factory least of all: it would sit on the roof, hard to see and hard to pick
             if (fly) { val o = gnd[k]; if (o < 0 || (o > 0 && byId[o]?.let { Data.T.getValue(it.t).cls == "s" } == true)) continue }
             val sc = dist(p[0], p[1], f.x, f.y) * 100 + (if (t[k] == Tile.PAD) 30 else 0) + dist(p[0], p[1], to[0], to[1])
             if (sc < bs) { bs = sc; best = p }
         }
-        return best
+        return best ?: if (clear) exit(f, kind, rally, taken) else null
     }
     fun enemyHq(pid: Int): IntArray? {
         var b: IntArray? = null; var d = 1_000_000_000
@@ -199,17 +205,22 @@ class Sim(val s: State) {
             }
             for (id in o.units.keys.sorted()) {
                 val e = byId[id] ?: continue; val u = o.units.getValue(id); if (e.o != pid) continue
-                if (u.p != null) { e.path = ArrayList(u.p.take(24).filter { inside(it[0], it[1]) }.map { intArrayOf(it[0], it[1]) }); e.rt = ArrayList(); e.wt = 0; e.tgt = 0; e.g = null }
-                if (u.t != null) { e.tgt = u.t; e.g = null; e.rt = ArrayList(); if (u.p == null) e.path = ArrayList() }
-                if (u.g != null && inside(u.g[0], u.g[1])) { e.g = intArrayOf(u.g[0], u.g[1]); e.tgt = 0; e.path = ArrayList(); e.rt = ArrayList() }
+                tell(e, u)
                 if ((u.special || u.strike != null) && specialReady(e)) startSpecial(e, u.strike, p)
                 if (u.make != null && u.make in Data.VEHICLES && whyNot(pid, e, u.make) == "" && p.energy >= Data.T.getValue(u.make).cost) {
-                    val to = exit(e, u.make, e.path.firstOrNull())
-                    if (to != null) { p.energy -= Data.T.getValue(u.make).cost; p.built++; val v = spawn(u.make, pid, to[0], to[1]); v.path = ArrayList(e.path.map { it.copyOf() }); ev.add(Ev("build", v.id)) }
+                    val to = arrival(e, u.make, u.first, e.path)
+                    if (to != null) { p.energy -= Data.T.getValue(u.make).cost; p.built++; val v = spawn(u.make, pid, to[0], to[1]); v.path = ArrayList(e.path.map { it.copyOf() }); u.first?.let { tell(v, it) }; ev.add(Ev("build", v.id)) }
                 }
             }
         }
         occupancy(); updateVision()
+    }
+
+    /** Where a unit goes, what it attacks or follows, or the tile it fires at. */
+    private fun tell(e: Ent, u: UnitOrder) {
+        if (u.p != null) { e.path = ArrayList(u.p.take(24).filter { inside(it[0], it[1]) }.map { intArrayOf(it[0], it[1]) }); e.rt = ArrayList(); e.wt = 0; e.tgt = 0; e.g = null }
+        if (u.t != null) { e.tgt = u.t; e.g = null; e.rt = ArrayList(); if (u.p == null) e.path = ArrayList() }
+        if (u.g != null && inside(u.g[0], u.g[1])) { e.g = intArrayOf(u.g[0], u.g[1]); e.tgt = 0; e.path = ArrayList(); e.rt = ArrayList() }
     }
 
     private fun startSpecial(e: Ent, strike: IntArray?, p: Player) {

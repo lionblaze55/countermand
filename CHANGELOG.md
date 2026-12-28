@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.3.0
+
+New vehicles
+- **Send a vehicle off in the turn it is built.** Order one and a see-through copy shows where it will appear, already
+  selected. Tap a tile, an enemy or a friend, or drag, as with any other vehicle.
+- Drag from a factory to give all its vehicles a place to go, as before. Orders of its own come first.
+- A new vehicle without anything to do counts under "without orders".
+- **Take back** on its card cancels it.
+- New vehicles no longer appear on top of another unit.
+- Allies see each other's new vehicles while planning.
+
+Fixed
+- After **Continue**, units and buildings from before could be seen but not selected.
+
+Battles saved in 3.2 can be continued. For multiplayer everyone needs 3.3.
+
 ## 3.2.2
 
 Fixed
