@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.4.0
+
+Multiplayer
+- **Two devices could end up with different battles**, which showed as different energy, units and stations. A unit
+  hidden in trees or by a stealth field could be seen on one device and not on the other. Fixed.
+- Should devices ever disagree again, the battle is worked out again on all of them and the turn is planned once more.
+- While you wait for the others, your energy shows what is left after your plan.
+
+Power stations
+- **A station can no longer be taken from under its defenders.** First destroy the structures on its pads and drive
+  off its holder's vehicles within two tiles.
+- Twin Fords: the two pads on the river banks moved, so nobody can build within reach of the station across the water.
+  Three pads on Drydock Nine and Slag Fields now belong to the nearer side.
+
+Maps
+- **A huge map**, Far Country: 61 by 41 tiles for up to four sides.
+- **A huge size in the editor**, 61 by 41 tiles, next to small, medium and large.
+- **Units in the editor**: put any vehicle or structure on a map for any side, to be there when the battle starts.
+- The view zooms out far enough to see all of a huge map, and only what is in view is drawn.
+
+- Rows of maps have an arrow at the end when there are more to the side.
+- The overview map is always there on a huge map, and drawing it takes much less work.
+
+Bots
+- A bot with more energy than it can spend builds a bigger army, and builds factories near the front.
+
+Also fixed
+- If the game was closed at the very moment it saved a turn, turns played after that could be lost from the saved battle.
+- Stripes in the land along the right edge of some maps.
+- On some phones the system's bars stayed on screen after the keyboard or a file chooser had been open.
+
+Battles saved in 3.2 and 3.3 can be continued, and keep the rules and maps they began with. For multiplayer everyone needs 3.4.
+
 ## 3.3.0
 
 New vehicles

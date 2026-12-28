@@ -20,6 +20,10 @@ You start with 500 energy and your headquarters makes 100 a turn. Every power st
 100 a turn. To take a station, keep a vehicle next to it for two seconds of action. An enemy vehicle
 next to it as well stops the clock. The ring around a station fills as it is being taken.
 
+A station that someone holds can only be taken once its defenders are gone: every structure on its pads has to
+be destroyed, and none of its holder's vehicles may be within two tiles of it. A station nobody holds goes to
+whoever gets there.
+
 The yellow number at the top right is what you have left after everything planned this turn.
 
 ## Building
@@ -109,6 +113,7 @@ everyone.
 - **Always show health bars**: over every unit, not only damaged or selected ones.
 - **Overview map in a corner**: the whole map at the bottom left with everything you can see marked on it, stations in
   the colour of whoever holds them, and an outline of what the screen shows. Tap it, or drag on it, to move the view.
+  On a huge map it is always there.
 - **Swap sides for the left hand**: mirrors the battle screen, so that Execute and the unit's card are on the left.
 - **Shake the view on explosions** and, on phones, **Vibrate on orders**.
 - **Full screen**, on Linux.
@@ -181,6 +186,8 @@ each of the others. On the **Players** tab you can change that: a bot of any lev
 base, the colours, and with more than two bases the teams. Bots come in four levels. Easy and Normal
 earn less energy than you do, Hard earns the same, and Insane earns more.
 
+There are eight maps. The last, Far Country, is the huge one: 61 by 41 tiles for up to four sides. Battles on it take longer.
+
 ## Campaign
 
 Seven missions, opened one after another. **First orders** teaches the game: a panel on the left says what to
@@ -246,7 +253,7 @@ game at any time.
 
 ## Map editor
 
-**Map editor** on the main menu. Start a new map (three sizes, five landscapes), a copy of a built-in one, or
+**Map editor** on the main menu. Start a new map (four sizes, from 15 by 11 tiles to 61 by 41, and five landscapes), a copy of a built-in one, or
 open one of your own.
 
 - **Map:** at the top changes the landscape of the whole map. **Paint**, at the bottom left, changes what a tile looks like without changing what it is: paint a patch of
@@ -261,6 +268,11 @@ open one of your own.
 - **Base** places a headquarters (two to six). **Station** places a power station. Both get building pads on
   the open tiles around them. **Pad** adds a loose one.
 - **Gate** places one end of a teleporter; the next Gate tap places its other end.
+- **Units** puts vehicles and structures on the map that are there when the battle starts, to build a scenario. Pick a
+  side at the bottom left (the letter and colour of its base), pick a unit, then tap or drag over tiles. **Remove**
+  takes units off, **Look** moves the view, and **Tiles** goes back to painting the map. Structures can stand on any
+  clear ground, not only on pads. A station with structures on its pads belongs to their side from the start. A side
+  that nobody plays brings no units. A map can have 90 of them.
 - **Off map** removes a tile from the map, for maps that are not rectangles.
 - **Mirror** paints the opposite side of the map at the same time, which keeps a map fair for both sides.
 - The line at the bottom says what still stops the map from being playable. **Try it** starts a battle

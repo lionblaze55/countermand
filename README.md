@@ -25,13 +25,13 @@ Downloads and a guide are on the [website](https://lionblaze55.github.io/counter
 ## Features
 
 - Plan, then watch: everyone gives orders at the same time, and a short action phase resolves them together.
-- Hex maps with power stations to capture and concrete pads to build on.
+- Eight hex maps, up to 61 by 41 tiles, with power stations to capture and concrete pads to build on.
 - Six structures and seven vehicles with upgrades. Vehicles come from factories.
 - A campaign of seven missions. The first one teaches the game step by step.
 - Multiplayer for two to six players, in teams or every base for itself: by room code over the internet, on the local network, or passing one device round. Bots fill empty bases.
 - Every battle is saved after each turn. Go on with it later, with bots or with friends; any player can open a shared battle again.
 - Watch the last turn again, faster or slower.
-- A map editor made for touch, with your maps playable against bots and in multiplayer.
+- A map editor made for touch, for maps and for scenarios with units already on them, with your maps playable against bots and in multiplayer.
 - Groups of vehicles and paths with several stops.
 
 ## Building
