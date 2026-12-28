@@ -140,7 +140,7 @@ class NetTest {
         assertTrue("the guest could not rejoin the host that came back: ${g.s.phase} '${g.s.note}'", until(8000, listOf(host2, g)) { g.sim != null })
         assertEquals(host2.sim!!.hash(), g.sim!!.hash())
         // a battle that was opened again waits for everyone without end, until somebody says to go on without them
-        var stop = now() + 4000; val stood = host2.turns; while (now() < stop) { host2.act(); g.act(); Thread.sleep(2) }; assertEquals("it did not wait for the player who is not back", stood, host2.turns); assertEquals(listOf("Guest 1"), g.s.missing())
+        val stop = now() + 4000; val stood = host2.turns; while (now() < stop) { host2.act(); g.act(); Thread.sleep(2) }; assertEquals("it did not wait for the player who is not back", stood, host2.turns); assertEquals(listOf("Guest 1"), g.s.missing())
         g.s.playOn(); play(listOf(host2, g), 3); agree(listOf(host2, g))
         // everyone stops for now. Another day somebody who was only a guest is there first: they open it from their own copy
         val seed = 0L + (kept["cfg"] as kotlinx.serialization.json.JsonObject)["seed"].toString().toLong(); g.s.close(); assertTrue(until(5000, listOf(host2)) { host2.s.notice?.by == "Guest 0" }); host2.s.close()

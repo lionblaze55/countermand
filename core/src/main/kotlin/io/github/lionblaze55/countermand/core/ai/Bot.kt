@@ -124,7 +124,7 @@ class Bot(private val rnd: Random = Random.Default) {
             for (p in picks.sortedBy { it.v }) {
                 val e = p.e; val n = p.g.n; val th = p.g.th; val f = force[n] ?: 0.0
                 if (e.id in busy || (f > 0 && f > th * 1.2) || (type(e).arm && th < 100 && s.turn > 8)) continue
-                val tg = if (th > 0) armed.filter { d(it, n) <= 4 && sim.canHit(sim.stats(e).w!!, it) }.minByOrNull { d(it, e) } else null
+                val tg = (if (th > 0) armed.filter { d(it, n) <= 4 && sim.canHit(sim.stats(e).w!!, it) }.minByOrNull { d(it, e) } else null)
                     // what stands on its pads has to go before it can be taken
                     ?: foes.filter { q -> type(q).cls == "s" && q.t != "hq" && sim.map.zone[sim.key(q.x, q.y)].let { it != null && it.first == "node" && s.nodes[it.second] === n } && sim.canHit(sim.stats(e).w!!, q) }.minByOrNull { d(it, e) }
                 if (tg != null && d(e, n) < 6) hit(e, tg)

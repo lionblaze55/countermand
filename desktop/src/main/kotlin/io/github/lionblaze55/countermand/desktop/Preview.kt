@@ -109,7 +109,7 @@ fun main(args: Array<String>) {
     fun planning() {
         // a unit still under way from the turn before is stopped, and stays where it is
         game.newMatch("fords", "easy"); frames(40); fun open(near: Ent, d: IntRange, seen: Boolean = true) = (0 until game.sim.w * game.sim.h).map { it % game.sim.w to it / game.sim.w }.filter { (x, y) -> game.sim.tile(x, y) == Tile.OPEN && Hex.dist(x, y, near.x, near.y) in d && game.sim.s.ents.none { it.x == x && it.y == y } && (!seen || at(x, y).let { it[0] in 220f..w - 700f && it[1] in 200f..h - 200f }) }.sortedBy { (x, y) -> Hex.dist(x, y, near.x, near.y) }
-        val hq2 = game.sim.s.ents.first { it.o == 0 && it.t == "hq" }; val o1 = open(hq2, 2..5); val u1 = game.sim.spawn("tank", 0, o1[0].first, o1[0].second); val u2 = game.sim.spawn("tank", 0, o1[1].first, o1[1].second); game.sim.occupancy(); game.sim.refresh(); frames(90)
+        val hq2 = game.sim.s.ents.first { it.o == 0 && it.t == "hq" }; val o1 = open(hq2, 2..5); val u1 = game.sim.spawn("tank", 0, o1[0].first, o1[0].second); game.sim.spawn("tank", 0, o1[1].first, o1[1].second); game.sim.occupancy(); game.sim.refresh(); frames(90)
         val away = open(u1, 9..30, false).last(); tapUnit(u1.id); game.sim.byId[u1.id]!!.path = arrayListOf(intArrayOf(away.first, away.second)); frames(2); check(game.hud.hasOrder) { "a unit under way from an earlier turn has nothing to stop" }; shot("31-route")
         game.stop(); frames(1); check(!game.hud.hasOrder) { "Stop did not take" }; val stood = u1.x to u1.y; turn(); check(game.sim.byId[u1.id]!!.let { it.x to it.y } == stood) { "the stopped unit went on" }
         // both tanks upgraded with one tap, and taken back with another
