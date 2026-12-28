@@ -1,5 +1,5 @@
 /*
- * Everything on screen that is not the board, laid out like the browser version's HUD: turn and sides top
+ * Everything on screen that is not the board: turn and sides top
  * left, energy, clock and menu top right, Build, Upgrade and Special bottom middle, undo and Execute bottom
  * right, the selected unit's card above them, and the list a button opens down the right-hand side.
  * Every control is at least 46dp and sits clear of the screen's rounded corners and cutouts.
@@ -46,6 +46,18 @@ import io.github.lionblaze55.countermand.core.net.Session
 import io.github.lionblaze55.countermand.core.sim.Rules
 
 /** What the screens need from the device they run on. */
+/**
+ * The small pictures of units, which the game draws as pixels, kept as pictures the buttons can show. There is
+ * one set for each colour. [make] turns pixels into a picture the way this kind of device does it.
+ */
+class Portraits(private val make: (IntArray) -> ImageBitmap) {
+    private val kept = HashMap<String, ImageBitmap>()
+    fun of(game: GameScreen?, kind: String): ImageBitmap? {
+        val key = "$kind ${game?.hud?.color}"
+        return kept[key] ?: game?.portraits?.get(kind)?.let(make)?.also { kept[key] = it }
+    }
+}
+
 interface Host {
     val version: String
     val font: FontFamily

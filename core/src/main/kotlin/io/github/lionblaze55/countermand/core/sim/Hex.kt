@@ -29,7 +29,7 @@ object Hex {
         return max(abs(q), max(abs(r), abs(q + r)))
     }
 
-    /** Rounds half up, the way the reference rules do. */
+    /** Rounds half up. The rules count on exactly this rounding, so that every device gets the same number. */
     fun round(v: Double): Int = floor(v + 0.5).toInt()
 
     private fun roundHex(q: Double, r: Double): IntArray {

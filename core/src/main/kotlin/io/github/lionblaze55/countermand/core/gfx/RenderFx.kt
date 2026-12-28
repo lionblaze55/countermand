@@ -1,6 +1,5 @@
 /*
  * Effects: shots in the air, beams, explosions, smoke, wreckage, and the health bars over units.
- * A port of the effects in reference/web/src/render.js.
  */
 package io.github.lionblaze55.countermand.core.gfx
 

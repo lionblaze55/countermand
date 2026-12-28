@@ -104,20 +104,19 @@ class GpuMesh(private val gl: Gl, val layout: List<Pair<Int, Int>>, data: FloatA
     fun delete() { gl.deleteVertexArray(vao); gl.deleteBuffer(vbo); if (ibo != 0) gl.deleteBuffer(ibo) }
 }
 
-/** Texture helpers. */
-object Tex {
-    /** A 2D texture from RGBA bytes (or single-channel R8 when [channels] is 1). */
-    fun create(gl: Gl, w: Int, h: Int, data: ByteBuffer, channels: Int = 4, linear: Boolean = true, repeat: Boolean = false, mipmaps: Boolean = false): Int {
-        val t = gl.genTexture()
-        gl.bindTexture(Gl.TEXTURE_2D, t)
-        if (channels == 1) gl.texImage2D(Gl.TEXTURE_2D, 0, Gl.R8, w, h, Gl.RED, Gl.UNSIGNED_BYTE, data)
-        else gl.texImage2D(Gl.TEXTURE_2D, 0, Gl.RGBA8, w, h, Gl.RGBA, Gl.UNSIGNED_BYTE, data)
-        gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, if (mipmaps) Gl.LINEAR_MIPMAP_LINEAR else if (linear) Gl.LINEAR else Gl.NEAREST)
-        gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, if (linear) Gl.LINEAR else Gl.NEAREST)
-        val wrap = if (repeat) Gl.REPEAT else Gl.CLAMP_TO_EDGE
-        gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, wrap)
-        if (mipmaps) gl.generateMipmap(Gl.TEXTURE_2D)
-        return t
-    }
+/**
+ * A texture [w] by [h] holding [format] (handed over as [layout] and [type]), empty or filled from [pixels]. It is
+ * read smoothly between its pixels or, with [smooth] off, pixel by pixel, and never repeats past its edges.
+ * [id] is a texture to fill again instead of making one. It is left bound.
+ */
+fun Gl.texture(w: Int, h: Int, format: Int, layout: Int, type: Int, smooth: Boolean, pixels: java.nio.Buffer? = null, id: Int = 0): Int {
+    val t = if (id != 0) id else genTexture()
+    val f = if (smooth) Gl.LINEAR else Gl.NEAREST
+    bindTexture(Gl.TEXTURE_2D, t)
+    texImage2D(Gl.TEXTURE_2D, 0, format, w, h, layout, type, pixels)
+    texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, f)
+    texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, f)
+    texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, Gl.CLAMP_TO_EDGE)
+    texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE)
+    return t
 }
-

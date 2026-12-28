@@ -70,4 +70,4 @@ Controls
 - The Plasmoid's and Incendiary Launcher's exact behaviour beyond their names and that the launcher's cluster sets units and tiles on fire.
 - The optional "buildings weaken after turn 25" rule is mine and off by default.
 
-In `reference/web/src/data.js` every number that comes from the notes is marked `(o)`.
+The browser version the game began as marked every number that comes from the notes with `(o)`. It is in the repository's history: `reference/web/src/data.js` at the tag `v3.5.0`.

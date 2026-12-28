@@ -184,7 +184,6 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     fun team(i: Int) { val s = slots.getOrNull(i) ?: return; if (!host || phase != "lobby") return; s.team = (s.team + 1) % slots.size; unready(); changed() }
     /** Sets the teams: the ones the "map" was made for, "each" base for itself, or two teams by where the bases are, of bases "near" each other or as "far" apart as can be. */
     fun teams(how: String) { if (!host || phase != "lobby") return; if (how == "map") { scenario(sidesOf(map)); unready(); changed(); return }; val t = split(how); slots.forEachIndexed { i, s -> s.team = t[i] }; unready(); changed() }
-    fun teams(two: Boolean) = teams(if (two) "near" else "each")
     /** Which of those the teams are set to now, or "" for teams of the host's own making. */
     var teamSet = ""; private set
     private fun teamsNow(): String { val on = slots.indices.filter { slots[it].kind != "closed" }
@@ -336,10 +335,10 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
                 slots.clear(); for (e in m["slots"]!!.jsonArray.take(6)) { val s = e.jsonObject; slots.add(Slot(s["k"]!!.jsonPrimitive.content, s["id"]!!.jsonPrimitive.content, s["n"]!!.jsonPrimitive.content.take(16), s["t"]!!.jsonPrimitive.int, s["l"]!!.jsonPrimitive.content, (s["r"] as? JsonPrimitive)?.int == 1, ((s["c"] as? JsonPrimitive)?.int ?: 0).coerceIn(0, Data.COLORS.size - 1))) }
                 teamSet = runCatching { teamsNow() }.getOrDefault(""); greeted = slots.any { it.id == myId } }   // a lobby without this player in it is not an answer to their hello: keep asking
             "full" -> { note = (m["x"] as? JsonPrimitive)?.content ?: "That room is full."; mismatch = m["v"] != null; phase = "closed" }
-            "resume" -> { if (phase == "closed") return; useMap(m); val c = Wire.cfg(m["cfg"]!!.jsonObject, map); ids = m["ids"]!!.jsonArray.map { it.jsonPrimitive.content }; cfg = c; me = ids.indexOf(myId); rules = c.rules
-                phase = "play"; locked = false; greeted = true; note = ""; redo = m["redo"] != null; epoch = (m["e"] as? JsonPrimitive)?.int ?: 0; onResume(c, me, m["turns"]!!.jsonArray.map { it.jsonObject }); redo = false
+            "resume" -> { if (phase == "closed") return; val c = seated(m)
+                greeted = true; note = ""; redo = m["redo"] != null; epoch = (m["e"] as? JsonPrimitive)?.int ?: 0; onResume(c, me, m["turns"]!!.jsonArray.map { it.jsonObject }); redo = false
                 room.send(null, buildJsonObject { put("k", "done"); put("t", turn()); put("e", epoch); put("h", hash()) }) }
-            "start" -> { useMap(m); val c = Wire.cfg(m["cfg"]!!.jsonObject, map); ids = m["ids"]!!.jsonArray.map { it.jsonPrimitive.content }; cfg = c; me = ids.indexOf(myId); rules = c.rules; phase = "play"; over = false; locked = false; onStart(c, me) }
+            "start" -> { val c = seated(m); over = false; onStart(c, me) }
             "turn" -> { if (phase != "play") return; val t = m["t"]!!.jsonPrimitive.int; if (t < turn()) return   // a turn this device already has, from before it rejoined
                 if (t != turn()) { note = "This device is out of step with the host."; return }
                 onTurn(Wire.bundle(m["b"]!!.jsonObject)) }
@@ -352,6 +351,14 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         }
     }
     /** A map the host made comes along as text; everything else is known by its id. */
+    /** The host says a battle is on, new or picked up again: who sits where, on which map and by which rules. */
+    private fun seated(m: JsonObject): Cfg {
+        useMap(m)
+        val c = Wire.cfg(m["cfg"]!!.jsonObject, map)
+        ids = m["ids"]!!.jsonArray.map { it.jsonPrimitive.content }
+        cfg = c; me = ids.indexOf(myId); rules = c.rules; phase = "play"; locked = false
+        return c
+    }
     private fun useMap(m: JsonObject) { val text = (m["mt"] as? JsonPrimitive)?.content
         map = if (text != null) { val own = MapText.read("u_net", text) ?: error("bad map"); Data.register(own); own.id } else (m["map"] ?: m["cfg"]!!.jsonObject["map"])!!.jsonPrimitive.content.also { check(Data.known(it)) } }
 

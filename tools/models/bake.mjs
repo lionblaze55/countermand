@@ -1,24 +1,19 @@
 // Bakes the models into the file the game loads (core/src/main/resources/countermand/models.bin.gz).
 //
-//   cd reference/web && npm install        (once: three.js)
-//   node tools/models/bake.mjs             (from the repo root)
+//   cd tools/models && npm install && npm run bake
 //
-// The models are written as code in reference/web/src/models.js (units, structures) and world.js (scenery),
-// with three.js doing the maths. The game itself has no three.js, so this runs them once and stores the
-// triangles: for every mesh its name, then per corner the position (16-bit, 1/4096 of a unit), the normal and
-// the colour (8-bit each, colour as sRGB) and two flags (how much team colour, how much glow).
-import { writeFileSync, readFileSync, mkdtempSync } from 'node:fs';
+// The models are written as code in models.js (units, structures) and scenery.js (trees, stones, pads), with
+// three.js doing the maths. The game itself has no three.js, so this runs them once and stores the triangles:
+// for every mesh its name, then per corner the position (16-bit, 1/4096 of a unit), the normal and the colour
+// (8-bit each, colour as sRGB) and two flags (how much team colour, how much glow).
+//
+// To change how something looks: edit its model, bake, and look at it with
+//   ./gradlew :desktop:run --args="look"
+import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { pathToFileURL } from 'node:url';
-import { join, resolve } from 'node:path';
-
-const src = resolve('reference/web/src');
-const { PARTS } = await import(pathToFileURL(join(src, 'models.js')));
-// world.js keeps its scenery list to itself: load a copy that hands it out
-const tmp = join(src, '.bake-world.mjs');
-writeFileSync(tmp, readFileSync(join(src, 'world.js'), 'utf8') + '\nexport { PROPS };\n');
-const { PROPS, THEMES } = await import(pathToFileURL(tmp));
-(await import('node:fs')).unlinkSync(tmp);
+import { fileURLToPath } from 'node:url';
+import { PARTS } from './models.js';
+import { PROPS, THEMES } from './scenery.js';
 
 const meshes = [];
 for (const [k, f] of Object.entries(PARTS)) meshes.push([k, f().done()]);
@@ -38,5 +33,5 @@ for (const [name, g] of meshes) {
   chunks.push(b); tris += N / 3;
 }
 const raw = Buffer.concat(chunks), out = gzipSync(raw, { level: 9 });
-writeFileSync('core/src/main/resources/countermand/models.bin.gz', out);
+writeFileSync(fileURLToPath(new URL('../../core/src/main/resources/countermand/models.bin.gz', import.meta.url)), out);
 console.log(`${meshes.length} meshes, ${tris} triangles, ${raw.length} bytes, ${out.length} zipped`);

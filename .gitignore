@@ -9,10 +9,5 @@ _site/
 *.jks
 node_modules/
 __pycache__/
-reference/web/dist/
-reference/web/out/
-reference/web/release/
-reference/web/tests/shots/
-reference/web/android/build/
 /desktop/out/
 .lwjgl/

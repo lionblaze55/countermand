@@ -1,8 +1,7 @@
 /*
  * The look of everything around the board: flat and quiet, so the board stays the thing you look at.
  * Panels are one dark see-through colour with a hairline edge and slightly rounded corners; buttons are flat
- * blocks; the player's colour marks the things that act. The layout and the icons are the browser version's
- * (reference/web/src/index.html). Sizes are its CSS pixels, read as dp.
+ * blocks; the player's colour marks the things that act.
  */
 package io.github.lionblaze55.countermand.ui
 
@@ -96,7 +95,7 @@ val LocalProbe = staticCompositionLocalOf<MutableMap<Any, Pair<String, androidx.
 /** A flat dark panel. */
 fun Modifier.panel(shape: Shape = Look.shape, fill: Color = Look.Panel) = this.clip(shape).background(fill).border(1.dp, Look.Line, shape)
 
-/** The icons, drawn from the same outlines the browser version used (24 x 24, stroked unless [filled]). */
+/** The icons, as outlines on a 24 x 24 grid, stroked unless [filled]. */
 object Icons {
     /** A dashed box: pick units by drawing round them. */
     const val BOX = "M4 8V4h4M11 4h2M16 4h4v4M20 11v2M20 16v4h-4M13 20h-2M8 20H4v-4M4 13v-2"; const val CHAT = "M4 5h16v11h-9l-5 4v-4H4z"; const val MARK = "M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6M12 7.5a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 1 0 0-3.4"

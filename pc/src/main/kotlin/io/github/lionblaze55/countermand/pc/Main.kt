@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -32,41 +31,27 @@ import androidx.compose.ui.text.platform.Font
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.gl.LwjglGl
+import io.github.lionblaze55.countermand.desk.MainThread
+import io.github.lionblaze55.countermand.desk.portrait
 import io.github.lionblaze55.countermand.ui.GameUi
 import io.github.lionblaze55.countermand.ui.Host
 import io.github.lionblaze55.countermand.ui.Nav
+import io.github.lionblaze55.countermand.ui.Portraits
 import io.github.lionblaze55.countermand.ui.UpdateView
 import io.github.lionblaze55.countermand.ui.Volumes
-import kotlinx.coroutines.CoroutineDispatcher
 import org.lwjgl.glfw.GLFW.*
 import org.lwjgl.glfw.GLFWErrorCallback
 import org.lwjgl.opengles.GLES
 import org.lwjgl.opengles.GLES30
 import org.lwjgl.system.MemoryUtil.NULL
-import java.awt.AWTEvent
-import java.awt.ActiveEvent
-import java.awt.EventQueue
-import java.awt.Toolkit
 import java.awt.image.BufferedImage
 import java.io.File
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.prefs.Preferences
-import kotlin.coroutines.CoroutineContext
 import kotlin.math.pow
-
-/** Work for the main thread: the screens' effects, and anything another thread wants done here. */
-private object MainThread : CoroutineDispatcher() {
-    private val waiting = ConcurrentLinkedQueue<Runnable>()
-    override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
-    fun post(r: Runnable) { waiting += r }
-    fun runWaiting() { repeat(waiting.size) { waiting.poll()?.run() } }
-}
 
 fun main() {
     val win = openWindow()
-    // Java would do some of Compose's work on its own window-event thread; send it to the main loop instead
-    System.setProperty("java.awt.headless", "true")
-    Toolkit.getDefaultToolkit().systemEventQueue.push(object : EventQueue() { override fun postEvent(e: AWTEvent) { if (e is ActiveEvent) MainThread.post { e.dispatch() } } })
+    MainThread.takeOver()
 
     val prefs = Preferences.userRoot().node("countermand")
     var typed: ((Char) -> Unit)? = null   // the text box that is open, if any
@@ -78,14 +63,14 @@ fun main() {
     val version = System.getProperty("jpackage.app-version") ?: "from source"
     val updater = PcUpdater.home()?.let { PcUpdater(it, version, MainThread) { quitting = true } }
     val nav = Nav()
-    val pictures = HashMap<String, ImageBitmap>()
+    val portraits = Portraits(::portrait)
     val host = object : Host {
         override val version = version
         override val font = FontFamily(Font("fonts/Saira-Medium.ttf", FontWeight.Medium), Font("fonts/Saira-Bold.ttf", FontWeight.Bold))
         override val updates: UpdateView? = updater
         override fun game(f: (GameScreen) -> Unit) = f(game)
         override fun hud(): Hud? = game.hud
-        override fun picture(kind: String): ImageBitmap? = pictures["$kind ${game.hud.color}"] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures["$kind ${game.hud.color}"] = it } }
+        override fun picture(kind: String): ImageBitmap? = portraits.of(game, kind)
         override val volumes = object : Volumes {
             override var master by mutableFloatStateOf(prefs.getFloat("volMaster", 1f)); override var music by mutableFloatStateOf(prefs.getFloat("volMusic", 0.6f)); override var effects by mutableFloatStateOf(prefs.getFloat("volEffects", 0.8f))
             override fun changed() { prefs.putFloat("volMaster", master); prefs.putFloat("volMusic", music); prefs.putFloat("volEffects", effects); sound.effectsVolume = master * effects; sound.musicVolume = master * music }

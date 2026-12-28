@@ -19,6 +19,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.core.game.PORTRAIT_H
+import io.github.lionblaze55.countermand.core.game.PORTRAIT_W
 import io.github.lionblaze55.countermand.gl.AndroidGl
 import io.github.lionblaze55.countermand.gl.MsaaChooser
 import android.graphics.Bitmap
@@ -31,6 +33,7 @@ import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.ui.GameUi
 import io.github.lionblaze55.countermand.ui.Host
 import io.github.lionblaze55.countermand.ui.Nav
+import io.github.lionblaze55.countermand.ui.Portraits
 import io.github.lionblaze55.countermand.ui.UpdateView
 import io.github.lionblaze55.countermand.ui.Volumes
 import androidx.compose.runtime.getValue
@@ -66,9 +69,8 @@ class MainActivity : ComponentActivity(), Host {
     override val version: String get() = BuildConfig.VERSION_NAME
     override val font by lazy { FontFamily(Font("fonts/Saira-Medium.ttf", assets, FontWeight.Medium), Font("fonts/Saira-Bold.ttf", assets, FontWeight.Bold)) }
     override fun hud(): Hud? = game?.hud
-    private val pictures = HashMap<String, ImageBitmap>()
-    /** The game draws the small unit pictures; here they become something the buttons can show. */
-    override fun picture(kind: String): ImageBitmap? = pictures["$kind ${game?.hud?.color}"] ?: game?.portraits?.get(kind)?.let { Bitmap.createBitmap(it, 232, 192, Bitmap.Config.ARGB_8888).asImageBitmap().also { b -> pictures["$kind ${game?.hud?.color}"] = b } }
+    private val portraits = Portraits { Bitmap.createBitmap(it, PORTRAIT_W, PORTRAIT_H, Bitmap.Config.ARGB_8888).asImageBitmap() }
+    override fun picture(kind: String): ImageBitmap? = portraits.of(game, kind)
 
     override fun game(f: (GameScreen) -> Unit) { surface.queueEvent { game?.let(f) } }
 
@@ -105,7 +107,7 @@ class MainActivity : ComponentActivity(), Host {
         }
         wholeScreen()
         val density = resources.displayMetrics.density
-        // how sharp the game is drawn goes by the graphics level in Settings: 1.6 pixels to a dp on Medium, as the browser version did
+        // how sharp the game is drawn goes by the graphics level in Settings: 1.6 pixels to a dp on Medium
         scale = scaleFor(io.github.lionblaze55.countermand.core.game.Options.read(java.io.File(filesDir, "options.json"))?.quality ?: 1)
         updater = Updater(this)
         sfx = Sfx(this); music = MusicOut(this)

@@ -22,8 +22,8 @@ class BotMemory { var seen = 0.0; var push = false; var wait = 0 }
  * and stations are, and otherwise only what its team can see. It runs on one device and its orders are sent out like
  * anyone else's, so it may use ordinary random numbers.
  *
- * Ported from reference/web/src/ai.js. Because of the random numbers it cannot be checked turn by turn like the rules;
- * BotTest checks instead that matches finish and that the levels rank in the right order.
+ * Because of the random numbers it cannot be checked turn by turn like the rules; BotTest checks instead that
+ * matches finish and that the levels rank in the right order.
  */
 class Bot(private val rnd: Random = Random.Default) {
     companion object {

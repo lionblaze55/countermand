@@ -20,7 +20,6 @@ import io.github.lionblaze55.countermand.core.gfx.wx
 import io.github.lionblaze55.countermand.core.sim.Hex
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
@@ -29,23 +28,15 @@ import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.net.Release
 import io.github.lionblaze55.countermand.ui.GameUi
 import io.github.lionblaze55.countermand.ui.Host
+import io.github.lionblaze55.countermand.ui.Portraits
+import io.github.lionblaze55.countermand.desk.MainThread
+import io.github.lionblaze55.countermand.desk.portrait
 import io.github.lionblaze55.countermand.ui.UpdateView
-import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.EncodedImageFormat
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.util.concurrent.ConcurrentLinkedQueue
 import javax.imageio.ImageIO
-import kotlin.coroutines.CoroutineContext
-
-/** Runs the screens' effects on the thread that draws them. Left to itself Compose uses another one, and the two can lock up. */
-internal object OnThisThread : CoroutineDispatcher() {
-    private val waiting = ConcurrentLinkedQueue<Runnable>()
-    override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
-    fun post(r: Runnable) { waiting += r }
-    fun runWaiting() { repeat(waiting.size) { waiting.poll()?.run() } }
-}
 
 /** An updater that only pretends, for the pictures. */
 private class FakeUpdates(override var release: Release? = null) : UpdateView {
@@ -54,9 +45,7 @@ private class FakeUpdates(override var release: Release? = null) : UpdateView {
 }
 
 fun main(args: Array<String>) {
-    // Java would do some of Compose's work on its own window-event thread, in a race with this one; do it all here, as the game itself does on Linux
-    System.setProperty("java.awt.headless", "true")
-    java.awt.Toolkit.getDefaultToolkit().systemEventQueue.push(object : java.awt.EventQueue() { override fun postEvent(e: java.awt.AWTEvent) { if (e is java.awt.ActiveEvent) OnThisThread.post { e.dispatch() } } })
+    MainThread.takeOver()
     if (args.firstOrNull() == "look") { look(args.drop(1)); return }
     if (args.firstOrNull() == "leak") { leak(); return }
     if (args.firstOrNull() == "duo") { duo(args.getOrNull(1)?.toIntOrNull() ?: 14); return }
@@ -70,7 +59,7 @@ fun main(args: Array<String>) {
     val sim = game.sim
     fun frames(n: Int, dt: Float = 0.016f) { repeat(n) { gfx.bindTarget(); game.frame(dt) } }
     // the buttons, drawn by the same code the phone runs, laid over the board
-    val pictures = HashMap<String, ImageBitmap>(); val fake = FakeUpdates()
+    val portraits = Portraits(::portrait); val fake = FakeUpdates()
     val host = object : Host {
         override val version = "preview"; override val updates: UpdateView = fake
         override val font = FontFamily(Font(File("shared/src/main/assets/fonts/Saira-Medium.ttf"), FontWeight.Medium), Font(File("shared/src/main/assets/fonts/Saira-Bold.ttf"), FontWeight.Bold))
@@ -90,12 +79,12 @@ fun main(args: Array<String>) {
         override val openFile: (((String) -> Boolean, (String?) -> Unit) -> Unit) = { right, done -> done(sentOut.takeIf { it != "" && right(it) }) }
         override val saveDir = java.nio.file.Files.createTempDirectory("countermand-data").toFile()
         override val maps = io.github.lionblaze55.countermand.core.game.MapStore(java.nio.file.Files.createTempDirectory("countermand-maps").toFile())
-        override fun picture(kind: String): ImageBitmap? = pictures["$kind ${game.hud.color}"] ?: game.portraits[kind]?.let { px -> BufferedImage(232, 192, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 232, 192, px, 0, 232) }.toComposeImageBitmap().also { pictures["$kind ${game.hud.color}"] = it } }
+        override fun picture(kind: String): ImageBitmap? = portraits.of(game, kind)
     }
     fun overlay(paused: Boolean, menu: String? = null): BufferedImage {
         val nav = io.github.lionblaze55.countermand.ui.Nav(if (menu == "edit") "edit" else if (menu != null && !paused) "menu" else "play").also { it.paused = paused; it.panel = if (menu == "edit") "" else menu ?: "" }
-        val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { GameUi(host, nav) }
-        var t = 0L; repeat(12) { OnThisThread.runWaiting(); scene.render(t).close(); t += 16_000_000 }
+        val scene = ImageComposeScene(w, h, Density(density), coroutineContext = MainThread) { GameUi(host, nav) }
+        var t = 0L; repeat(12) { MainThread.runWaiting(); scene.render(t).close(); t += 16_000_000 }
         val png = scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes; scene.close()
         return ImageIO.read(ByteArrayInputStream(png))
     }
@@ -300,7 +289,7 @@ fun main(args: Array<String>) {
     check(game.hud.net!!.canStart.startsWith("Waiting for Ben")) { "the host should have to wait for the other player to be ready: '${game.hud.net!!.canStart}'" }
     game.net { it.start() }; both(10); check(game.hud.net!!.phase == "lobby") { "the battle started before everyone was ready" }
     guest.ready(true); both(20); check(game.hud.net!!.canStart == "") { "Ready did not reach the host: '${game.hud.net!!.canStart}'" }
-    game.net { it.teams(true) }; both(20); check(game.hud.net!!.canStart != "") { "changing the teams should ask the players to say Ready again" }
+    game.net { it.teams("near") }; both(20); check(game.hud.net!!.canStart != "") { "changing the teams should ask the players to say Ready again" }
     guest.ready(true); both(20); check(game.hud.net!!.canStart == "") { "the second Ready did not reach the host" }; shot("20b-lobby-ready", menu = "multi")
     game.net { it.start() }; both(30); check(gsim != null && game.hud.net!!.phase == "play") { "the battle did not start on both sides" }; game.attract = false
     // the first turn builds a factory, the second a tank that is sent off at once: both devices have to work that out the same way
@@ -336,7 +325,7 @@ fun main(args: Array<String>) {
     game.newMission(io.github.lionblaze55.countermand.core.game.Campaign.MISSIONS[0]); frames(3); game.build(); game.choose("factory"); val pad0 = game.sim.map.zone.entries.first { it.value == ("hq" to 0) }.key; tapTile(pad0 % game.sim.w, pad0 / game.sim.w); turn(); frames(2)
     val at0 = game.hud.guideAt; val m0 = game.sim.hash(); game.leaveNet(); game.resume(game.hud.battles[0].id); frames(2); check(game.sim.hash() == m0 && game.hud.guideAt == at0 && game.hud.mission == "First orders") { "the mission came back different: '${game.hud.guideAt}' for '$at0'" }; game.leaveNet(true)
     println("saved battles, continuing and replays: ok")
-    // --- the rest of what the browser version could do. Fire at a tile: artillery takes a tile in reach, and one out of reach is refused
+    // --- the less common orders. Fire at a tile: artillery takes a tile in reach, and one out of reach is refused
     game.newMatch("fords", "easy"); val hq = game.sim.s.ents.first { it.o == 0 && it.t == "hq" }; val spots = (0 until game.sim.w * game.sim.h).map { it % game.sim.w to it / game.sim.w }.filter { (x, y) -> game.sim.tile(x, y) == Tile.OPEN }.sortedBy { (x, y) -> Hex.dist(x, y, hq.x, hq.y) }.filter { (x, y) -> Hex.dist(x, y, hq.x, hq.y) >= 2 }
     val gun = game.sim.spawn("spider", 0, spots[0].first, spots[0].second); val t1 = game.sim.spawn("tank", 0, spots[1].first, spots[1].second); val t2 = game.sim.spawn("tank", 0, spots[2].first, spots[2].second); game.sim.occupancy(); game.sim.refresh(); frames(90)
     check(game.hud.idle == 3) { "three vehicles have no orders: ${game.hud.idle}" }; game.nextIdle(); frames(40); check(game.hud.sel?.mine == true && game.hud.picked == 1) { "the next vehicle without orders was not picked" }

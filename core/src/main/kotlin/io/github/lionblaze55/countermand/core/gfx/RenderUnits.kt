@@ -1,6 +1,5 @@
 /*
  * How each unit is put together from its parts and moved: turrets that track, legs that step, rotors, recoil.
- * A port of the unit drawing in reference/web/src/render.js.
  */
 package io.github.lionblaze55.countermand.core.gfx
 

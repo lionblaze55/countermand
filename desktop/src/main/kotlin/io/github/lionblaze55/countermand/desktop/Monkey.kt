@@ -6,6 +6,7 @@
  */
 package io.github.lionblaze55.countermand.desktop
 
+import io.github.lionblaze55.countermand.desk.MainThread
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
@@ -25,11 +26,11 @@ import kotlin.random.Random
 internal fun monkey(actions: Int, seed: Int, w: Int, h: Int, density: Float, host: Host, game: GameScreen, key: (Char) -> Unit, frames: (Int) -> Unit) {
     val rnd = Random(seed); val probe = java.util.LinkedHashMap<Any, Pair<String, Rect>>(); val nav = Nav("menu"); host.playerName = "Ann"; host.cleared = 7
     game.setOpt(game.opt.copy(quality = 0, auto = false)); game.attract = true
-    val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { CompositionLocalProvider(LocalProbe provides probe) { GameUi(host, nav) } }
+    val scene = ImageComposeScene(w, h, Density(density), coroutineContext = MainThread) { CompositionLocalProvider(LocalProbe provides probe) { GameUi(host, nav) } }
     val pressed = HashMap<String, Int>(); var t = 0L; val log = ArrayDeque<String>(); val been = java.util.TreeMap<String, Int>(); var slowest = 0L; var slowAt = ""
     // a second pair of eyes: says what the game is doing whenever one frame takes more than a second
     val main = Thread.currentThread(); val began = java.util.concurrent.atomic.AtomicLong(0); kotlin.concurrent.thread(isDaemon = true) { var said = 0L; while (true) { Thread.sleep(200); val b = began.get(); if (b != 0L && b != said && System.nanoTime() - b > 1_000_000_000) { said = b; println("slow, after ${log.lastOrNull()}, on ${game.hud.map}:\n    " + main.stackTrace.filter { "countermand" in it.className }.take(9).joinToString("\n    ")) } } }
-    fun step(n: Int) = repeat(n) { val a = System.nanoTime(); began.set(a); frames(1); OnThisThread.runWaiting(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); scene.render(t).close(); t += 16_000_000; began.set(0); val d = System.nanoTime() - a; if (d > slowest && t > 1_000_000_000) { slowest = d; slowAt = log.lastOrNull() ?: "" } }
+    fun step(n: Int) = repeat(n) { val a = System.nanoTime(); began.set(a); frames(1); MainThread.runWaiting(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); scene.render(t).close(); t += 16_000_000; began.set(0); val d = System.nanoTime() - a; if (d > slowest && t > 1_000_000_000) { slowest = d; slowAt = log.lastOrNull() ?: "" } }
     fun rects() = probe.values.filter { it.second.width > 4f && it.second.height > 4f && it.second.left >= 0 && it.second.top >= 0 && it.second.right <= w && it.second.bottom <= h }
     fun press(at: Offset) { scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); step(1); scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); step(2) }
     /** The board gets a finger only where no button is, as on a phone. */

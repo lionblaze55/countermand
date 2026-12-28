@@ -31,7 +31,7 @@ class CampaignTest {
     @Test fun theFirstMissionCanBeWonByFollowingItsGuide() {
         val m = Campaign.MISSIONS[0]; val sim = Sim.create(Campaign.cfg(m, 3)); m.setup(sim); sim.refresh()
         var step = 0
-        fun look(planned: List<String> = emptyList()) { val seen = Seen(sim, 0, planned, emptySet()); while (step < m.steps.size - 1 && m.steps[step].done(seen)) step++ }
+        fun look(planned: List<String> = emptyList()) { val seen = Seen(sim, 0, planned); while (step < m.steps.size - 1 && m.steps[step].done(seen)) step++ }
         fun turn(o: Orders = Orders()) { sim.begin(mapOf(0 to o)); var n = 0; while (n++ < sim.ticks && sim.s.over == null) sim.step(); if (sim.s.over == null) sim.end(); look() }
         fun mine(kind: String) = sim.s.ents.filter { it.o == 0 && it.t == kind }
         fun pad(zone: Pair<String, Int>) = sim.map.zone.entries.first { it.value == zone && sim.gnd[it.key] == 0 }.key.let { intArrayOf(it % sim.w, it / sim.w) }

@@ -38,8 +38,8 @@ class GameMap(val id: String, val name: String, val theme: String, val w: Int, v
 }
 
 /**
- * Every balance number and built-in map. They are read from data.json, which is exported from the
- * reference rules (reference/web/tests/golden.mjs), so both sides always play by the same numbers.
+ * Every balance number and built-in map. They are read from data.json (src/main/resources/countermand), which
+ * is where to change a number. Everyone in a battle has to play by the same numbers: see [Net.RULES].
  */
 object Data {
     private val root: JsonObject = Json.parseToJsonElement(Data::class.java.getResource("/countermand/data.json")!!.readText()).jsonObject
@@ -88,14 +88,14 @@ object Data {
     fun colorsFor(teams: List<Int>): List<Int> { val two = teams.distinct().sorted(); if (teams.size < 3 || two.size != 2 || two.any { t -> teams.count { it == t } > 3 }) return teams.indices.map { it % COLORS.size }
         return teams.mapIndexed { i, t -> TEAM_COLORS[two.indexOf(t)][teams.take(i).count { it == t }] } }
     val SPECIALS: Map<String, Special> = root["SPECIALS"]!!.jsonObject.mapValues { (_, v) -> v.jsonObject.let { Special(it.s("id")!!, it.s("name")!!, it.i("cd"), it.s("need"), it.i("aim") != 0, it.s("desc")!!) } }
-    /** The maps as the reference rules have them. */
-    private val REFERENCE: Map<String, GameMap> = root["maps"]!!.jsonObject.mapValues { (id, v) ->
+    /** The maps as data.json has them, which is how they were up to version 3.4. Battles saved back then, and the recorded matches GoldenTest replays, still play on these. */
+    private val ORIGINAL: Map<String, GameMap> = root["maps"]!!.jsonObject.mapValues { (id, v) ->
         val o = v.jsonObject
         GameMap(id, o.s("name")!!, o.s("theme")!!, o.i("w"), o.i("h"), o["t"]!!.jsonArray.map { it.jsonPrimitive.int }.toIntArray(), o["starts"]!!.jsonArray.map(::pair), o["nodes"]!!.jsonArray.map(::pair),
             o["zone"]!!.jsonObject.entries.associate { (k, z) -> k.toInt() to (z.jsonArray[0].jsonPrimitive.content to z.jsonArray[1].jsonPrimitive.int) },
             o["tele"]!!.jsonObject.entries.associate { (k, z) -> k.toInt() to z.jsonPrimitive.int })
     }
-    /** What is different from the reference: loose pads that were as close to one station as to another went to whichever was listed first, which gave one side a pad on the other's bank. */
+    /** What has changed since: loose pads that were as close to one station as to another went to whichever was listed first, which gave one side a pad on the other's bank. */
     private fun changed(m: GameMap): GameMap? { fun k(x: Int, y: Int) = y * m.w + x
         return when (m.id) {
             // the pads on the river banks move back to their own side's half
@@ -107,9 +107,9 @@ object Data {
     /** The huge map, which tools/huge-map.py draws. */
     private val HUGE = MapText.read("country", Data::class.java.getResource("/countermand/maps/country.map")!!.readText())!!
     /** The maps for ordinary battles, smallest first. */
-    val BATTLE_MAPS: Map<String, GameMap> = REFERENCE.mapValues { changed(it.value) ?: it.value } + (HUGE.id to HUGE)
+    val BATTLE_MAPS: Map<String, GameMap> = ORIGINAL.mapValues { changed(it.value) ?: it.value } + (HUGE.id to HUGE)
     /** Maps as they were before they were changed, for battles that began on them. Their ids start with "old_". */
-    private val OLD: Map<String, GameMap> = REFERENCE.values.filter { changed(it) != null }.associate { m -> "old_${m.id}" to GameMap("old_${m.id}", m.name, m.theme, m.w, m.h, m.t, m.starts, m.nodes, m.zone, m.tele) }
+    private val OLD: Map<String, GameMap> = ORIGINAL.values.filter { changed(it) != null }.associate { m -> "old_${m.id}" to GameMap("old_${m.id}", m.name, m.theme, m.w, m.h, m.t, m.starts, m.nodes, m.zone, m.tele) }
     /** The map a battle from before the changes was on. */
     fun oldId(id: String) = "old_$id".takeIf { it in OLD } ?: id
     /** Whether every device has this map, so that its id is enough to name it. */

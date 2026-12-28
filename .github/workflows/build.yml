@@ -1,4 +1,4 @@
-# On every push: runs the rules tests (the Kotlin rules must reproduce the recorded reference matches) and
+# On every push: runs the rules tests (the rules must reproduce the recorded matches) and
 # builds the Android app. The APK is kept as a downloadable artifact and on the ci-apk branch. It is unsigned:
 # releases are signed afterwards with the release key, which is not stored on GitHub.
 name: Build
@@ -6,7 +6,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "*.md", "reference/**", "tools/**"]
+    paths-ignore: ["docs/**", "*.md", "tools/**"]
   pull_request:
   workflow_dispatch:
 

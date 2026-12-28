@@ -2,17 +2,17 @@
 
 A simultaneous-turn strategy game for Android and Linux. Both sides plan in secret, then both plans play out at the same moment. Its rules started from ARMED! by Sickhead Games (Windows Phone and Windows 8, 2012); the art, sound, maps, campaign and name are our own, and the rules go their own way wherever that plays better.
 
-It is built for touch first. Mouse, keyboard and controllers come second.
+It is built for touch first. Mouse and keyboard come second.
 
-## Status
+## Layout
 
-The game is moving from a browser version to a native one on the same Kotlin base as Holotrace. Right now:
+- `core/` is the whole game in plain Kotlin: rules, bots, maps, renderer, multiplayer, sound. It has no Android code, so it builds and tests on any computer.
+- `shared/` holds the screens, written once in Compose and built into both versions.
+- `app/` is the Android app and `pc/` the Linux version. Each adds only what its system needs: a window or an activity, sound output, and how an update is installed.
+- `desktop/` runs the real game off-screen with made-up fingers and checks every screen. Nothing in it ships.
+- `tools/` has the release scripts and the model baker, `site/` the website, `docs/` the wiki pages.
 
-- `core/` holds the rules and the bots in plain Kotlin. The rules are checked against 117 recorded turns from the browser version and match it exactly. The bots finish matches on every map and their four levels rank in order.
-- `reference/web/` is the browser version (2.0.0) the game grew out of. Everything it could do is in the native game now; it stays as the reference the Kotlin rules are checked against.
-- `app/` is the Android app: battles against bots, a campaign, multiplayer by room code or on the local network, and a map editor, with the browser version's models, terrain, lighting and buttons. It updates itself from the releases here.
-- `pc/` is the Linux version: the same game and screens in a window, with mouse, keyboard, sound and its own updater.
-- [docs/Porting.md](docs/Porting.md) has how the pieces fit together and what was checked.
+[docs/Development.md](docs/Development.md) says how the pieces fit together and how to check a change.
 
 Downloads and a guide are on the [website](https://lionblaze55.github.io/countermand/).
 
@@ -39,22 +39,20 @@ Downloads and a guide are on the [website](https://lionblaze55.github.io/counter
 Needs a JDK (17 or newer). Everything else is downloaded by the wrapper.
 
 ```
-./gradlew :core:test      # replays the recorded matches against the Kotlin rules and plays bot matches
-./gradlew :desktop:run    # plays a battle off-screen through the game's own touch code and saves pictures, buttons included, to desktop/out/
+./gradlew :core:test             # the rules, bots, rooms, maps and saved battles
+./gradlew :pc:run                # the Linux version, in a window
+./gradlew :desktop:run           # plays through every screen off-screen and saves pictures to desktop/out/
 ./gradlew :app:assembleRelease   # the Android app (needs the Android SDK); unsigned, see docs/Releasing.md
-./gradlew :pc:run         # the Linux version, in a window
-tools/pack-linux.sh       # the Linux download, with Java inside it
+tools/pack-linux.sh              # the Linux download, with Java inside it
 ```
-
-The browser version builds with Node, see `reference/web/build.mjs`.
 
 ## More
 
 - [docs/How-to-play.md](docs/How-to-play.md): the turn, energy, what to build, and the touch controls.
-- [docs/Porting.md](docs/Porting.md): what is done, what comes next, and how the two versions are kept in step.
+- [docs/Development.md](docs/Development.md): how the code is laid out, how to check a change, and the rules that must hold.
 - [docs/Releasing.md](docs/Releasing.md): how a build is made and signed.
 - [docs/Research.md](docs/Research.md): what is known about the original game and where each fact comes from.
 
 ## Third-party parts
 
-kotlinx.serialization and kotlinx.coroutines (Apache 2.0), Jetpack Compose (Apache 2.0), and the Saira typeface (SIL Open Font License; the two weights in `shared/src/main/assets/fonts/` were cut from its variable font, licence beside them). The models are written with three.js (MIT) and stored as plain triangles by `tools/models/bake.mjs`; the game itself has no three.js. The browser version also uses Saira Semi Condensed (SIL Open Font License), ws (MIT) and Electron (MIT).
+kotlinx.serialization and kotlinx.coroutines (Apache 2.0), Jetpack Compose (Apache 2.0), and the Saira typeface (SIL Open Font License; the two weights in `shared/src/main/assets/fonts/` were cut from its variable font, licence beside them). The models are written with three.js (MIT) and stored as plain triangles by `tools/models/bake.mjs`; the game itself has no three.js.

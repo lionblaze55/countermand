@@ -41,10 +41,7 @@ interface Gl {
     fun uniform1i(loc: Int, v: Int)
     fun uniform1f(loc: Int, v: Float)
     fun uniform3f(loc: Int, a: Float, b: Float, c: Float)
-    fun uniform4f(loc: Int, a: Float, b: Float, c: Float, d: Float)
     fun uniformMatrix4fv(loc: Int, m: FloatArray)
-    /** Uploads [count] vec3 values from [v] to an array uniform. */
-    fun uniform3fv(loc: Int, count: Int, v: FloatArray)
     /** Uploads [count] vec4 values from [v] to an array uniform. */
 
     // buffers and vertex arrays
@@ -73,7 +70,6 @@ interface Gl {
     fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer?)
     fun texSubImage2D(target: Int, level: Int, x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer)
     fun texParameteri(target: Int, pname: Int, value: Int)
-    fun generateMipmap(target: Int)
     fun deleteTexture(tex: Int)
 
     // framebuffers
@@ -91,30 +87,28 @@ interface Gl {
         const val ONE = 1
         const val SRC_ALPHA = 0x0302
         const val ONE_MINUS_SRC_ALPHA = 0x0303
-        const val BACK = 0x0405
         const val CULL_FACE = 0x0B44
         const val DEPTH_TEST = 0x0B71
         const val BLEND = 0x0BE2
         const val LEQUAL = 0x0203
-        const val CW = 0x0900
-        const val CCW = 0x0901
         const val TEXTURE_2D = 0x0DE1
         const val UNSIGNED_BYTE = 0x1401
         const val UNSIGNED_INT = 0x1405
         const val FLOAT = 0x1406
-        const val RED = 0x1903
         const val RGBA = 0x1908
-        const val R8 = 0x8229
         const val RGBA8 = 0x8058
-        const val VERSION = 0x1F02
         const val NEAREST = 0x2600
         const val LINEAR = 0x2601
-        const val LINEAR_MIPMAP_LINEAR = 0x2703
         const val TEXTURE_MAG_FILTER = 0x2800
         const val TEXTURE_MIN_FILTER = 0x2801
+        const val TEXTURE_COMPARE_MODE = 0x884C
+        const val TEXTURE_COMPARE_FUNC = 0x884D
+        const val COMPARE_REF_TO_TEXTURE = 0x884E
+        const val DEPTH_COMPONENT = 0x1902
+        const val DEPTH_COMPONENT24 = 0x81A6
+        const val DEPTH_ATTACHMENT = 0x8D00
         const val TEXTURE_WRAP_S = 0x2802
         const val TEXTURE_WRAP_T = 0x2803
-        const val REPEAT = 0x2901
         const val CLAMP_TO_EDGE = 0x812F
         const val TEXTURE0 = 0x84C0
         const val ARRAY_BUFFER = 0x8892

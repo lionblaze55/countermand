@@ -75,7 +75,7 @@ object M {
 
 /**
  * The models: every unit, structure and piece of scenery, as triangles. They are written as code in
- * reference/web/src/models.js and world.js and stored by tools/models/bake.mjs; see that file for the format.
+ * tools/models (models.js and scenery.js) and stored by tools/models/bake.mjs; see that file for the format.
  * Each corner here is 11 numbers: position, normal, colour (linear), how much team colour, how much glow.
  */
 object Meshes {

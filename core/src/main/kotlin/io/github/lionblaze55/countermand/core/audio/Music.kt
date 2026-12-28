@@ -3,8 +3,6 @@
  * length that play together. "calm" is what you plan to: slow detuned pads, a low drone, a distant kick and a
  * few echoing notes. "heat" comes up over it while a turn plays out: a distorted sixteenth-note bass, drums,
  * and a harsh two-note stab. The platform plays both in step and turns heat up and down.
- *
- * The chords are the browser version's (reference/web/src/audio.js); the arrangement is harder-edged.
  */
 package io.github.lionblaze55.countermand.core.audio
 

@@ -6,8 +6,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Replays whole matches that were recorded from the reference rules (reference/web/tests/golden.mjs) and checks
- * that these rules reach the same state after every single turn. If this fails, the two have drifted apart.
+ * Replays whole matches that were recorded from the rules as they were when version 3.2 came out (the files in
+ * src/test/resources/golden) and checks that the rules still reach the same state after every single turn. If
+ * this fails, a battle saved by an older version would no longer play back the same: put the change behind a
+ * switch that old battles leave off, the way [Rules.guard] is.
  */
 class GoldenTest {
     private fun pair(e: JsonElement) = e.jsonArray.let { intArrayOf(it[0].jsonPrimitive.int, it[1].jsonPrimitive.int) }
@@ -39,7 +41,7 @@ class GoldenTest {
             assertEquals("$name turn ${i + 1}: checksum", tn["h"]!!.jsonPrimitive.long, sim.hash())
         }
         assertEquals("$name: winner", g["over"]!!.jsonPrimitive.intOrNull, sim.s.over)
-        println("$name: ${g["turns"]!!.jsonArray.size} turns match the reference")
+        println("$name: ${g["turns"]!!.jsonArray.size} turns match the recording")
     }
 
     @Test fun duel() = replay("duel")

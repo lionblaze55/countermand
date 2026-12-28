@@ -1,0 +1,120 @@
+# Development
+
+How the project is put together, how to check a change, and the few rules that must not be broken.
+
+## Layout
+
+| Where | What it is |
+|---|---|
+| `core/` | The whole game in plain Kotlin, with no Android code, so it builds and tests anywhere. `sim` is the rules, `data` the numbers and maps, `ai` the bots, `gfx` the renderer, `game` what a finger does and everything a battle needs around the rules (`GameScreen.kt`), `net` multiplayer and the updater, `audio` sound and music. |
+| `shared/` | The screens, in Compose (`src/main`), built into the three modules below. `src/desktop` is what the Linux version and the checks share: OpenGL through LWJGL and the main-thread queue. |
+| `app/` | Android: the activity, sound output, how an update is installed. |
+| `pc/` | Linux: the window, mouse and keyboard, sound, how an update is installed. |
+| `desktop/` | The checks. It runs the real game off-screen, with the real screens over it and made-up fingers, and saves pictures to `desktop/out/`. Nothing here ships. |
+| `site/`, `docs/` | The website. Every file in `docs/` becomes a wiki page (`site/build.py`). |
+| `tools/` | Release scripts, the icon, the huge map, and the models with their baker. |
+
+The screens in `shared/ui`:
+
+| File | What is in it |
+|---|---|
+| `Theme.kt` | Colours, type sizes, buttons |
+| `Parts.kt` | Pieces used on several screens: panels, lists, choices, map pictures, the letter of a side |
+| `GameUi.kt` | The main menu, setting up a battle, and which screen is showing |
+| `BattleUi.kt` | Everything around the board during a battle |
+| `NetUi.kt` | Multiplayer: the room, and the list of who plays where (also used against bots) |
+| `EditUi.kt` | The map editor |
+| `Pages.kt` | Pause menu, settings, help, saved battles |
+
+## Building
+
+Needs a JDK (17 or newer). The wrapper downloads the rest.
+
+```
+./gradlew :core:test             # the rules, bots, rooms, maps and saved battles
+./gradlew :pc:run                # the Linux version, in a window
+./gradlew :app:assembleRelease   # the Android app (needs the Android SDK); unsigned, see Releasing.md
+tools/pack-linux.sh              # the Linux download, with Java inside it
+```
+
+## Checking a change
+
+`./gradlew :desktop:run` plays through the game off-screen and stops with a message at the first thing that is
+wrong. With no arguments it runs everything, which takes about half an hour. One part at a time:
+
+| `--args=` | What it does | Time |
+|---|---|---|
+| `walk` | Presses its way through every screen by the words on the buttons: rooms, joining, the editor, a battle | 20 min |
+| `planning` | Orders: paths, new vehicles, groups | 3 min |
+| `scenario` | Units and sides in the editor, the huge map | 5 min |
+| `screens` | Pictures of the fullest screens, for a look. `SHOT_W=640 SHOT_H=360` sets the size in dp; they go to `desktop/out/sizes/` | 4 min |
+| `duo 12` | A host and a guest on two real game screens for 12 turns, comparing battle and energy every turn | 8 min |
+| `monkey 900 7` | 900 random presses, drags and pinches (run 7), then checks there is a way back to the menu | 9 min |
+| `leak` | Starts battle after battle and reports memory | 4 min |
+| `look far fords` | Pictures of maps from several distances | 2 min |
+
+Before a release: `:core:test`, the full `:desktop:run`, `duo`, and `screens` at 640 by 360 and 800 by 360.
+
+The checks find buttons by their text and insist that nothing to press is smaller than 44 dp.
+
+## Rules that must hold
+
+**Every device works the battle out by itself.** Only orders travel. So `core/sim` must give exactly the same
+result everywhere: no random numbers other than `Sim.roll`, no sin, cos or other functions whose last digit can
+differ between machines, no clocks, no iteration over hash maps where order matters. And nothing the screen or a
+bot asks may change the battle: `Sim.sees` is for them, `spots` (which remembers) is for the rules. `StepTest`
+checks this with two devices that draw at different moments.
+
+**A battle that began in an older version plays out as it did then.** Saved battles are replayed from their
+orders, so a change to the rules needs a switch in `Rules` that old battles leave off (as `guard` is), and a
+changed built-in map keeps its old form (`Data.OLD`). `Net.RULES` goes up with every such change, so rooms turn
+away devices on another version; `Net.SAME_SINCE` is the oldest version whose saved battles can still be
+continued. `BattlesTest` reads battles as 3.2 and 3.3 wrote them.
+
+**Touch first.** Every control is at least 44 dp. Buttons sit in the corners, where thumbs are. A list that goes on
+shows an arrow. Text is typed with the system's keyboard.
+
+**A side is a letter, a colour is a player's.** Maps know sides A to F and nothing about colours. In a room a
+player's colour goes with them to any base.
+
+## Where the numbers and maps come from
+
+- `core/src/main/resources/countermand/data.json`: every balance number and the seven original maps.
+- `core/src/main/resources/countermand/maps/country.map`: the huge map, written by `tools/huge-map.py`.
+- `Data.changed()`: pads moved on three of the original maps since.
+- Maps are text, one character a tile. The format is described at the top of `core/data/MapText.kt`.
+- `models.bin.gz`: every model. They are written as code in `tools/models/models.js` (units and structures) and `scenery.js`; `cd tools/models && npm install && npm run bake` turns them into this file.
+
+## The recorded matches
+
+`core/src/test/resources/golden/` holds five matches, 117 turns, recorded when the rules were first written.
+`GoldenTest` replays them and compares every unit, the energy and a checksum after each turn. The rules have moved
+on since (stations that are defended, fair pads, units on maps), so the recordings are replayed with those
+switched off, on the maps as they were. They are a fixed check that old battles still play out the same, and are
+not recorded again.
+
+The game began as a browser version, which is where the recordings come from. It was removed after 3.5.0 and is
+in the repository's history: `reference/web/` at the tag `v3.5.0`.
+
+## Why a turn's action lasts 5 seconds
+
+The game the rules started from ran 8. Over 24 bot matches each on the two-player maps:
+
+| | 5 seconds | 8 seconds |
+|---|---|---|
+| Turns in a match (median) | 16 | 13 |
+| First power station taken | turn 4 | turn 3 |
+| First shots | turn 6 | turn 5 |
+| Units destroyed from full health inside a single turn | 29% | 40% |
+
+Longer turns mean fewer decisions and more losses there was no chance to answer. The host can still pick 3, 5, 8
+or 10.
+
+## Ideas not built
+
+- Vehicle upgrades bought once for the whole army, instead of unit by unit.
+- A factory upgrade that builds two vehicles a turn.
+- Big upgrades that take a few turns to finish.
+- Harvesters and natural energy sources (tried and taken out: too complicated for now).
+- A difficulty setting for each mission, and missions with goals of their own.
+- Names for the sides of a scenario, and sides that only a bot may have.

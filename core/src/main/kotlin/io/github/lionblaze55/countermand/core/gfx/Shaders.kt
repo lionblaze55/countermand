@@ -1,5 +1,5 @@
 /*
- * The shader programs. They follow the browser version's look (reference/web/src/render.js and world.js):
+ * The shader programs:
  * sunlight with soft shadows, light from the sky and the ground, metal that reflects a simple sky, panel seams
  * on the models, the tile grid and fog of war on the ground, and film-like tone mapping at the end.
  */

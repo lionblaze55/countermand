@@ -42,7 +42,7 @@ class NetTest {
         val seated = until(8000, all) { host.slots.count { it.kind == "human" } == 1 + guests.size && guests.all { g -> g.slots.any { it.id == g.myId } } }
         assertTrue("guests did not get a seat: host ${host.slots.map { it.kind }} '${host.note}', guests ${guests.map { it.phase + " " + it.room.state + " '" + it.note + "' " + it.slots.map { s -> s.kind } }}", seated)
         val empty = host.slots.indexOfFirst { it.kind == "open" }; if (empty >= 0) { host.seat(empty, "ai", "normal") }
-        host.teams(true); host.setRules(Rules(len = 3.0, start = 700))
+        host.teams("near"); host.setRules(Rules(len = 3.0, start = 700))
         assertTrue("the host must wait until the guests are ready: '${host.canStart()}'", host.canStart().startsWith("Waiting for"))
         assertTrue(until(3000, all) { guests.all { it.rules.start == 700 } }); guests.forEach { it.ready(true) }
         assertTrue("Ready did not reach the host", until(3000, all) { host.canStart() == "" }); assertTrue(until(3000, all) { guests.all { it.rules.start == 700 && it.slots.size == host.slots.size && it.slots.map { s -> s.team } == host.slots.map { s -> s.team } } })

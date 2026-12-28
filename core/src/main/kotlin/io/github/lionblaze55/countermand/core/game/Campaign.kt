@@ -13,7 +13,7 @@ import io.github.lionblaze55.countermand.core.sim.Sim
 class Seat(val name: String, val kind: String, val team: Int, val level: String = "normal")
 
 /** What a guided step can look at: the battle, and what the player has planned for the coming turn but not yet executed. */
-class Seen(val sim: Sim, val me: Int, val planned: List<String>, val ordered: Set<Int>) {
+class Seen(val sim: Sim, val me: Int, val planned: List<String>) {
     fun mine(kind: String) = sim.s.ents.count { it.o == me && it.t == kind && !it.dead }
     fun stations() = sim.s.nodes.count { it.owner == me }
 }

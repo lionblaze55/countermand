@@ -39,7 +39,7 @@ REPO_URL = f"https://github.com/{REPO}"
 WIKI = [
     ("Home", "Overview"),
     ("How-to-play", "How to play"),
-    ("Porting", "What is built and what is next"),
+    ("Development", "Development"),
     ("Research", "Where the rules come from"),
     ("Releasing", "Releasing"),
 ]

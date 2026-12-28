@@ -51,10 +51,7 @@ class LwjglGl : Gl {
     override fun uniform1i(loc: Int, v: Int) = GLES30.glUniform1i(loc, v)
     override fun uniform1f(loc: Int, v: Float) = GLES30.glUniform1f(loc, v)
     override fun uniform3f(loc: Int, a: Float, b: Float, c: Float) = GLES30.glUniform3f(loc, a, b, c)
-    override fun uniform4f(loc: Int, a: Float, b: Float, c: Float, d: Float) = GLES30.glUniform4f(loc, a, b, c, d)
     override fun uniformMatrix4fv(loc: Int, m: FloatArray) = GLES30.glUniformMatrix4fv(loc, false, m)
-    override fun uniform3fv(loc: Int, count: Int, v: FloatArray) = if (v.size == count * 3) GLES30.glUniform3fv(loc, v) else GLES30.glUniform3fv(loc, v.copyOf(count * 3))
-
     override fun genBuffer() = GLES30.glGenBuffers()
     override fun bindBuffer(target: Int, buffer: Int) = GLES30.glBindBuffer(target, buffer)
     override fun bufferData(target: Int, size: Int, data: Buffer?, usage: Int) = GLES30.nglBufferData(target, size.toLong(), addr(data), usage)
@@ -80,7 +77,6 @@ class LwjglGl : Gl {
     override fun texSubImage2D(target: Int, level: Int, x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer) =
         GLES30.nglTexSubImage2D(target, level, x, y, w, h, format, type, addr(data))
     override fun texParameteri(target: Int, pname: Int, value: Int) = GLES30.glTexParameteri(target, pname, value)
-    override fun generateMipmap(target: Int) = GLES30.glGenerateMipmap(target)
     override fun deleteTexture(tex: Int) = GLES30.glDeleteTextures(tex)
 
     override fun genFramebuffer() = GLES30.glGenFramebuffers()

@@ -1,7 +1,7 @@
 /*
  * The battlefield: ground, cliffs, water, scenery, and the fog of war that is painted over all of them.
- * A port of reference/web/src/world.js. Everything here is worked out from the map, so a map made in the
- * editor gets its landscape the same way a built-in one does.
+ * Everything here is worked out from the map, so a map made in the editor gets its landscape the same way a
+ * built-in one does.
  */
 package io.github.lionblaze55.countermand.core.gfx
 

@@ -8,6 +8,7 @@
  */
 package io.github.lionblaze55.countermand.desktop
 
+import io.github.lionblaze55.countermand.desk.MainThread
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
@@ -33,13 +34,13 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     // as on a phone: the screens are up a moment before the game is, and whatever is asked of it until then is lost
     var up = false; val late = object : Host by host { override fun hud() = if (up) game.hud else null; override fun game(f: (GameScreen) -> Unit) { if (up) f(game) } }
     game.setOpt(game.opt.copy(mini = false)); File(host.saveDir, "options.json").writeText("{\"quality\":2,\"mini\":true}"); game.attract = false
-    val scene = ImageComposeScene(w, h, Density(density), coroutineContext = OnThisThread) { CompositionLocalProvider(LocalProbe provides probe) { GameUi(late, nav) } }
+    val scene = ImageComposeScene(w, h, Density(density), coroutineContext = MainThread) { CompositionLocalProvider(LocalProbe provides probe) { GameUi(late, nav) } }
     var t = 0L; val others = ArrayList<Session>()
     /** Another device in the battle, which works it out for itself the way a real one does. */
     fun player(o: Session): Session { var sim: io.github.lionblaze55.countermand.core.sim.Sim? = null
         o.onStart = { cfg, _ -> sim = io.github.lionblaze55.countermand.core.sim.Sim.create(cfg) }; o.turn = { sim?.s?.turn ?: 1 }; o.alive = { true }
         o.onTurn = { b -> val g = sim!!; g.begin(b); repeat(g.ticks) { g.step() }; g.end(); o.turnEnded(g.s.turn, g.hash()) }; others += o; return o }
-    fun step(n: Int = 4) { repeat(n) { for (o in others) o.pump(); frames(1); OnThisThread.runWaiting(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); scene.render(t).close(); t += 16_000_000 } }
+    fun step(n: Int = 4) { repeat(n) { for (o in others) o.pump(); frames(1); MainThread.runWaiting(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); scene.render(t).close(); t += 16_000_000 } }
     fun shown(r: Rect) = r.width > 1f && r.height > 1f
     /** The piece of text with these words: the last one put on screen, which is the one on top, or the [nth] from the top of the screen when several are meant. */
     fun on(text: String, nth: Int = -1) = probe.values.filter { it.first == text && shown(it.second) }.let { if (nth < 0) it.lastOrNull() else it.sortedBy { r -> r.second.top }.getOrNull(nth) }
@@ -63,10 +64,10 @@ internal fun walk(w: Int, h: Int, density: Float, host: Host, game: GameScreen, 
     fun outside() { val at = Offset(5f, h - 6f); scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); step(1); scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); step(4) }
     /** Scroll down until this text is in view. */
     fun reach(text: String, what: String) { var n = 0; while (!sees(text) && n++ < 14) { scene.sendPointerEvent(PointerEventType.Scroll, Offset(w / 2f, h / 2f), scrollDelta = Offset(0f, 2f)); step(3) }; step(20); check(sees(text)) { "$what: '$text' is not there. On screen: ${screen()}" } }
-    /** Press the button with these words that is on the same line as [beside]: the Delete of one map in a list of several. */
     /** Presses a base's letter on the map in the players' list, which is left of the same letter in the list. */
     fun tapMap(letter: String) { until("there is no base $letter on the map") { probe.values.any { it.first == letter && shown(it.second) } }; val at = probe.values.filter { it.first == letter && shown(it.second) }.minBy { it.second.left }.second.center
         scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch); step(1); scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch); step(4) }
+    /** Press the button with these words that is on the same line as [beside]: the Delete of one map in a list of several. */
     fun tapBeside(beside: String, text: String) { reach(beside, "the line to press a button on"); var n = 0
         // the line may be half below the fold, with its button not on screen yet
         fun find() = on(beside)?.second?.center?.y?.let { line -> probe.values.filter { it.first == text && shown(it.second) && kotlin.math.abs(it.second.center.y - line) < 24 * density }.minByOrNull { kotlin.math.abs(it.second.center.y - line) } }

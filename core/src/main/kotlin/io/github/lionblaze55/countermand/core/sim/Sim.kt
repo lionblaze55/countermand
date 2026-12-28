@@ -16,8 +16,9 @@ import kotlin.math.sqrt
  *  - rules use whole tiles; positions between tiles only matter for drawing;
  *  - damage is collected in [hits] and applied at the end of each step, so two units can destroy each other.
  *
- * This is a line-for-line port of reference/web/src/sim.js. GoldenTest replays recorded matches and
- * compares checksums turn by turn; keep the two in step until the reference is retired.
+ * GoldenTest replays recorded matches and compares checksums turn by turn, so a change to the rules shows
+ * there at once. Battles saved by older versions are played back from their orders: a new rule has to be one
+ * they can leave switched off (see [Rules]).
  */
 class Sim(val s: State) {
     val map: GameMap = Data.map(s.cfg.map)

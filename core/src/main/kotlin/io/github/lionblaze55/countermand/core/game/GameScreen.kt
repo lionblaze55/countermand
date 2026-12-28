@@ -75,8 +75,8 @@ data class Hud(val turn: Int, val energy: Int, val income: Int, val planning: Bo
           val battles: List<Saved> = emptyList(),
           /** Seconds left to plan this turn, or -1 where there is no planning timer running. */
           val planLeft: Int = -1,
-          /** What is chosen under Settings. */
           /** Whether the overview map shows. */ val mini: Boolean = false,
+          /** What is chosen under Settings. */
           val opt: Options = Options(),
           /** The map being played, by id, and, while the overview map is switched on, everything this side can see on it: each a place and a colour packed into one number (see [Dot]). */
           val mapId: String = "", val dots: List<Int> = emptyList(),
@@ -144,6 +144,10 @@ private const val HOME_DIST = 30f
 private const val TWO_PI = (2 * PI).toFloat()
 /** The shortest turn from angle a to angle b. */
 private fun turn(a: Float, b: Float): Float { var d = (b - a) % TWO_PI; if (d > PI) d -= TWO_PI; if (d < -PI) d += TWO_PI; return d }
+
+/** The size, in pixels, of the small pictures of units the game draws for the lists ([GameScreen.portraits]). */
+const val PORTRAIT_W = 232
+const val PORTRAIT_H = 192
 
 /**
  * A battle against bots, from the player's seat: the match loop, the camera, what a finger does, and the picture.
@@ -384,9 +388,9 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
     fun editTheme(theme: String) { edit?.let { it.theme = theme; rebuildEdit(true) } }
     fun editName(name: String) { edit?.let { if (name.isNotBlank()) it.name = name.trim() } }
 
-    /** Builds the landscape again from the editor's text. Every base gets a headquarters so its place and colour show. */
     /** One more picture for the lists of what to build, until they are all there. */
-    private fun nextPortrait(color: Int) { (Data.STRUCTURES + Data.VEHICLES + "hq").firstOrNull { !portraits.containsKey(it) }?.let { portraits[it] = view.portrait(it, color, 232, 192) } }
+    private fun nextPortrait(color: Int) { (Data.STRUCTURES + Data.VEHICLES + "hq").firstOrNull { !portraits.containsKey(it) }?.let { portraits[it] = view.portrait(it, color, PORTRAIT_W, PORTRAIT_H) } }
+    /** Builds the landscape again from the editor's text. Every base gets a headquarters so its place and colour show. */
     private fun rebuildEdit(keepView: Boolean) {
         val e = edit ?: return; val m = e.map(); Data.register(m)
         val r = view.rig; val cam = floatArrayOf(r.tx, r.tz, r.td, r.ty)
@@ -1023,7 +1027,7 @@ class GameScreen(gl: Gl, private var mapId: String = "fords", private var level:
         if (s.over != null && !announced) { announced = true; ui(if (s.over == team) "win" else "lose") }
         // a guided mission moves on as soon as the player has done what the step asked
         val steps = mission?.steps ?: emptyList()
-        if (steps.isNotEmpty() && s.over == null) { val seen = Seen(sim, me, plan.builds.map { it.first } + plan.units.values.mapNotNull { it.make }, plan.units.keys.filter { it > 0 }.toSet()); val was = step
+        if (steps.isNotEmpty() && s.over == null) { val seen = Seen(sim, me, plan.builds.map { it.first } + plan.units.values.mapNotNull { it.make }); val was = step
             while (step < steps.size - 1 && steps[step].done(seen)) step++
             if (step != was) ui("ready") }
         val guide = if (steps.isNotEmpty() && s.over == null && !running) steps[step].text else ""

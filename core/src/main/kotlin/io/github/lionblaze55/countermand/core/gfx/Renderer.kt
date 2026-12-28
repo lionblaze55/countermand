@@ -1,6 +1,6 @@
 /*
- * Draws the battle: camera, units, planning marks, effects and health bars. A port of the browser version's
- * renderer (reference/web/src/render.js). It only reads the simulation, it never changes it.
+ * Draws the battle: camera, units, planning marks, effects and health bars. It only reads the simulation, it
+ * never changes it.
  *
  * Each frame the game asks for what it wants drawn (units, marks, effects); that fills lists. frame() then
  * draws the shadows, the ground, the models and the lists, in that order.
@@ -165,12 +165,9 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
 
     init {
         if (quality > 0) {
-            shadowTex = gl.genTexture(); gl.bindTexture(Gl.TEXTURE_2D, shadowTex)
-            gl.texImage2D(Gl.TEXTURE_2D, 0, 0x81A6 /* DEPTH_COMPONENT24 */, shadowSize, shadowSize, 0x1902 /* DEPTH_COMPONENT */, Gl.UNSIGNED_INT, null)
-            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.LINEAR); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.LINEAR)
-            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, Gl.CLAMP_TO_EDGE); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE)
-            gl.texParameteri(Gl.TEXTURE_2D, 0x884C /* TEXTURE_COMPARE_MODE */, 0x884E /* COMPARE_REF_TO_TEXTURE */); gl.texParameteri(Gl.TEXTURE_2D, 0x884D /* TEXTURE_COMPARE_FUNC */, Gl.LEQUAL)
-            shadowFbo = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, shadowFbo); gl.framebufferTexture2D(Gl.FRAMEBUFFER, 0x8D00 /* DEPTH_ATTACHMENT */, Gl.TEXTURE_2D, shadowTex, 0)
+            shadowTex = gl.texture(shadowSize, shadowSize, Gl.DEPTH_COMPONENT24, Gl.DEPTH_COMPONENT, Gl.UNSIGNED_INT, true)
+            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_COMPARE_MODE, Gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_COMPARE_FUNC, Gl.LEQUAL)
+            shadowFbo = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, shadowFbo); gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.DEPTH_ATTACHMENT, Gl.TEXTURE_2D, shadowTex, 0)
             gl.bindFramebuffer(Gl.FRAMEBUFFER, screenFbo)
         }
     }
@@ -193,10 +190,7 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         waterMesh?.delete()
         val m = sim.map; val x0 = -Terrain.MARGIN * S; val x1 = (m.w + Terrain.MARGIN) * S; val z0 = -Terrain.MARGIN * S; val z1 = (m.h * Hex.ROW.toFloat() + Terrain.MARGIN) * S; val y = -0.3f
         waterMesh = if (terrain.hasWater) GpuMesh(gl, listOf(0 to 3), floatArrayOf(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0), null) else null
-        if (fogTex == 0) fogTex = gl.genTexture()
-        gl.bindTexture(Gl.TEXTURE_2D, fogTex); gl.texImage2D(Gl.TEXTURE_2D, 0, Gl.RGBA8, terrain.fogW, terrain.fogH, Gl.RGBA, Gl.UNSIGNED_BYTE, terrain.fogPixels)
-        gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.LINEAR); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.LINEAR)
-        gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, Gl.CLAMP_TO_EDGE); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE)
+        fogTex = gl.texture(terrain.fogW, terrain.fogH, Gl.RGBA8, Gl.RGBA, Gl.UNSIGNED_BYTE, true, terrain.fogPixels, fogTex)
         rig.td = 30f; rig.dist = 30f
         val rnd = Random(7); stars = if (terrain.th.hard) FloatArray(1500) { i -> when (i % 3) { 0 -> (rnd.nextFloat() * 1.6f - 0.3f) * m.w * S; 1 -> -7f - rnd.nextFloat() * 22f; else -> (rnd.nextFloat() * 1.6f - 0.3f) * m.h * S } } else FloatArray(0)
     }
@@ -215,10 +209,9 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
     }
     private fun dropGlow() { for (i in 0..1) { if (glowTex[i] != 0) gl.deleteTexture(glowTex[i]); if (glowFbo[i] != 0) gl.deleteFramebuffer(glowFbo[i]); glowTex[i] = 0; glowFbo[i] = 0 }; if (glowDepth != 0) gl.deleteTexture(glowDepth); glowDepth = 0; glowW = 0 }
     private fun sizeGlow(w: Int, h: Int) { if (w == glowW && h == glowH) return; dropGlow(); glowW = w; glowH = h
-        fun tex(format: Int, layout: Int, type: Int): Int { val t = gl.genTexture(); gl.bindTexture(Gl.TEXTURE_2D, t); gl.texImage2D(Gl.TEXTURE_2D, 0, format, w, h, layout, type, null); val f = if (layout == Gl.RGBA) Gl.LINEAR else Gl.NEAREST
-            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, Gl.CLAMP_TO_EDGE); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE); return t }
-        glowDepth = tex(0x81A6 /* DEPTH_COMPONENT24 */, 0x1902 /* DEPTH_COMPONENT */, Gl.UNSIGNED_INT)
-        for (i in 0..1) { glowTex[i] = tex(Gl.RGBA8, Gl.RGBA, Gl.UNSIGNED_BYTE); glowFbo[i] = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, glowFbo[i]); gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.COLOR_ATTACHMENT0, Gl.TEXTURE_2D, glowTex[i], 0); if (i == 0) gl.framebufferTexture2D(Gl.FRAMEBUFFER, 0x8D00 /* DEPTH_ATTACHMENT */, Gl.TEXTURE_2D, glowDepth, 0) } }
+        fun tex(format: Int, layout: Int, type: Int) = gl.texture(w, h, format, layout, type, layout == Gl.RGBA)
+        glowDepth = tex(Gl.DEPTH_COMPONENT24, Gl.DEPTH_COMPONENT, Gl.UNSIGNED_INT)
+        for (i in 0..1) { glowTex[i] = tex(Gl.RGBA8, Gl.RGBA, Gl.UNSIGNED_BYTE); glowFbo[i] = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, glowFbo[i]); gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.COLOR_ATTACHMENT0, Gl.TEXTURE_2D, glowTex[i], 0); if (i == 0) gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.DEPTH_ATTACHMENT, Gl.TEXTURE_2D, glowDepth, 0) } }
     /** Beams, sparks, lights and new arrivals shine a little past their edges. Models stand in front of what is behind them, which is why they are drawn here too. */
     private fun shine() { val pr = blurProg ?: return; sizeGlow(max(1, vw / 4), max(1, vh / 4))
         gl.bindFramebuffer(Gl.FRAMEBUFFER, glowFbo[0]); gl.viewport(0, 0, glowW, glowH); gl.clearColor(0f, 0f, 0f, 1f); gl.depthMask(true); gl.disable(Gl.BLEND); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
@@ -382,12 +375,10 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         if (picFbo == 0 || picW != w || picH != h) {
             if (picFbo != 0) { gl.deleteFramebuffer(picFbo); gl.deleteTexture(picTex); gl.deleteTexture(picDepth) }
             picW = w; picH = h
-            picTex = gl.genTexture(); gl.bindTexture(Gl.TEXTURE_2D, picTex); gl.texImage2D(Gl.TEXTURE_2D, 0, Gl.RGBA8, w, h, Gl.RGBA, Gl.UNSIGNED_BYTE, null)
-            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.LINEAR); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.LINEAR)
-            picDepth = gl.genTexture(); gl.bindTexture(Gl.TEXTURE_2D, picDepth); gl.texImage2D(Gl.TEXTURE_2D, 0, 0x81A6, w, h, 0x1902, Gl.UNSIGNED_INT, null)
-            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.NEAREST); gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.NEAREST)
+            picTex = gl.texture(w, h, Gl.RGBA8, Gl.RGBA, Gl.UNSIGNED_BYTE, true)
+            picDepth = gl.texture(w, h, Gl.DEPTH_COMPONENT24, Gl.DEPTH_COMPONENT, Gl.UNSIGNED_INT, false)
             picFbo = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, picFbo)
-            gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.COLOR_ATTACHMENT0, Gl.TEXTURE_2D, picTex, 0); gl.framebufferTexture2D(Gl.FRAMEBUFFER, 0x8D00, Gl.TEXTURE_2D, picDepth, 0)
+            gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.COLOR_ATTACHMENT0, Gl.TEXTURE_2D, picTex, 0); gl.framebufferTexture2D(Gl.FRAMEBUFFER, Gl.DEPTH_ATTACHMENT, Gl.TEXTURE_2D, picDepth, 0)
         }
         // stand the model on flat ground at the origin, alone
         for (p in pools.values) p.n = 0; flatGround = true; val shake = rig.shake; val step = onStep; onStep = null

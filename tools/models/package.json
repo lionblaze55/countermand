@@ -1,0 +1,8 @@
+{
+  "name": "countermand-models",
+  "private": true,
+  "type": "module",
+  "description": "Turns the models written in models.js and scenery.js into the file the game loads.",
+  "scripts": { "bake": "node bake.mjs" },
+  "dependencies": { "three": "0.188.0" }
+}

@@ -39,10 +39,7 @@ class AndroidGl : Gl {
     override fun uniform1i(loc: Int, v: Int) = GLES30.glUniform1i(loc, v)
     override fun uniform1f(loc: Int, v: Float) = GLES30.glUniform1f(loc, v)
     override fun uniform3f(loc: Int, a: Float, b: Float, c: Float) = GLES30.glUniform3f(loc, a, b, c)
-    override fun uniform4f(loc: Int, a: Float, b: Float, c: Float, d: Float) = GLES30.glUniform4f(loc, a, b, c, d)
     override fun uniformMatrix4fv(loc: Int, m: FloatArray) = GLES30.glUniformMatrix4fv(loc, 1, false, m, 0)
-    override fun uniform3fv(loc: Int, count: Int, v: FloatArray) = GLES30.glUniform3fv(loc, count, v, 0)
-
     override fun genBuffer() = gen { GLES30.glGenBuffers(1, it, 0) }
     override fun bindBuffer(target: Int, buffer: Int) = GLES30.glBindBuffer(target, buffer)
     override fun bufferData(target: Int, size: Int, data: Buffer?, usage: Int) = GLES30.glBufferData(target, size, data, usage)
@@ -68,7 +65,6 @@ class AndroidGl : Gl {
     override fun texSubImage2D(target: Int, level: Int, x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer) =
         GLES30.glTexSubImage2D(target, level, x, y, w, h, format, type, data)
     override fun texParameteri(target: Int, pname: Int, value: Int) = GLES30.glTexParameteri(target, pname, value)
-    override fun generateMipmap(target: Int) = GLES30.glGenerateMipmap(target)
     override fun deleteTexture(tex: Int) = del(tex) { GLES30.glDeleteTextures(1, it, 0) }
 
     override fun genFramebuffer() = gen { GLES30.glGenFramebuffers(1, it, 0) }
