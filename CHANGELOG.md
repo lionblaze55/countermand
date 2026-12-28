@@ -35,7 +35,6 @@ Maps
 - **A button in the editor puts the view back** when you have moved, zoomed or turned it.
 - **Units in the editor**: put any vehicle or structure on a map for any side, to be there when the battle starts.
 - The view zooms out far enough to see all of a huge map, and only what is in view is drawn.
-
 - Lists have an arrow where they go on, to the side or further down.
 - The overview map is always there on a huge map, and drawing it takes much less work.
 
