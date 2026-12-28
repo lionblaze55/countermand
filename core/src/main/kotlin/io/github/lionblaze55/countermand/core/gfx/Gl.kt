@@ -15,68 +15,141 @@ import java.nio.Buffer
 interface Gl {
     // state
     fun viewport(x: Int, y: Int, w: Int, h: Int)
+
     fun clearColor(r: Float, g: Float, b: Float, a: Float)
+
     fun clear(mask: Int)
+
     fun enable(cap: Int)
+
     fun disable(cap: Int)
+
     fun blendFunc(src: Int, dst: Int)
+
     fun depthMask(on: Boolean)
+
     fun getString(name: Int): String?
 
     // shaders and programs
     fun createShader(type: Int): Int
+
     fun shaderSource(shader: Int, src: String)
+
     fun compileShader(shader: Int)
+
     fun getShaderCompiled(shader: Int): Boolean
+
     fun getShaderInfoLog(shader: Int): String
+
     fun deleteShader(shader: Int)
+
     fun createProgram(): Int
+
     fun attachShader(program: Int, shader: Int)
+
     fun linkProgram(program: Int)
+
     fun getProgramLinked(program: Int): Boolean
+
     fun getProgramInfoLog(program: Int): String
+
     fun useProgram(program: Int)
+
     fun deleteProgram(program: Int)
+
     fun getUniformLocation(program: Int, name: String): Int
+
     fun uniform1i(loc: Int, v: Int)
+
     fun uniform1f(loc: Int, v: Float)
+
     fun uniform3f(loc: Int, a: Float, b: Float, c: Float)
+
     fun uniformMatrix4fv(loc: Int, m: FloatArray)
+
     /** Uploads [count] vec4 values from [v] to an array uniform. */
 
     // buffers and vertex arrays
     fun genBuffer(): Int
+
     fun bindBuffer(target: Int, buffer: Int)
+
     /** Uploads [size] bytes from [data] (positioned at 0). */
     fun bufferData(target: Int, size: Int, data: Buffer?, usage: Int)
+
     fun bufferSubData(target: Int, offset: Int, size: Int, data: Buffer)
+
     fun deleteBuffer(buffer: Int)
+
     fun genVertexArray(): Int
+
     fun bindVertexArray(vao: Int)
+
     fun deleteVertexArray(vao: Int)
+
     fun enableVertexAttribArray(index: Int)
-    fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int)
+
+    fun vertexAttribPointer(
+        index: Int,
+        size: Int,
+        type: Int,
+        normalized: Boolean,
+        stride: Int,
+        offset: Int,
+    )
+
     fun vertexAttribDivisor(index: Int, divisor: Int)
 
     // drawing
     fun drawArrays(mode: Int, first: Int, count: Int)
+
     fun drawElements(mode: Int, count: Int, type: Int, offset: Int)
+
     fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int)
 
     // textures
     fun genTexture(): Int
+
     fun bindTexture(target: Int, tex: Int)
+
     fun activeTexture(unit: Int)
-    fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer?)
-    fun texSubImage2D(target: Int, level: Int, x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer)
+
+    fun texImage2D(
+        target: Int,
+        level: Int,
+        internalFormat: Int,
+        w: Int,
+        h: Int,
+        format: Int,
+        type: Int,
+        data: Buffer?,
+    )
+
+    fun texSubImage2D(
+        target: Int,
+        level: Int,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        format: Int,
+        type: Int,
+        data: Buffer,
+    )
+
     fun texParameteri(target: Int, pname: Int, value: Int)
+
     fun deleteTexture(tex: Int)
 
     // framebuffers
     fun genFramebuffer(): Int
+
     fun bindFramebuffer(target: Int, fb: Int)
+
     fun framebufferTexture2D(target: Int, attachment: Int, texTarget: Int, tex: Int, level: Int)
+
     fun deleteFramebuffer(fb: Int)
+
     fun readPixels(x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, out: Buffer)
 
     companion object {

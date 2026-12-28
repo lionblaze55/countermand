@@ -7,7 +7,8 @@ package io.github.lionblaze55.countermand.core.gfx
 
 object Shaders {
     /** Lighting shared by the models and the ground. */
-    private const val LIGHT = """
+    private const val LIGHT =
+        """
 uniform vec3 uSunDir, uSunCol, uHemiSky, uHemiGnd, uSky, uGnd, uEye, uFogCol; uniform mat4 uLVP; uniform highp sampler2DShadow uShadow; uniform float uShadowOn, uEnv, uTime, uHaze; uniform vec3 uFrom, uTo;
 float shadow(vec3 w, vec3 n) {
   if (uShadowOn < .5) return 1.;
@@ -45,14 +46,17 @@ vec3 aces(vec3 c) {
 // everything fades into the distance, and so does the land round the map towards where it ends
 vec3 finish(vec3 c, vec3 w) { vec2 o = max(uFrom.xz - w.xz, w.xz - uTo.xz); return mix(pow(aces(c), vec3(1. / 2.2)), uFogCol, max(smoothstep(90., 190., distance(w, uEye) / (1. + uHaze)), smoothstep(8., 19., max(o.x, o.y)))); }
 """
-    private const val NOISE = """
+    private const val NOISE =
+        """
 float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y); }
 """
 
-    // --- models: one part drawn for every unit that has it. Per unit: where it is, its team colour, and
+    // --- models: one part drawn for every unit that has it. Per unit: where it is, its team
+    // colour, and
     // iFx = (hit flash, arrival height: parts above it are still missing, glow strength, darkness)
-    const val PART_VS = """
+    const val PART_VS =
+        """
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec3 aCol; layout(location = 3) in vec2 aKind;
 layout(location = 4) in mat4 iM; layout(location = 8) in vec3 iTeam; layout(location = 9) in vec4 iFx;
 uniform mat4 uVP; out vec3 vC, vT, vO, vP, vN, vN2; out vec2 vK; out vec4 vF;
@@ -61,7 +65,8 @@ void main() {
   vN = im * (aNrm / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])));
   vC = aCol; vT = iTeam; vK = aKind; vF = iFx; gl_Position = uVP * w;
 }"""
-    const val PART_FS = """
+    const val PART_FS =
+        """
 in vec3 vC, vT, vO, vP, vN, vN2; in vec2 vK; in vec4 vF; uniform float uGhost, uBloom;
 $LIGHT
 void main() {
@@ -82,11 +87,13 @@ void main() {
 }"""
 
     // --- ground and scenery
-    const val WORLD_VS = """
+    const val WORLD_VS =
+        """
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec3 aCol;
 uniform mat4 uVP; out vec3 vW, vN, vC;
 void main() { vW = aPos; vN = aNrm; vC = aCol; gl_Position = uVP * vec4(aPos, 1.); }"""
-    const val WORLD_FS = """
+    const val WORLD_FS =
+        """
 in vec3 vW, vN, vC; uniform float uGround, uHard, uRough, uMetal, uGrid; uniform sampler2D uFog; uniform vec3 uFO, uFS, uFowC;
 $LIGHT
 $NOISE
@@ -113,10 +120,12 @@ void main() {
 }"""
 
     // --- water, or lava
-    const val WATER_VS = """
+    const val WATER_VS =
+        """
 layout(location = 0) in vec3 aPos; uniform mat4 uVP; out vec3 vW;
 void main() { vW = aPos; gl_Position = uVP * vec4(aPos, 1.); }"""
-    const val WATER_FS = """
+    const val WATER_FS =
+        """
 in vec3 vW; uniform float uTime, uLava; uniform vec3 uC, uSky, uFowC, uFO, uFS, uFrom, uTo; uniform sampler2D uFog;
 $NOISE
 void main() {
@@ -130,13 +139,17 @@ void main() {
   fragColor = vec4(pow(pow(max(c, 0.), vec3(uLava > .5 ? 2.2 : 1.45)), vec3(1. / 2.2)), al * smoothstep(19., 8., max(o.x, o.y)));
 }"""
 
-    // --- flat coloured triangles rebuilt every frame: paths, rings, beams, sparks, smoke, health bars.
-    // The third texture number picks the look: 0 flat, 1 soft round glow, 2 smoke puff, 3 beam, 4 ring, 5 dashes that move
-    const val BATCH_VS = """
+    // --- flat coloured triangles rebuilt every frame: paths, rings, beams, sparks, smoke, health
+    // bars.
+    // The third texture number picks the look: 0 flat, 1 soft round glow, 2 smoke puff, 3 beam, 4
+    // ring, 5 dashes that move
+    const val BATCH_VS =
+        """
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec4 aCol; layout(location = 2) in vec3 aUv;
 uniform mat4 uVP; out vec4 vC; out vec3 vU;
 void main() { vC = aCol; vU = aUv; gl_Position = uVP * vec4(aPos, 1.); }"""
-    const val BATCH_FS = """
+    const val BATCH_FS =
+        """
 in vec4 vC; in vec3 vU; uniform float uTime;
 $NOISE
 void main() {
@@ -150,11 +163,14 @@ void main() {
   fragColor = vec4(pow(max(col, 0.), vec3(1. / 2.2)), a);
 }"""
 
-    // --- glow, on High graphics: everything that shines, drawn small, blurred and laid over the picture
-    const val FULL_VS = """
+    // --- glow, on High graphics: everything that shines, drawn small, blurred and laid over the
+    // picture
+    const val FULL_VS =
+        """
 layout(location = 0) in vec3 aPos; out vec2 vUv;
 void main() { vUv = aPos.xy * .5 + .5; gl_Position = vec4(aPos.xy, 0., 1.); }"""
-    const val BLUR_FS = """
+    const val BLUR_FS =
+        """
 in vec2 vUv; uniform sampler2D uTex; uniform vec3 uStep;
 void main() {
   vec3 c = texture(uTex, vUv).rgb * .227;
@@ -164,10 +180,13 @@ void main() {
 }"""
 
     // --- shadows: the same shapes drawn from the sun, keeping only how far away they are
-    const val SHADOW_PART_VS = """
+    const val SHADOW_PART_VS =
+        """
 layout(location = 0) in vec3 aPos; layout(location = 4) in mat4 iM; layout(location = 9) in vec4 iFx; uniform mat4 uVP; out float vCut;
 void main() { vec4 w = iM * vec4(aPos, 1.); vCut = iFx.y < 90. ? iFx.y - w.y : 1.; gl_Position = uVP * w; }"""
-    const val SHADOW_PART_FS = "in float vCut; void main() { if (vCut < 0.) discard; fragColor = vec4(1.); }"
-    const val SHADOW_WORLD_VS = "layout(location = 0) in vec3 aPos; uniform mat4 uVP; void main() { gl_Position = uVP * vec4(aPos, 1.); }"
+    const val SHADOW_PART_FS =
+        "in float vCut; void main() { if (vCut < 0.) discard; fragColor = vec4(1.); }"
+    const val SHADOW_WORLD_VS =
+        "layout(location = 0) in vec3 aPos; uniform mat4 uVP; void main() { gl_Position = uVP * vec4(aPos, 1.); }"
     const val SHADOW_WORLD_FS = "void main() { fragColor = vec4(1.); }"
 }

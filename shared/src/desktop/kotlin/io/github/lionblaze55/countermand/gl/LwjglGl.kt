@@ -5,83 +5,174 @@
 package io.github.lionblaze55.countermand.gl
 
 import io.github.lionblaze55.countermand.core.gfx.Gl
-import org.lwjgl.opengles.GLES30
-import org.lwjgl.system.MemoryUtil
 import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import java.nio.ShortBuffer
+import org.lwjgl.opengles.GLES30
+import org.lwjgl.system.MemoryUtil
 
 /** OpenGL ES through LWJGL. A context must be current on the calling thread (see [Headless]). */
 class LwjglGl : Gl {
     /** The native address of a direct buffer at its current position, or 0 for null. */
-    private fun addr(b: Buffer?): Long = when (b) {
-        null -> 0L
-        is ByteBuffer -> MemoryUtil.memAddress(b)
-        is FloatBuffer -> MemoryUtil.memAddress(b)
-        is IntBuffer -> MemoryUtil.memAddress(b)
-        is ShortBuffer -> MemoryUtil.memAddress(b)
-        else -> error("unsupported buffer type ${b.javaClass}")
-    }
+    private fun addr(b: Buffer?): Long =
+        when (b) {
+            null -> 0L
+            is ByteBuffer -> MemoryUtil.memAddress(b)
+            is FloatBuffer -> MemoryUtil.memAddress(b)
+            is IntBuffer -> MemoryUtil.memAddress(b)
+            is ShortBuffer -> MemoryUtil.memAddress(b)
+            else -> error("unsupported buffer type ${b.javaClass}")
+        }
 
     override fun viewport(x: Int, y: Int, w: Int, h: Int) = GLES30.glViewport(x, y, w, h)
-    override fun clearColor(r: Float, g: Float, b: Float, a: Float) = GLES30.glClearColor(r, g, b, a)
+
+    override fun clearColor(r: Float, g: Float, b: Float, a: Float) =
+        GLES30.glClearColor(r, g, b, a)
+
     override fun clear(mask: Int) = GLES30.glClear(mask)
+
     override fun enable(cap: Int) = GLES30.glEnable(cap)
+
     override fun disable(cap: Int) = GLES30.glDisable(cap)
+
     override fun blendFunc(src: Int, dst: Int) = GLES30.glBlendFunc(src, dst)
+
     override fun depthMask(on: Boolean) = GLES30.glDepthMask(on)
+
     override fun getString(name: Int): String? = GLES30.glGetString(name)
 
     override fun createShader(type: Int) = GLES30.glCreateShader(type)
-    override fun shaderSource(shader: Int, src: String) = GLES30.glShaderSource(shader, src)
-    override fun compileShader(shader: Int) = GLES30.glCompileShader(shader)
-    override fun getShaderCompiled(shader: Int) = GLES30.glGetShaderi(shader, GLES30.GL_COMPILE_STATUS) != 0
-    override fun getShaderInfoLog(shader: Int): String = GLES30.glGetShaderInfoLog(shader)
-    override fun deleteShader(shader: Int) = GLES30.glDeleteShader(shader)
-    override fun createProgram() = GLES30.glCreateProgram()
-    override fun attachShader(program: Int, shader: Int) = GLES30.glAttachShader(program, shader)
-    override fun linkProgram(program: Int) = GLES30.glLinkProgram(program)
-    override fun getProgramLinked(program: Int) = GLES30.glGetProgrami(program, GLES30.GL_LINK_STATUS) != 0
-    override fun getProgramInfoLog(program: Int): String = GLES30.glGetProgramInfoLog(program)
-    override fun useProgram(program: Int) = GLES30.glUseProgram(program)
-    override fun deleteProgram(program: Int) = GLES30.glDeleteProgram(program)
-    override fun getUniformLocation(program: Int, name: String) = GLES30.glGetUniformLocation(program, name)
-    override fun uniform1i(loc: Int, v: Int) = GLES30.glUniform1i(loc, v)
-    override fun uniform1f(loc: Int, v: Float) = GLES30.glUniform1f(loc, v)
-    override fun uniform3f(loc: Int, a: Float, b: Float, c: Float) = GLES30.glUniform3f(loc, a, b, c)
-    override fun uniformMatrix4fv(loc: Int, m: FloatArray) = GLES30.glUniformMatrix4fv(loc, false, m)
-    override fun genBuffer() = GLES30.glGenBuffers()
-    override fun bindBuffer(target: Int, buffer: Int) = GLES30.glBindBuffer(target, buffer)
-    override fun bufferData(target: Int, size: Int, data: Buffer?, usage: Int) = GLES30.nglBufferData(target, size.toLong(), addr(data), usage)
-    override fun bufferSubData(target: Int, offset: Int, size: Int, data: Buffer) = GLES30.nglBufferSubData(target, offset.toLong(), size.toLong(), addr(data))
-    override fun deleteBuffer(buffer: Int) = GLES30.glDeleteBuffers(buffer)
-    override fun genVertexArray() = GLES30.glGenVertexArrays()
-    override fun bindVertexArray(vao: Int) = GLES30.glBindVertexArray(vao)
-    override fun deleteVertexArray(vao: Int) = GLES30.glDeleteVertexArrays(vao)
-    override fun enableVertexAttribArray(index: Int) = GLES30.glEnableVertexAttribArray(index)
-    override fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int) =
-        GLES30.glVertexAttribPointer(index, size, type, normalized, stride, offset.toLong())
-    override fun vertexAttribDivisor(index: Int, divisor: Int) = GLES30.glVertexAttribDivisor(index, divisor)
 
-    override fun drawArrays(mode: Int, first: Int, count: Int) = GLES30.glDrawArrays(mode, first, count)
-    override fun drawElements(mode: Int, count: Int, type: Int, offset: Int) = GLES30.glDrawElements(mode, count, type, offset.toLong())
-    override fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int) = GLES30.glDrawArraysInstanced(mode, first, count, instances)
+    override fun shaderSource(shader: Int, src: String) = GLES30.glShaderSource(shader, src)
+
+    override fun compileShader(shader: Int) = GLES30.glCompileShader(shader)
+
+    override fun getShaderCompiled(shader: Int) =
+        GLES30.glGetShaderi(shader, GLES30.GL_COMPILE_STATUS) != 0
+
+    override fun getShaderInfoLog(shader: Int): String = GLES30.glGetShaderInfoLog(shader)
+
+    override fun deleteShader(shader: Int) = GLES30.glDeleteShader(shader)
+
+    override fun createProgram() = GLES30.glCreateProgram()
+
+    override fun attachShader(program: Int, shader: Int) = GLES30.glAttachShader(program, shader)
+
+    override fun linkProgram(program: Int) = GLES30.glLinkProgram(program)
+
+    override fun getProgramLinked(program: Int) =
+        GLES30.glGetProgrami(program, GLES30.GL_LINK_STATUS) != 0
+
+    override fun getProgramInfoLog(program: Int): String = GLES30.glGetProgramInfoLog(program)
+
+    override fun useProgram(program: Int) = GLES30.glUseProgram(program)
+
+    override fun deleteProgram(program: Int) = GLES30.glDeleteProgram(program)
+
+    override fun getUniformLocation(program: Int, name: String) =
+        GLES30.glGetUniformLocation(program, name)
+
+    override fun uniform1i(loc: Int, v: Int) = GLES30.glUniform1i(loc, v)
+
+    override fun uniform1f(loc: Int, v: Float) = GLES30.glUniform1f(loc, v)
+
+    override fun uniform3f(loc: Int, a: Float, b: Float, c: Float) =
+        GLES30.glUniform3f(loc, a, b, c)
+
+    override fun uniformMatrix4fv(loc: Int, m: FloatArray) =
+        GLES30.glUniformMatrix4fv(loc, false, m)
+
+    override fun genBuffer() = GLES30.glGenBuffers()
+
+    override fun bindBuffer(target: Int, buffer: Int) = GLES30.glBindBuffer(target, buffer)
+
+    override fun bufferData(target: Int, size: Int, data: Buffer?, usage: Int) =
+        GLES30.nglBufferData(target, size.toLong(), addr(data), usage)
+
+    override fun bufferSubData(target: Int, offset: Int, size: Int, data: Buffer) =
+        GLES30.nglBufferSubData(target, offset.toLong(), size.toLong(), addr(data))
+
+    override fun deleteBuffer(buffer: Int) = GLES30.glDeleteBuffers(buffer)
+
+    override fun genVertexArray() = GLES30.glGenVertexArrays()
+
+    override fun bindVertexArray(vao: Int) = GLES30.glBindVertexArray(vao)
+
+    override fun deleteVertexArray(vao: Int) = GLES30.glDeleteVertexArrays(vao)
+
+    override fun enableVertexAttribArray(index: Int) = GLES30.glEnableVertexAttribArray(index)
+
+    override fun vertexAttribPointer(
+        index: Int,
+        size: Int,
+        type: Int,
+        normalized: Boolean,
+        stride: Int,
+        offset: Int,
+    ) = GLES30.glVertexAttribPointer(index, size, type, normalized, stride, offset.toLong())
+
+    override fun vertexAttribDivisor(index: Int, divisor: Int) =
+        GLES30.glVertexAttribDivisor(index, divisor)
+
+    override fun drawArrays(mode: Int, first: Int, count: Int) =
+        GLES30.glDrawArrays(mode, first, count)
+
+    override fun drawElements(mode: Int, count: Int, type: Int, offset: Int) =
+        GLES30.glDrawElements(mode, count, type, offset.toLong())
+
+    override fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int) =
+        GLES30.glDrawArraysInstanced(mode, first, count, instances)
 
     override fun genTexture() = GLES30.glGenTextures()
+
     override fun bindTexture(target: Int, tex: Int) = GLES30.glBindTexture(target, tex)
+
     override fun activeTexture(unit: Int) = GLES30.glActiveTexture(unit)
-    override fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer?) =
-        GLES30.nglTexImage2D(target, level, internalFormat, w, h, 0, format, type, addr(data))
-    override fun texSubImage2D(target: Int, level: Int, x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer) =
-        GLES30.nglTexSubImage2D(target, level, x, y, w, h, format, type, addr(data))
-    override fun texParameteri(target: Int, pname: Int, value: Int) = GLES30.glTexParameteri(target, pname, value)
+
+    override fun texImage2D(
+        target: Int,
+        level: Int,
+        internalFormat: Int,
+        w: Int,
+        h: Int,
+        format: Int,
+        type: Int,
+        data: Buffer?,
+    ) = GLES30.nglTexImage2D(target, level, internalFormat, w, h, 0, format, type, addr(data))
+
+    override fun texSubImage2D(
+        target: Int,
+        level: Int,
+        x: Int,
+        y: Int,
+        w: Int,
+        h: Int,
+        format: Int,
+        type: Int,
+        data: Buffer,
+    ) = GLES30.nglTexSubImage2D(target, level, x, y, w, h, format, type, addr(data))
+
+    override fun texParameteri(target: Int, pname: Int, value: Int) =
+        GLES30.glTexParameteri(target, pname, value)
+
     override fun deleteTexture(tex: Int) = GLES30.glDeleteTextures(tex)
 
     override fun genFramebuffer() = GLES30.glGenFramebuffers()
+
     override fun bindFramebuffer(target: Int, fb: Int) = GLES30.glBindFramebuffer(target, fb)
-    override fun framebufferTexture2D(target: Int, attachment: Int, texTarget: Int, tex: Int, level: Int) = GLES30.glFramebufferTexture2D(target, attachment, texTarget, tex, level)
+
+    override fun framebufferTexture2D(
+        target: Int,
+        attachment: Int,
+        texTarget: Int,
+        tex: Int,
+        level: Int,
+    ) = GLES30.glFramebufferTexture2D(target, attachment, texTarget, tex, level)
+
     override fun deleteFramebuffer(fb: Int) = GLES30.glDeleteFramebuffers(fb)
-    override fun readPixels(x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, out: Buffer) = GLES30.nglReadPixels(x, y, w, h, format, type, addr(out))
+
+    override fun readPixels(x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, out: Buffer) =
+        GLES30.nglReadPixels(x, y, w, h, format, type, addr(out))
 }
