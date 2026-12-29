@@ -39,9 +39,8 @@ object MapText {
     const val LAND_CHARS = "jdil"
 
     /**
-     * [old]: pads are given out the way they were before ties were settled fairly, for battles that
-     * began then. [lands], if given, is a second grid the same shape as [rows]: a land's letter
-     * where a tile has the look of another land than the map's, anything else where it has not.
+     * [lands], if given, is a second grid the same shape as [rows]: a land's letter where a tile
+     * has the look of another land than the map's, anything else where it has not.
      */
     fun parse(
         id: String,
@@ -49,7 +48,6 @@ object MapText {
         theme: String,
         rows: List<String>,
         lands: List<String>? = null,
-        old: Boolean = false,
         units: List<String> = emptyList(),
         sides: List<String> = emptyList(),
         story: List<String>? = null,
@@ -151,7 +149,7 @@ object MapText {
             val all =
                 db.indices.filter { db[it] == near }.map { "hq" to it } +
                     ds.indices.filter { ds[it] == near }.map { "node" to it }
-            if (old || all.size == 1) zone[k] = all[0] else tied[k] = all
+            if (all.size == 1) zone[k] = all[0] else tied[k] = all
         }
         // the ties are settled after the rest, by what is the same for every side, and not by which
         // comes first on the map
@@ -202,7 +200,6 @@ object MapText {
                 zone,
                 tele,
                 biome,
-                old,
                 put.values.toList(),
                 if (said) plan else emptyList(),
             )
@@ -287,24 +284,7 @@ object MapText {
 
     /** A whole map as one piece of text. */
     fun text(m: GameMap) =
-        write(
-            m.name,
-            m.theme + (if (m.old) OLD else ""),
-            format(m),
-            lands(m),
-            units(m),
-            sides(m),
-            m.plot?.lines(),
-        )
-
-    /** After the theme in a map's text: its pads are given out the old way. */
-    private const val OLD = "!"
-
-    /** Marks the text of a map that a battle from before the change is being played on. */
-    fun asOld(text: String) =
-        text.lines().joinToString("\n") {
-            if (it.startsWith("theme=") && !it.endsWith(OLD)) it + OLD else it
-        }
+        write(m.name, m.theme, format(m), lands(m), units(m), sides(m), m.plot?.lines())
 
     /**
      * A map as text again, the way [parse] reads it. Pads that a base or station gets anyway are
@@ -351,8 +331,7 @@ object MapText {
 
     /**
      * A map as one piece of text, to keep in a file or send to another player: its name, its theme,
-     * its rows, and what only some maps have, each under its heading. A map with units always has
-     * its lands written too: 3.3.0 and older then read the map and leave the units out.
+     * its rows, and what only some maps have, each under its heading.
      */
     fun write(
         name: String,
@@ -366,9 +345,7 @@ object MapText {
         val mixed = lands != null && lands.any { r -> r.any { it in LAND_CHARS } }
         return (listOf("name=${name.replace("\n", " ")}", "theme=$theme") +
                 rows.map { it.replace(' ', '_') } +
-                (if (mixed || units.isNotEmpty() || sides.isNotEmpty() || story != null)
-                    listOf("lands") + (lands ?: rows.map { ".".repeat(it.length) })
-                else emptyList()) +
+                (if (mixed) listOf("lands") + lands!! else emptyList()) +
                 (if (units.isNotEmpty()) listOf("units") + units else emptyList()) +
                 (if (sides.isNotEmpty()) listOf("sides") + sides else emptyList()) +
                 (if (story != null) listOf("story") + story else emptyList()))
@@ -393,10 +370,9 @@ object MapText {
                 parse(
                     id,
                     lines[0].substring(5).take(40),
-                    lines[1].substring(6).removeSuffix(OLD),
+                    lines[1].substring(6),
                     rows,
                     part("lands").takeIf { it.isNotEmpty() },
-                    lines[1].endsWith(OLD),
                     part("units"),
                     part("sides"),
                     part("story").takeIf { "story" in body },
@@ -404,30 +380,4 @@ object MapText {
             }
             .getOrNull()
     }
-
-    /**
-     * The campaign's own maps. Their ids start with "c_" and they are not offered for ordinary
-     * battles.
-     */
-    val CAMPAIGN =
-        listOf(
-            // a short, open valley: your base in the west, a station in the middle, and theirs in
-            // the east, out of reach of a tank at the station
-            parse(
-                "c_drill",
-                "Proving Ground",
-                "jungle",
-                listOf(
-                    "...tt.....#......",
-                    "..........#......",
-                    "............t....",
-                    "......c..........",
-                    "..H....N......H..",
-                    "........c........",
-                    "....t............",
-                    ".....#....tt.....",
-                    ".....#...........",
-                ),
-            )
-        )
 }

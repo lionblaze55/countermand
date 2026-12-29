@@ -344,7 +344,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     }
 
     private fun mapText(): String? {
-        if (Data.known(map)) return null
+        if (map in Data.MAPS) return null
         return MapText.text(Data.map(map))
     }
 
@@ -578,8 +578,6 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
 
     private fun toLobby() {
         phase = "lobby"
-        map = map.removePrefix("old_")
-        rules = rules.today()
         over = false
         mended = -1
         epoch = 0
@@ -700,7 +698,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
                 who.add(s.id)
             }
         }
-        val c = Cfg(map, System.nanoTime(), null, false, players, rules)
+        val c = Cfg(map, System.nanoTime(), players, rules)
         cfg = c
         ids = who
         me = who.indexOf(myId)
@@ -1404,7 +1402,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
                 own.id
             } else
                 (m["map"] ?: m["cfg"]!!.jsonObject["map"])!!.jsonPrimitive.content.also {
-                    check(Data.known(it))
+                    check(it in Data.MAPS)
                 }
     }
 

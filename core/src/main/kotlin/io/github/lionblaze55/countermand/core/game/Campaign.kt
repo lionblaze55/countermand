@@ -200,8 +200,6 @@ object Campaign {
         Cfg(
             m.map,
             seed,
-            null,
-            false,
             m.seats.mapIndexed { i, s ->
                 PlayerCfg(
                     s.name,

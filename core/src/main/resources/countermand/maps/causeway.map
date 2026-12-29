@@ -39,7 +39,7 @@ C A player
 D B bot
 story
 brief=Eight power stations feed the coast, and whoever holds five of them long enough has won it. Best with a friend on the other western base.
-rules={"len":5.0,"start":600,"base":100,"node":100,"orb":1,"plan":0,"siege":1,"guard":1,"grow":1,"raze":1,"now":1}
+rules={"len":5.0,"start":600,"base":100,"node":100,"orb":1,"plan":0,"siege":1,"grow":1,"raze":1}
 goal=stations A 5 3
 goal=stations B 5 3
 when=turn 1 0

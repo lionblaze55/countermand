@@ -62,9 +62,9 @@ fun GameScreen.resume(id: String) {
     val cfg = Wire.cfg(h["cfg"] as JsonObject, battles!!.list().first { it.id == id }.mapId)
     me = s("me").toInt()
     if (!net && mission == null) {
-        mapId = cfg.map.removePrefix("old_")
+        mapId = cfg.map
         level = s("level")
-        rules = cfg.rules.today()
+        rules = cfg.rules
         again = cfg
     }
     replay(cfg, lines.map { it["b"] as JsonObject }, net)

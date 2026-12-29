@@ -36,7 +36,7 @@ A A player 700
 B B bot 200
 story
 brief=One side has to walk a prototype Giant Mech across the pan and hold the landing field in the east. The other has to see that it never gets there.
-rules={"len":5.0,"start":500,"base":100,"node":100,"orb":1,"plan":0,"siege":1,"guard":1,"grow":1,"raze":1,"now":1}
+rules={"len":5.0,"start":500,"base":100,"node":100,"orb":1,"plan":0,"siege":1,"grow":1,"raze":1}
 goal=protect A 4 5
 goal=area A 17 5 2 2
 goal=destroy B 4 5

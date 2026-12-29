@@ -60,8 +60,7 @@ class SceneEditTest {
         assertEquals(placed, m.units.size)
         assertEquals(e.text(), SceneEdit(m).text())
         Data.register(m)
-        val sim =
-            Sim.create(Cfg("u_sc", 4, null, false, List(2) { PlayerCfg("P$it", "ai", it, it, it) }))
+        val sim = Sim.create(Cfg("u_sc", 4, List(2) { PlayerCfg("P$it", "ai", it, it, it) }))
         assertEquals(placed + 2, sim.s.ents.size)
         for (u in m.units) assertEquals(
             u.kind,
@@ -69,8 +68,7 @@ class SceneEditTest {
         )
         assertEquals("a station with their building on its pads is theirs", 1, sim.s.nodes[0].owner)
         // a seat nobody has brings no units
-        val solo =
-            Sim.create(Cfg("u_sc", 4, null, false, listOf(PlayerCfg("P", "ai", 0, 0, seat = 1))))
+        val solo = Sim.create(Cfg("u_sc", 4, listOf(PlayerCfg("P", "ai", 0, 0, seat = 1))))
         assertTrue(solo.s.ents.all { it.o == 0 })
         assertEquals(1 + m.units.count { it.side == 1 }, solo.s.ents.size)
         Data.forget("u_sc")

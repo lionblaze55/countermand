@@ -231,8 +231,6 @@ class NetTest {
             Cfg(
                 "gulch",
                 99,
-                null,
-                false,
                 listOf(
                     PlayerCfg("A", "human", 0, 0, 0),
                     PlayerCfg("B", "ai", 1, 1, 1, -0.15, "normal"),

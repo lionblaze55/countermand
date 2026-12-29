@@ -33,7 +33,7 @@ class Sim(val s: State) {
     val h = map.h
     private var t = map.t
     /** Steps in one action phase. */
-    val ticks = Hex.round((s.cfg.len ?: s.cfg.rules.len) * Data.TPS)
+    val ticks = Hex.round(s.cfg.rules.len * Data.TPS)
     var ev = ArrayList<Ev>()
     private val hits = ArrayList<Hit>()
 
@@ -154,7 +154,7 @@ class Sim(val s: State) {
     /** The team something belongs to; -1 for a power station nobody holds. */
     fun teamOf(e: Ent) = if (e.o < 0) -1 else s.players[e.o].team
 
-    private fun type(e: Ent) = (if (modern) null else Data.BEFORE[e.t]) ?: Data.T.getValue(e.t)
+    private fun type(e: Ent) = Data.T.getValue(e.t)
 
     private fun high(e: Ent) = type(e).cls == "a" && !type(e).low
 
@@ -238,41 +238,20 @@ class Sim(val s: State) {
         return st
     }
 
-    /** Whether this is played by the numbers of today: see [Rules.modern]. */
-    private val modern = s.cfg.rules.modern
-
-    /** What can be built, and which upgrades there are for a kind of unit, in this battle. */
-    val structures = Data.STRUCTURES.filter { modern || it !in Data.SINCE }
-    val vehicles = Data.VEHICLES.filter { modern || it !in Data.SINCE }
-
-    private val offers =
-        Data.UP.keys.associateWith { kind ->
-            val all = Data.upgrades(kind)
-            if (modern) all.filter { kind to it.id !in Data.GONE }
-            else all.map { if (it.id == "arm") it.copy(cost = Data.BEFORE_FABRICATOR) else it }
-        }
-
-    fun upgrades(kind: String) = offers[kind].orEmpty()
-
-    fun upgrade(kind: String, id: String) = upgrades(kind).firstOrNull { it.id == id }
-
     // --- costs and permissions (the interface asks these too) ---
     fun income(pid: Int): Int {
         val p = s.players[pid]
         if (!p.alive) return 0
         val n = s.nodes.count { it.owner == pid && !it.wreck }
         // a side that has a lot of them gets less out of each further one
-        val full = if (modern) min(n, Data.NODES_FULL) else n
+        val full = min(n, Data.NODES_FULL)
         var v = s.cfg.rules.base + s.cfg.rules.node * full + s.cfg.rules.node / 2 * (n - full)
-        for (e in s.ents) if (e.o == pid && !e.dead) {
-            if ("react" in e.up) v += if (e.t == "hq") 75 else 50
-            v += stats(e).make
-        }
+        for (e in s.ents) if (e.o == pid && !e.dead) v += stats(e).make
         return Hex.round(v * (1 + s.cfg.players[pid].bonus))
     }
 
     fun canUpgrade(e: Ent, id: String, extra: List<String> = emptyList()): Boolean {
-        val u = upgrade(e.t, id) ?: return false
+        val u = Data.up(e.t, id) ?: return false
         val have = e.up + extra
         if (id in have || (u.req != null && u.req !in have)) return false
         return Data.UP.getValue(e.t).none { o -> o.id in have && (o.ex == id || u.ex == o.id) }
@@ -286,7 +265,7 @@ class Sim(val s: State) {
      * station keeps working when it is shot to rubble, but nothing is added until it is repaired.
      */
     fun canPlace(pid: Int, kind: String, x: Int, y: Int, taken: Set<Int>? = null): Boolean {
-        if (!inside(x, y) || kind !in structures) return false
+        if (!inside(x, y) || kind !in Data.STRUCTURES) return false
         val k = key(x, y)
         val z = map.zone[k] ?: return false
         if (gnd[k] != 0 || (taken != null && k in taken)) return false
@@ -382,8 +361,7 @@ class Sim(val s: State) {
         return ""
     }
 
-    fun orbitalCost(e: Ent) =
-        (if (modern) Data.ORBITAL.cost else Data.BEFORE_ORBITAL) - if ("link" in e.up) 100 else 0
+    fun orbitalCost(e: Ent) = Data.ORBITAL.cost - if ("link" in e.up) 100 else 0
 
     fun specialReady(e: Ent, extra: List<String> = emptyList()): Boolean {
         val sp = Data.SPECIALS[e.t] ?: return false
@@ -503,7 +481,7 @@ class Sim(val s: State) {
             for ((id, up) in o.ups) {
                 val e = byId[id] ?: continue
                 if (e.o != pid || !canUpgrade(e, up)) continue
-                val u = upgrade(e.t, up)!!
+                val u = Data.up(e.t, up)!!
                 if (p.energy < u.cost) continue
                 p.energy -= u.cost
                 val a = stats(e)
@@ -531,7 +509,7 @@ class Sim(val s: State) {
                 if ((u.special || u.strike != null) && specialReady(e)) startSpecial(e, u.strike, p)
                 if (
                     u.make != null &&
-                        u.make in vehicles &&
+                        u.make in Data.VEHICLES &&
                         whyNot(pid, e, u.make) == "" &&
                         p.energy >= Data.T.getValue(u.make).cost
                 ) {
@@ -1335,11 +1313,7 @@ class Sim(val s: State) {
             f.t--
             if (f.t % 10 == 0)
                 for (e in s.ents) if (
-                    !e.dead &&
-                        e.x == f.x &&
-                        e.y == f.y &&
-                        !high(e) &&
-                        !(modern && fireproof(e, f.o))
+                    !e.dead && e.x == f.x && e.y == f.y && !high(e) && !fireproof(e, f.o)
                 )
                     ignite(e, f.o, f.h)
         }
@@ -1512,15 +1486,15 @@ class Sim(val s: State) {
                 q.dead ||
                     teamOf(q) != team ||
                     dist(e, q) > st.healR ||
-                    (q === e && e.t != "repair") ||
+                    q === e ||
                     // structures are repaired by their own rule: see [repair]
-                    (modern && type(q).cls == "s")
+                    type(q).cls == "s"
             )
                 continue
             val m = stats(q).hp
             if (q.hp >= m) continue
             val was = q.hp
-            q.hp = min(m, q.hp + st.heal / 4 * (if (q === e) 2 else 1))
+            q.hp = min(m, q.hp + st.heal / 4)
             s.players[e.o].rep += q.hp - was
             if (s.tick % 10 < 5) weld(e, q)
         }
@@ -1528,7 +1502,7 @@ class Sim(val s: State) {
 
     private fun siege(): Double {
         val n = s.turn - Data.SIEGE_TURN
-        return if (!(s.cfg.siege || s.cfg.rules.siege) || n <= 0) 1.0 else min(3.0, 1 + n * 0.07)
+        return if (!s.cfg.rules.siege || n <= 0) 1.0 else min(3.0, 1 + n * 0.07)
     }
 
     private fun applyHits() {
@@ -1645,7 +1619,7 @@ class Sim(val s: State) {
             if (mixed) continue
             val px = planeX(n.x, n.y)
             val py = planeY(n.y)
-            if (s.cfg.rules.guard && own >= 0) {
+            if (own >= 0) {
                 val g = guard(i)
                 if (g != null) {
                     if (n.cap > 0) n.cap--
@@ -1673,9 +1647,8 @@ class Sim(val s: State) {
      * for it.
      */
     private fun repair() {
-        if (modern)
-            for (q in s.ents) if (!q.dead && type(q).cls == "s" && q.hp < stats(q).hp)
-                mend(q, menders(q))
+        for (q in s.ents) if (!q.dead && type(q).cls == "s" && q.hp < stats(q).hp)
+            mend(q, menders(q))
         if (s.cfg.rules.raze) for (n in s.nodes) rebuild(n)
     }
 

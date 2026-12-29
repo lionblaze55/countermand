@@ -96,12 +96,9 @@ differ between machines, no clocks, no iteration over hash maps where order matt
 bot asks may change the battle: `Sim.sees` is for them, `spots` (which remembers) is for the rules. `StepTest`
 checks this with two devices that draw at different moments.
 
-**A battle that began in an older version plays out as it did then.** Saved battles are replayed from their
-orders, so a change to the rules needs a switch in `Rules` that old battles leave off (as `guard` is), a number that
-changes keeps its old value under `BEFORE` in `data.json` (see `Rules.modern`), and a changed built-in map keeps its
-old form (`Data.OLD`). `Net.RULES` goes up with every such change, so rooms turn
-away devices on another version; `Net.SAME_SINCE` is the oldest version whose saved battles can still be
-continued. `BattlesTest` reads battles as 3.2 and 3.3 wrote them.
+**A change to the rules, a number or a built-in map raises `Net.RULES`.** Rooms then turn away devices on another
+version, and battles saved by other rules are cleared, because replaying their orders would give another battle.
+Campaign progress, settings and the player's own maps are not touched. `GoldenTest` fails when this was forgotten.
 
 **Touch first.** Every control is at least 44 dp. Buttons sit in the corners, where thumbs are. A list that goes on
 shows an arrow. Text is typed with the system's keyboard.
@@ -111,11 +108,9 @@ player's colour goes with them to any base.
 
 ## Where the numbers and maps come from
 
-- `core/src/main/resources/countermand/data.json`: every balance number and the seven original maps.
-- `core/src/main/resources/countermand/maps/country.map`: the huge map, written by `tools/huge-map.py`.
-- `core/src/main/resources/countermand/maps/holdout.map`, `convoy.map`, `causeway.map`: the scenarios, in the same
-  format the editor exports.
-- `Data.changed()`: pads moved on three of the original maps since.
+- `core/src/main/resources/countermand/data.json`: every balance number.
+- `core/src/main/resources/countermand/maps/`: every built-in map and scenario, in the format the editor exports.
+  `country.map`, the huge one, is written by `tools/huge-map.py`.
 - Maps are text, one character a tile. The format is described at the top of `core/data/MapText.kt`.
 - `models.bin.gz`: every model. They are written as code in `tools/models/models.js` (units and structures) and `scenery.js`; `cd tools/models && npm install && npm run bake` turns them into this file.
 
@@ -140,22 +135,21 @@ editor. To add one: add the kind, say what it does in `core/sim/Story.kt`, and g
 
 What the numbers aim at, measured with bots on the four maps for two (160 battles a row):
 
-- A battle takes about 20 to 25 turns.
+- A battle takes about 25 turns.
 - A bot that sits tight (`BotMemory.calm`) beats the usual one in 40 to 45 of 100.
-- The side with fewer stations on turn 10 still wins in about one of five.
+- The side with fewer stations on turn 10 still wins in about one of four.
+- No unit or building decides a battle: a bot that may not build one kind wins 35 to 60 of 100 against one that may.
 
 To measure again, play `Bot` against `Bot` as `BotTest` does, with many seeds.
 
 ## The recorded matches
 
-`core/src/test/resources/golden/` holds five matches, 117 turns, recorded when the rules were first written.
-`GoldenTest` replays them and compares every unit, the energy and a checksum after each turn. The rules have moved
-on since (stations that are defended, fair pads, units on maps), so the recordings are replayed with those
-switched off, on the maps as they were. They are a fixed check that old battles still play out the same, and are
-not recorded again.
+`core/src/test/resources/golden/` holds six matches between bots, as the orders of every turn and a checksum after it.
+`GoldenTest` plays them again. If one comes out differently, the rules have changed: raise `Net.RULES` and record them
+again with `GOLDEN=record ./gradlew :core:test --tests '*GoldenTest*'`.
 
-The game began as a browser version, which is where the recordings come from. It was removed after 3.5.0 and is
-in the repository's history: `reference/web/` at the tag `v3.5.0`.
+The game began as a browser version. It was removed after 3.5.0 and is in the repository's history: `reference/web/` at
+the tag `v3.5.0`.
 
 ## Why a turn's action lasts 5 seconds
 

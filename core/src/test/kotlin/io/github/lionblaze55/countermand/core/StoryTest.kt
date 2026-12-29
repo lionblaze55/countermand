@@ -28,13 +28,7 @@ class StoryTest {
                 .with(units = units, sides = sides, plot = plot)
         Data.register(m)
         return Sim.create(
-            Cfg(
-                m.id,
-                5L,
-                null,
-                false,
-                List(2) { PlayerCfg("P$it", "human", sides[it].team, it, it) },
-            )
+            Cfg(m.id, 5L, List(2) { PlayerCfg("P$it", "human", sides[it].team, it, it) })
         )
     }
 
@@ -266,8 +260,6 @@ class StoryTest {
                 Cfg(
                     map,
                     11L,
-                    null,
-                    false,
                     m.starts.indices.map { PlayerCfg("P$it", "ai", m.sides[it].team, it, it) },
                     m.plot!!.rules,
                 )
@@ -312,8 +304,6 @@ class StoryTest {
                         Cfg(
                             m.id,
                             seed + 7L,
-                            null,
-                            false,
                             m.starts.indices.map {
                                 PlayerCfg("P$it", "ai", m.sides[it].team, it, it, 0.0, lv)
                             },

@@ -189,9 +189,7 @@ internal fun BattleLine(host: Host, b: Saved, main: Boolean, go: (Saved) -> Unit
     key(b.id) {
         Line(
             b.name,
-            if (b.old) "From another version of the game, so it can't go on"
-            else
-                "Turn ${b.turn} with ${b.with}, ${remember(b.at) { SimpleDateFormat("d MMM HH:mm").format(Date(b.at)) }}",
+            "Turn ${b.turn} with ${b.with}, ${remember(b.at) { SimpleDateFormat("d MMM HH:mm").format(Date(b.at)) }}",
             lead = {
                 MapPicture(
                     Data.map(b.mapId),
@@ -203,8 +201,7 @@ internal fun BattleLine(host: Host, b: Saved, main: Boolean, go: (Saved) -> Unit
             },
         ) {
             SureBtn("Delete", "Tap again") { host.game { it.forget(b.id) } }
-            if (!b.old)
-                TextBtn("Continue", main = main, minHeight = 46.dp, sound = "execute") { go(b) }
+            TextBtn("Continue", main = main, minHeight = 46.dp, sound = "execute") { go(b) }
         }
     }
 

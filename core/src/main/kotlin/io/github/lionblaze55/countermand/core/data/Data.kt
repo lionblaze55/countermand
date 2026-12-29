@@ -118,8 +118,6 @@ class GameMap(
      * [MapText.LANDS] counted from 1. Only looks differ; the rules never read it.
      */
     val biome: IntArray? = null,
-    /** Its pads are given out the old way: see [MapText.parse]. */
-    val old: Boolean = false,
     /** Units that stand on it when a battle begins, besides every side's headquarters. */
     val units: List<Placed> = emptyList(),
     /**
@@ -139,7 +137,7 @@ class GameMap(
         units: List<Placed> = this.units,
         sides: List<Side> = this.sides,
         plot: Plot? = this.plot,
-    ) = GameMap(id, name, theme, w, h, t, starts, nodes, zone, tele, biome, old, units, sides, plot)
+    ) = GameMap(id, name, theme, w, h, t, starts, nodes, zone, tele, biome, units, sides, plot)
 
     /** The same map with more pads on it, each belonging to the base or station it comes with. */
     fun withPads(more: Map<Int, Pair<String, Int>>) =
@@ -151,9 +149,9 @@ class GameMap(
 }
 
 /**
- * Every balance number and built-in map. They are read from data.json
- * (src/main/resources/countermand), which is where to change a number. Everyone in a battle has to
- * play by the same numbers: see [Net.RULES].
+ * Every balance number and built-in map, read from src/main/resources/countermand: data.json has
+ * the numbers, and maps/ a text file for each map. Everyone in a battle has to play by the same
+ * ones, so changing any of them means raising [Net.RULES].
  */
 object Data {
     private val root: JsonObject =
@@ -170,9 +168,6 @@ object Data {
     private fun JsonObject.s(k: String) =
         (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-    private fun pair(e: JsonElement) =
-        e.jsonArray.let { intArrayOf(it[0].jsonPrimitive.int, it[1].jsonPrimitive.int) }
-
     val TPS = num("TPS").toInt()
     val ACTION = num("ACTION")
     val START_ENERGY = num("START_ENERGY").toInt()
@@ -182,7 +177,6 @@ object Data {
     val DODGE = num("DODGE")
     val BURN = num("BURN")
     val SIEGE_TURN = num("SIEGE_TURN").toInt()
-    val VERSION = num("VERSION").toInt()
     val VEHICLES: List<String> = root["VEHICLES"]!!.jsonArray.map { it.jsonPrimitive.content }
     val STRUCTURES: List<String> = root["STRUCTURES"]!!.jsonArray.map { it.jsonPrimitive.content }
     val VEHICLE_NEEDS: Map<String, String> =
@@ -202,22 +196,11 @@ object Data {
             Orbital(it.i("cost"), it.i("range"), it.i("radius"), it.d("dmg"), it.d("at"))
         }
 
-    /** What an orbital strike and the A.R.M. Fabricator cost before [Rules.modern]. */
-    val BEFORE_ORBITAL = root["BEFORE"]!!.jsonObject.i("orbital")
-    val BEFORE_FABRICATOR = root["BEFORE"]!!.jsonObject.i("fabricator")
     /** How many stations make all they can; further ones make half. */
     val NODES_FULL = num("NODES_FULL").toInt()
-    /** What came with [Rules.modern], and the upgrades that went with it. */
-    val SINCE = setOf("reactor", "aegis", "droid")
-    val GONE = setOf("factory" to "react", "hq" to "react", "drone" to "mend")
 
     val T: Map<String, UnitType> =
         root["T"]!!.jsonObject.mapValues { (id, v) -> unit(id, v.jsonObject) }
-    /** The units whose numbers were others before [Rules.modern], as they were. */
-    val BEFORE: Map<String, UnitType> =
-        root["BEFORE"]!!.jsonObject["T"]!!.jsonObject.mapValues { (id, v) ->
-            unit(id, JsonObject(root["T"]!!.jsonObject[id]!!.jsonObject + v.jsonObject))
-        }
 
     private fun unit(id: String, o: JsonObject): UnitType {
         val w =
@@ -344,101 +327,27 @@ object Data {
                 )
             }
         }
-    /**
-     * The maps as data.json has them, which is how they were up to version 3.4. Battles saved back
-     * then, and the recorded matches GoldenTest replays, still play on these.
-     */
-    private val ORIGINAL: Map<String, GameMap> =
-        root["maps"]!!.jsonObject.mapValues { (id, v) ->
-            val o = v.jsonObject
-            GameMap(
+
+    private fun builtIn(id: String, file: String) =
+        id to
+            MapText.read(
                 id,
-                o.s("name")!!,
-                o.s("theme")!!,
-                o.i("w"),
-                o.i("h"),
-                o["t"]!!.jsonArray.map { it.jsonPrimitive.int }.toIntArray(),
-                o["starts"]!!.jsonArray.map(::pair),
-                o["nodes"]!!.jsonArray.map(::pair),
-                o["zone"]!!.jsonObject.entries.associate { (k, z) ->
-                    k.toInt() to
-                        (z.jsonArray[0].jsonPrimitive.content to z.jsonArray[1].jsonPrimitive.int)
-                },
-                o["tele"]!!.jsonObject.entries.associate { (k, z) ->
-                    k.toInt() to z.jsonPrimitive.int
-                },
-            )
-        }
+                Data::class.java.getResource("/countermand/maps/$file.map")!!.readText(),
+            )!!
 
-    /**
-     * What has changed since: loose pads that were as close to one station as to another went to
-     * whichever was listed first, which gave one side a pad on the other's bank.
-     */
-    private fun changed(m: GameMap): GameMap? {
-        fun k(x: Int, y: Int) = y * m.w + x
-        return when (m.id) {
-            // the pads on the river banks move back to their own side's half
-            "fords" -> {
-                val t = m.t.copyOf()
-                t[k(7, 5)] = Tile.OPEN
-                t[k(11, 9)] = Tile.OPEN
-                t[k(5, 7)] = Tile.PAD
-                t[k(13, 7)] = Tile.PAD
-                m.with(
-                    t = t,
-                    zone =
-                        m.zone - k(7, 5) - k(11, 9) +
-                            (k(5, 7) to ("node" to 1)) +
-                            (k(13, 7) to ("node" to 3)),
-                )
-            }
-            "keep" -> m.with(zone = m.zone + (k(14, 9) to ("node" to 5)))
-            "slag" ->
-                m.with(
-                    zone =
-                        m.zone +
-                            (k(16, 8) to ("node" to 5)) +
-                            (k(10, 12) to ("node" to 6)) +
-                            (k(16, 12) to ("node" to 3))
-                )
-            else -> null
-        }
-    }
-
-    /** The huge map, which tools/huge-map.py draws. */
-    private val HUGE =
-        MapText.read(
-            "country",
-            Data::class.java.getResource("/countermand/maps/country.map")!!.readText(),
-        )!!
-    /** The maps for ordinary battles, smallest first. */
+    /** The maps for ordinary battles, smallest first. tools/huge-map.py draws the last one. */
     val BATTLE_MAPS: Map<String, GameMap> =
-        ORIGINAL.mapValues { changed(it.value) ?: it.value } + (HUGE.id to HUGE)
-    /**
-     * Maps as they were before they were changed, for battles that began on them. Their ids start
-     * with "old_".
-     */
-    private val OLD: Map<String, GameMap> =
-        ORIGINAL.values
-            .filter { changed(it) != null }
-            .associate { m -> "old_${m.id}" to m.with(id = "old_${m.id}") }
-
-    /** The map a battle from before the changes was on. */
-    fun oldId(id: String) = "old_$id".takeIf { it in OLD } ?: id
-
-    /** Whether every device has this map, so that its id is enough to name it. */
-    fun known(id: String) = id in MAPS || id in OLD
+        listOf("fords", "gulch", "saddle", "isles", "keep", "slag", "crown", "country").associate {
+            builtIn(it, it)
+        }
 
     /** The scenarios that come with the game, easiest first. */
     val SCENARIOS: Map<String, GameMap> =
-        listOf("holdout", "convoy", "causeway").associate { id ->
-            val text = Data::class.java.getResource("/countermand/maps/$id.map")!!.readText()
-            "s_$id" to MapText.read("s_$id", text)!!
-        }
+        listOf("holdout", "convoy", "causeway").associate { builtIn("s_$it", it) }
 
     /** Every map there is: for ordinary battles, scenarios, and the campaign's own. */
-    val MAPS: Map<String, GameMap> =
-        BATTLE_MAPS + SCENARIOS + MapText.CAMPAIGN.associateBy { it.id }
+    val MAPS: Map<String, GameMap> = BATTLE_MAPS + SCENARIOS + builtIn("c_drill", "drill")
+
     /**
      * Maps made in the editor, or sent by the host of a multiplayer battle. Their ids start with
      * "u_".
@@ -470,7 +379,7 @@ object Data {
     const val EDIT = "u_edit"
 
     /** Any map by its id. */
-    fun map(id: String): GameMap = MAPS[id] ?: OLD[id] ?: own.getValue(id)
+    fun map(id: String): GameMap = MAPS[id] ?: own.getValue(id)
 
     /** Player colours as 0xRRGGBB. */
     val COLORS: List<Int> =

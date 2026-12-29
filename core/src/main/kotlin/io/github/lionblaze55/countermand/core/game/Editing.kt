@@ -144,8 +144,6 @@ internal fun GameScreen.rebuildEdit(keepView: Boolean) {
             Cfg(
                 m.id,
                 1,
-                null,
-                false,
                 m.starts.indices.map { PlayerCfg("Base ${it + 1}", "idle", it, c[it], it) },
             )
         )

@@ -59,10 +59,7 @@ data class Plot(
                     "brief" -> brief = v.take(MAX_BRIEF)
                     "rules" ->
                         rules =
-                            runCatching {
-                                    Wire.rules(Json.parseToJsonElement(v).jsonObject)
-                                        .copy(modern = true)
-                                }
+                            runCatching { Wire.rules(Json.parseToJsonElement(v).jsonObject) }
                                 .getOrDefault(rules)
                     "goal" -> clause(Kind.GOALS)?.let { if (goals.size < MAX_GOALS) goals.add(it) }
                     "when" -> {

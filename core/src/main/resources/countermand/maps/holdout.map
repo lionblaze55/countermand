@@ -37,7 +37,7 @@ A A player
 B B bot 800
 story
 brief=The evacuation ships need twelve turns, and theirs is the only army left on the ice. You cannot win this fight. You only have to still be here when it ends.
-rules={"len":5.0,"start":500,"base":100,"node":100,"orb":1,"plan":0,"siege":1,"guard":1,"grow":1,"raze":1,"now":1}
+rules={"len":5.0,"start":500,"base":100,"node":100,"orb":1,"plan":0,"siege":1,"grow":1,"raze":1}
 goal=survive A 12
 goal=protect A 2 6
 when=turn 1 0

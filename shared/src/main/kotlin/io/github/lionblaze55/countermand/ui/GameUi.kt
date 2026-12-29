@@ -499,7 +499,7 @@ private fun MainMenu(
                 )
                 // with a battle under way the first thing offered is to go on with it; the rest are
                 // one tap further
-                val last = battles.firstOrNull { !it.old }
+                val last = battles.firstOrNull()
                 val missions = Campaign.MISSIONS.size
                 if (battles.isNotEmpty())
                     MenuRow {

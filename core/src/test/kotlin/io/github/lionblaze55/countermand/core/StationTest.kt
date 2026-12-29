@@ -2,7 +2,6 @@ package io.github.lionblaze55.countermand.core
 
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.MapText
-import io.github.lionblaze55.countermand.core.data.Tile
 import io.github.lionblaze55.countermand.core.sim.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -12,16 +11,7 @@ import org.junit.Test
 class StationTest {
     private class Board(rules: Rules = Rules()) {
         val sim =
-            Sim.create(
-                Cfg(
-                    "gulch",
-                    3L,
-                    null,
-                    false,
-                    List(2) { PlayerCfg("P$it", "human", it, it, it) },
-                    rules,
-                )
-            )
+            Sim.create(Cfg("gulch", 3L, List(2) { PlayerCfg("P$it", "human", it, it, it) }, rules))
         val node = sim.s.nodes[2]
         val heard = ArrayList<Ev>()
         val pads =
@@ -95,15 +85,6 @@ class StationTest {
         assertEquals(0, b.node.owner)
     }
 
-    @Test
-    fun battlesFromBeforeKeepTheirRule() {
-        val b = Board(Rules(guard = false))
-        b.put("drone", 0, b.pads[0])
-        b.put("factory", 1, b.pads[2])
-        b.turn()
-        assertEquals(0, b.node.owner)
-    }
-
     /**
      * On a map where every side has the same ground, every side has the same pads: turned round,
      * each base's and station's pads are those of the one opposite.
@@ -138,17 +119,6 @@ class StationTest {
                 m.starts.withIndex()) assertTrue(
                 "${m.name}: a station's pad at ${k % m.w},${k / m.w} is ${Hex.dist(k % m.w, k / m.w, p[0], p[1])} from base $b",
                 Hex.dist(k % m.w, k / m.w, p[0], p[1]) >= 4,
-            )
-        }
-        // the two that were on the river banks of Twin Fords are out of reach of the station across
-        // it now
-        val f = Data.map("fords")
-        for ((pad, theirs) in listOf((7 * f.w + 5) to 3, (7 * f.w + 13) to 1)) {
-            assertEquals(Tile.PAD, f.t[pad])
-            val n = f.nodes[theirs]
-            assertTrue(
-                "it is ${Hex.dist(pad % f.w, pad / f.w, n[0], n[1])} away",
-                Hex.dist(pad % f.w, pad / f.w, n[0], n[1]) >= 6,
             )
         }
     }

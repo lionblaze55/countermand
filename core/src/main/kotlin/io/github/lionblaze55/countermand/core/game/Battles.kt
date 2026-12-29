@@ -8,8 +8,7 @@ import kotlinx.serialization.json.*
 
 /**
  * A battle that can be gone back to, as the list shows it. [kind]: "bots", or "lan" or "code" for
- * multiplayer. [with] is who else is in it. [old]: it was played by another version's rules and
- * can't be worked out again.
+ * multiplayer. [with] is who else is in it.
  */
 data class Saved(
     val id: String,
@@ -19,7 +18,6 @@ data class Saved(
     val turn: Int,
     val with: String,
     val at: Long,
-    val old: Boolean,
 )
 
 /**
@@ -28,7 +26,8 @@ data class Saved(
  * A battle is the same every time it is worked out from the same start and the same orders, so that
  * is all a file holds: the first line says how the battle began, and every line after it is one
  * turn's orders. Playing a turn adds a line, so there is never a moment where a battle is not
- * saved. Opening one plays its lines again unseen.
+ * saved. Opening one plays its lines again unseen. That only works by the rules it was played by,
+ * so battles from a version with others (see [Net.RULES]) are cleared.
  */
 class Battles(private val dir: File) {
     private val heads = HashMap<String, JsonObject>()
@@ -38,12 +37,9 @@ class Battles(private val dir: File) {
         dir.mkdirs()
         for (f in dir.listFiles().orEmpty()) if (f.extension == "battle")
             runCatching {
-                note(
-                    f.nameWithoutExtension,
-                    f.useLines { Json.parseToJsonElement(it.first()).jsonObject },
-                    f.useLines { it.count() },
-                    f.lastModified(),
-                )
+                val head = f.useLines { Json.parseToJsonElement(it.first()).jsonObject }
+                if ((head["v"] as? JsonPrimitive)?.content != "${Net.RULES}") f.delete()
+                else note(f.nameWithoutExtension, head, f.useLines { it.count() }, f.lastModified())
             }
     }
 
@@ -52,23 +48,9 @@ class Battles(private val dir: File) {
     /** What there is to go back to, the last one played first. */
     fun list(): List<Saved> = now
 
-    /** A battle from before pads were given out fairly goes on with the map as it was. */
-    private fun asItWas(h: JsonObject): JsonObject {
-        if (((h["v"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0) >= 4) return h
-        val cfg = h["cfg"]!!.jsonObject
-        val map = JsonPrimitive(Data.oldId(cfg["map"]!!.jsonPrimitive.content))
-        val mt =
-            (h["mt"] as? JsonPrimitive)?.let {
-                mapOf("mt" to JsonPrimitive(MapText.asOld(it.content)))
-            } ?: emptyMap()
-        return JsonObject(h + mt + mapOf("cfg" to JsonObject(cfg + mapOf("map" to map))))
-    }
-
-    private fun note(id: String, head: JsonObject, turn: Int, at: Long) {
-        val h = asItWas(head)
+    private fun note(id: String, h: JsonObject, turn: Int, at: Long) {
         fun s(k: String) = (h[k] as? JsonPrimitive)?.content ?: ""
         heads[id] = h
-        val old = s("v").toIntOrNull() !in Net.SAME_SINCE..Net.RULES
         // a map somebody made travels in the file, so the battle outlives any change to that map
         val map =
             (h["mt"] as? JsonPrimitive)?.let { t ->
@@ -99,7 +81,6 @@ class Battles(private val dir: File) {
                         if (with.size < 2) with.joinToString()
                         else with.dropLast(1).joinToString() + " and " + with.last(),
                         at,
-                        old,
                     ))
                 .sortedByDescending { it.at }
     }

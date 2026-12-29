@@ -7,22 +7,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * What came with [Rules.modern]: reactors, shield generators, and the numbers changed with them.
- */
-class ModernTest {
+/** What the buildings do: reactors, shield generators, silos, and how everything is repaired. */
+class BuildingTest {
     private class Board(rules: Rules = Rules()) {
         val sim =
-            Sim.create(
-                Cfg(
-                    "fords",
-                    3L,
-                    null,
-                    false,
-                    List(2) { PlayerCfg("P$it", "human", it, it, it) },
-                    rules,
-                )
-            )
+            Sim.create(Cfg("fords", 3L, List(2) { PlayerCfg("P$it", "human", it, it, it) }, rules))
         val pads = sim.map.zone.entries.filter { it.value == "hq" to 0 }.map { it.key }.sorted()
 
         fun put(kind: String, o: Int, k: Int) =
@@ -131,38 +120,14 @@ class ModernTest {
         }
     }
 
-    /** Repairing is the droid's now: a drone does it only in a battle from before. */
+    /** Repairing is the droid's: a drone only flies. */
     @Test
-    fun dronesRepairOnlyInOldBattles() {
-        for (modern in listOf(true, false)) {
-            val b = Board(Rules(modern = modern))
-            val e = b.put("tank", 0, b.pads[0])
-            e.hp = 10.0
-            b.put("drone", 0, e.y * b.sim.w + e.x + 1)
-            b.turn()
-            assertEquals(!modern, e.hp > 10.0)
-            assertEquals(modern, "droid" in b.sim.vehicles)
-            assertEquals(!modern, b.sim.upgrades("drone").any { it.id == "mend" })
-        }
-    }
-
-    /** A battle from before goes on by the numbers it began with. */
-    @Test
-    fun oldBattlesKeepTheirNumbers() {
-        val old = Board(Rules(modern = false)).sim
-        val new = Board().sim
-        fun hq(s: Sim) = s.s.ents.first { it.t == "hq" }
-        assertEquals(500.0, hq(old).hp, 0.0)
-        assertEquals(800.0, hq(new).hp, 0.0)
-        val k = Board().pads[0]
-        assertFalse(old.canPlace(0, "aegis", k % old.w, k / old.w))
-        assertTrue(new.canPlace(0, "aegis", k % new.w, k / new.w))
-        assertTrue(old.canUpgrade(hq(old), "react"))
-        assertFalse(new.canUpgrade(hq(new), "react"))
-        assertEquals(null, new.upgrades("hq").firstOrNull { it.flag == "react" })
-        assertEquals(300, old.orbitalCost(hq(old)))
-        assertEquals(Data.ORBITAL.cost, new.orbitalCost(hq(new)))
-        for (x in old.s.nodes) x.owner = 0
-        assertEquals(100 + 100 * old.s.nodes.size, old.income(0))
+    fun dronesDoNotRepair() {
+        val b = Board()
+        val e = b.put("tank", 0, b.pads[0])
+        e.hp = 10.0
+        b.put("drone", 0, e.y * b.sim.w + e.x + 1)
+        b.turn()
+        assertEquals(10.0, e.hp, 0.0)
     }
 }

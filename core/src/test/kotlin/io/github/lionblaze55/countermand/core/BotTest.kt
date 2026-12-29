@@ -25,8 +25,6 @@ class BotTest {
                 Cfg(
                     map,
                     seed.toLong() + 1,
-                    null,
-                    false,
                     levels.mapIndexed { i, l ->
                         PlayerCfg("P$i", "ai", teams[i], i, i, Bot.BONUS[l] ?: 0.0, l)
                     },

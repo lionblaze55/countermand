@@ -136,11 +136,10 @@ internal fun GameScreen.publish() {
             when (menu) {
                 "build" ->
                     Data.STRUCTURE_GROUPS.flatMap { (g, l) ->
-                        l.filter { it in sim.structures }
-                            .map {
-                                val t = Data.T.getValue(it)
-                                Item(it, t.name, t.cost, t.desc, energy() >= t.cost, false, g)
-                            } +
+                        l.map {
+                            val t = Data.T.getValue(it)
+                            Item(it, t.name, t.cost, t.desc, energy() >= t.cost, false, g)
+                        } +
                             if (g == "Base" && sim.s.cfg.rules.grow) listOf(padItem())
                             else emptyList()
                     }
@@ -148,44 +147,42 @@ internal fun GameScreen.publish() {
                     if (e == null) emptyList()
                     else
                         Data.VEHICLE_GROUPS.flatMap { (g, l) ->
-                            l.filter { it in sim.vehicles }
-                                .map {
-                                    val t = Data.T.getValue(it)
-                                    val made = plan.units[e.id]?.make
-                                    val why =
-                                        if (made == it) ""
-                                        else
-                                            sim.whyNot(
-                                                me,
-                                                e,
-                                                it,
-                                                pending(e.id),
-                                                heavyOrders() -
-                                                    (if (made != null && Data.T.getValue(made).arm)
-                                                        1
-                                                    else 0),
-                                            )
-                                    Item(
-                                        it,
-                                        t.name,
-                                        t.cost,
-                                        if (made == it) "Ordered. Tap to take it back"
-                                        else why.ifEmpty { t.desc },
-                                        made == it ||
-                                            (why == "" &&
-                                                energy() +
-                                                    (made?.let { m -> Data.T.getValue(m).cost }
-                                                        ?: 0) >= t.cost),
-                                        made == it,
-                                        g,
-                                    )
-                                }
+                            l.map {
+                                val t = Data.T.getValue(it)
+                                val made = plan.units[e.id]?.make
+                                val why =
+                                    if (made == it) ""
+                                    else
+                                        sim.whyNot(
+                                            me,
+                                            e,
+                                            it,
+                                            pending(e.id),
+                                            heavyOrders() -
+                                                (if (made != null && Data.T.getValue(made).arm) 1
+                                                else 0),
+                                        )
+                                Item(
+                                    it,
+                                    t.name,
+                                    t.cost,
+                                    if (made == it) "Ordered. Tap to take it back"
+                                    else why.ifEmpty { t.desc },
+                                    made == it ||
+                                        (why == "" &&
+                                            energy() +
+                                                (made?.let { m -> Data.T.getValue(m).cost } ?: 0) >=
+                                                t.cost),
+                                    made == it,
+                                    g,
+                                )
+                            }
                         }
                 "upgrades" ->
                     if (e == null) emptyList()
                     else
                         kin().let { all ->
-                            sim.upgrades(e.t).map { u ->
+                            Data.upgrades(e.t).map { u ->
                                 val own = all.all { u.id in it.up }
                                 val pend = all.count { u.id in pending(it.id) }
                                 val open =

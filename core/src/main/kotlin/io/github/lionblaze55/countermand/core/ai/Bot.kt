@@ -492,7 +492,7 @@ class Bot(private val rnd: Random = Random.Default) {
         }
         fun upgrade(e: Ent, ids: List<String>): Boolean {
             for (id in ids) {
-                val u = sim.upgrade(e.t, id) ?: continue
+                val u = Data.up(e.t, id) ?: continue
                 if (
                     ups.none { it.first == e.id } && sim.canUpgrade(e, id) && cash - u.cost >= keep
                 ) {
@@ -511,7 +511,6 @@ class Bot(private val rnd: Random = Random.Default) {
         // reactors where few stations are to be had, or for a side that means to sit it out
         if (
             diff != "easy" &&
-                s.cfg.rules.modern &&
                 homeThreat < 80 &&
                 units.size >= 3 &&
                 has("reactor") <
@@ -521,7 +520,7 @@ class Bot(private val rnd: Random = Random.Default) {
             place("reactor", 2 * hq.x - foeHq.x, 2 * hq.y - foeHq.y)
         if (calm && s.turn > 11 && has("silo") == 0) place("silo", hq.x, hq.y)
         // a shield generator once there is something around it to shield
-        if (diff != "easy" && s.cfg.rules.modern && s.turn > (if (calm) 5 else 9)) {
+        if (diff != "easy" && s.turn > (if (calm) 5 else 9)) {
             fun walls(x: Int, y: Int) =
                 mine
                     .filter { type(it).cls == "s" && d(it.x, it.y, x, y) <= 2 }
@@ -569,7 +568,7 @@ class Bot(private val rnd: Random = Random.Default) {
                     "drone" to
                         (if (units.any { it.t == "drone" }) 0.1 else if (cash > 500) 2.0 else 0.4),
                     "droid" to
-                        (if (!s.cfg.rules.modern || units.any { it.t == "droid" } || total < 5) 0.0
+                        (if (units.any { it.t == "droid" } || total < 5) 0.0
                         else if (held.any { it.wreck }) 4.0
                         else if (mine.any { it.hp < sim.stats(it).hp * 0.6 }) 0.8 else 0.0),
                     "striker" to 2.0 + flyers,
@@ -658,8 +657,7 @@ class Bot(private val rnd: Random = Random.Default) {
                     "striker" -> listOf("twin", "shield", if (flyers > 0) "hunt" else "plate")
                     "rocket" -> listOf("shield", "n1", "n2", if (flyers > 0) "aa" else "conc")
                     "drone" -> if (s.turn > 8) listOf("link") else emptyList()
-                    "factory" -> if (s.turn > 7) listOf("react") else emptyList()
-                    "hq" -> if (s.turn > 9) listOf("react", "shield") else emptyList()
+                    "hq" -> if (s.turn > 9) listOf("shield") else emptyList()
                     else -> WANTED[e.t] ?: emptyList()
                 },
             )

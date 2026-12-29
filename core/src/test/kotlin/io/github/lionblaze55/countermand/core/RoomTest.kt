@@ -282,6 +282,6 @@ class RoomTest {
                 o.filter { it.req == null && it.id != "shield" }.map { it.cost },
             )
         }
-        assertEquals(listOf("shield", "veil", "veil2", "react"), Data.upgrades("hq").map { it.id })
+        assertEquals(listOf("shield", "veil", "veil2"), Data.upgrades("hq").map { it.id })
     }
 }

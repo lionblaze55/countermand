@@ -125,7 +125,7 @@ private fun buildings() {
     sim.refresh()
     val mid = open[Data.STRUCTURES.size]
     picture(mid[0], mid[1], 24f, "buildings")
-    for ((k, i) in Data.STRUCTURES.withIndex()) if (i in Data.SINCE)
+    for ((k, i) in Data.STRUCTURES.withIndex()) if (i in setOf("reactor", "aegis"))
         open[k * 2].let { picture(it[0], it[1], 11f, "building-$i") }
     // everything at each step of being hurt
     val full = sim.s.ents.associateWith { it.hp }

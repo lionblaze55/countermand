@@ -14,12 +14,10 @@ class PlayerCfg(
     val diff: String? = null,
 )
 
-/** Everything that defines a match before it starts. [len] is the action phase in seconds. */
+/** Everything that defines a match before it starts. */
 class Cfg(
     val map: String,
     val seed: Long,
-    val len: Double?,
-    val siege: Boolean,
     val players: List<PlayerCfg>,
     val rules: Rules = Rules(),
 )
@@ -46,31 +44,14 @@ data class Rules(
      * still ends.
      */
     val siege: Boolean = true,
-    /**
-     * A station can't be taken from a side that has a structure on its pads or a vehicle within two
-     * tiles of it. Off only in battles from before this was so.
-     */
-    val guard: Boolean = true,
-    /**
-     * More pads can be bought beside those a base or station has: see [Sim.grow]. Off in battles
-     * from before there were any.
-     */
+    /** More pads can be bought beside those a base or station has: see [Sim.grow]. */
     val grow: Boolean = true,
     /**
      * Power stations can be shot to rubble, and then make nothing until they are repaired: see
-     * [Node.wreck]. Off in battles from before they could.
+     * [Node.wreck].
      */
     val raze: Boolean = true,
-    /**
-     * The numbers and buildings since version 3.6: reactors, shield generators, tougher
-     * headquarters, dearer orbital strikes, slower silos, and stations past the third making half.
-     * Off only in battles from before; what those had is in [Data.BEFORE].
-     */
-    val modern: Boolean = true,
-) {
-    /** For playing a battle from an older version once more: by the rules as they are now. */
-    fun today() = if (modern) this else copy(guard = true, grow = true, raze = true, modern = true)
-}
+)
 
 class Player(
     var energy: Int,

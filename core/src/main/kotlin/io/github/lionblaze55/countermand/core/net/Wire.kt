@@ -101,10 +101,8 @@ object Wire {
         put("orb", if (r.orbital) 1 else 0)
         put("plan", r.plan)
         if (r.siege) put("siege", 1)
-        if (r.guard) put("guard", 1)
         if (r.grow) put("grow", 1)
         if (r.raze) put("raze", 1)
-        if (r.modern) put("now", 1)
     }
 
     fun rules(j: JsonObject) =
@@ -116,10 +114,8 @@ object Wire {
             j["orb"]!!.jsonPrimitive.int != 0,
             ((j["plan"] as? JsonPrimitive)?.int ?: 0).coerceIn(0, 600),
             j["siege"] != null,
-            j["guard"] != null,
             j["grow"] != null,
             j["raze"] != null,
-            j["now"] != null,
         )
 
     fun cfg(c: Cfg): JsonObject = buildJsonObject {
@@ -148,8 +144,6 @@ object Wire {
         Cfg(
             map,
             j["seed"]!!.jsonPrimitive.long,
-            null,
-            false,
             j["players"]!!.jsonArray.take(6).map { e ->
                 val p = e.jsonObject
                 PlayerCfg(

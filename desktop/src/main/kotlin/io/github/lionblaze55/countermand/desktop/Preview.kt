@@ -1037,7 +1037,7 @@ fun main(args: Array<String>) {
     tapUnit(drone.id)
     check(game.hud.sel?.name == "Drone") { "tapping the drone selected ${game.hud.sel?.name}" }
     check(game.hud.canSpecial) { "the drone's special is not offered" }
-    while (game.hud.energy < 300) turn()
+    while (game.hud.energy < Data.ORBITAL.cost) turn()
     game.deselect()
     frames(1)
     tapUnit(drone.id)
@@ -1052,8 +1052,8 @@ fun main(args: Array<String>) {
     }
     shot("5b-aiming")
     tapTile(drone.x + 2, drone.y)
-    check(game.hud.energy == e0 - 300) {
-        "setting the strike did not cost 300 (${e0} to ${game.hud.energy})"
+    check(game.hud.energy == e0 - Data.ORBITAL.cost) {
+        "setting the strike did not cost ${Data.ORBITAL.cost} (${e0} to ${game.hud.energy})"
     }
     shot("5c-strike-set")
     turn()

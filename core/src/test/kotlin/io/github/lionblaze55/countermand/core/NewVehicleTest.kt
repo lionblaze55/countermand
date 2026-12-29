@@ -1,12 +1,9 @@
 package io.github.lionblaze55.countermand.core
 
-import io.github.lionblaze55.countermand.core.game.Battles
-import io.github.lionblaze55.countermand.core.net.Net
 import io.github.lionblaze55.countermand.core.net.Wire
 import io.github.lionblaze55.countermand.core.sim.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,7 +11,7 @@ import org.junit.Test
 /** A vehicle can be given its first orders together with the order to build it. */
 class NewVehicleTest {
     private class Board {
-        val cfg = Cfg("fords", 5L, null, false, List(2) { PlayerCfg("P$it", "human", it, it, it) })
+        val cfg = Cfg("fords", 5L, List(2) { PlayerCfg("P$it", "human", it, it, it) })
         val sim = Sim.create(cfg)
         val pads = sim.map.zone.entries.filter { it.value == ("hq" to 0) }.map { it.key }
         val factory = sim.spawn("factory", 0, pads[0] % sim.w, pads[0] / sim.w)
@@ -129,26 +126,5 @@ class NewVehicleTest {
         assertEquals(0, b.sim.s.strikes.size)
         b.turn("tank", UnitOrder(t = 9999))
         assertEquals(2, b.sim.s.ents.count { it.t == "tank" })
-    }
-
-    @Test
-    fun battlesSavedBeforeThisCanStillBeContinued() {
-        val dir = kotlin.io.path.createTempDirectory("battles").toFile()
-        val battles = Battles(dir)
-        for (v in listOf(1, 2, Net.RULES)) battles.start(
-            "b$v",
-            JsonObject(
-                mapOf(
-                    "v" to JsonPrimitive("$v"),
-                    "kind" to JsonPrimitive("bots"),
-                    "me" to JsonPrimitive("0"),
-                    "cfg" to Wire.cfg(Board().cfg),
-                )
-            ),
-        )
-        assertEquals(
-            mapOf("b1" to true, "b2" to false, "b${Net.RULES}" to false),
-            Battles(dir).list().associate { it.id to it.old },
-        )
     }
 }

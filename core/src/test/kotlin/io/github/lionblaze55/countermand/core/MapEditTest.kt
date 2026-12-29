@@ -118,10 +118,7 @@ class MapEditTest {
         assertEquals(saved.id, back.id)
         assertEquals(Tile.TREES, back.t[2 * back.w + 7])
         Data.register(back)
-        val sim =
-            Sim.create(
-                Cfg(back.id, 4, null, false, List(2) { PlayerCfg("P$it", "ai", it, it, it) })
-            )
+        val sim = Sim.create(Cfg(back.id, 4, List(2) { PlayerCfg("P$it", "ai", it, it, it) }))
         val bot = Bot(Random(2))
         val mem = List(2) { BotMemory() }
         while (sim.s.over == null && sim.s.turn <= 60) {

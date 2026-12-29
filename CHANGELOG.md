@@ -50,7 +50,9 @@ Also
 - About one bot in three plays defensively now. Bots also spend better: they answer aircraft with tanks and keep orbital
   strikes for targets that are worth one.
 - Siege from turn 26 is on unless you turn it off.
-- Battles you have saved go on by the rules they began with. To play together, everybody needs this version.
+- Battles saved in an earlier version are cleared, because the rules are different now. Your campaign progress, settings
+  and maps stay. To play together, everybody needs this version.
+- A few loose pads that were four tiles from any station are gone from Twin Fords, Snowline, Drydock Nine and Slag Fields.
 
 ## 3.5.1
 

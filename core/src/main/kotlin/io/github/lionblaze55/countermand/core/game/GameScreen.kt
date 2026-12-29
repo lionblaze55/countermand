@@ -402,10 +402,7 @@ class GameScreen(
     internal var opening = false
     internal var unread = false
 
-    /**
-     * The battle on screen once more from the start: the same map, sides and rules. If it began in
-     * an older version, it is the map and the rules of today.
-     */
+    /** The battle on screen once more from the start: the same map, sides and rules. */
     fun playAgain() {
         val c = again
         if (mission != null || c == null) {
@@ -413,15 +410,7 @@ class GameScreen(
             return
         }
         leaveNet()
-        val n =
-            Cfg(
-                c.map.removePrefix("old_"),
-                seed ?: System.nanoTime(),
-                null,
-                false,
-                c.players,
-                c.rules.today(),
-            )
+        val n = Cfg(c.map, seed ?: System.nanoTime(), c.players, c.rules)
         again = n
         begin(n)
         if (draft == null) keep(mapOf("level" to level))
@@ -453,8 +442,6 @@ class GameScreen(
             Cfg(
                 map,
                 seed ?: System.nanoTime(),
-                null,
-                false,
                 List(seats) { i ->
                     if (i == mine) PlayerCfg("You", "human", teams[i], colors[i], i)
                     else

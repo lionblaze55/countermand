@@ -18,8 +18,6 @@ class PadTest {
             Cfg(
                 map,
                 3L,
-                null,
-                false,
                 List(Data.map(map).starts.size) { PlayerCfg("P$it", "human", it, it, it) },
                 rules,
             )

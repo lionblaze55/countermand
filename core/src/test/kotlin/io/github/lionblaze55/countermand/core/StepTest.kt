@@ -67,8 +67,6 @@ class StepTest {
                 Cfg(
                     map,
                     1000L + i,
-                    null,
-                    false,
                     List(n) { PlayerCfg("P$it", "human", it % 2, it, it) },
                     Rules(start = 1500),
                 )
@@ -107,8 +105,7 @@ class StepTest {
             val map = listOf("fords", "gulch", "slag", "crown", "saddle")[i % 5]
             val rnd = Random(i)
             val m = io.github.lionblaze55.countermand.core.data.Data.map(map)
-            val cfg =
-                Cfg(map, 50L + i, null, false, List(2) { PlayerCfg("P$it", "human", it, it, it) })
+            val cfg = Cfg(map, 50L + i, List(2) { PlayerCfg("P$it", "human", it, it, it) })
             val screens = listOf(Screen(cfg, 0, i), Screen(cfg, 1, 500 + i))
             val sim = screens[0].sim
             val open =
