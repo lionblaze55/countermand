@@ -98,6 +98,7 @@ These run only by name:
 | `look far fords` | Pictures of maps from several distances | 2 min |
 | `look buildings` | Pictures of every building, the droid, and a station at each stage of being rebuilt | 1 min |
 | `look lava` | Water and lava side by side on every kind of land | 1 min |
+| `film` | Films the trailer on the website from battles set up in `Shots.kt`, into `site/assets/video`. Needs ffmpeg. `film draft hq` makes a small sheet of pictures of one shot, `film hq` films only that one again | 15 min |
 
 Before a release: `:core:test`, the full `:desktop:run`, `duo`, and `screens` at 640 by 360 and 800 by 360.
 

@@ -67,7 +67,7 @@ h1, h2, h3, .brand, .btn { font-weight: 700; letter-spacing: .005em; }
 .hero { padding: 72px 0 64px; border-bottom: 1px solid var(--line); }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 44px; align-items: center; }
 .hero h1 { font-size: clamp(40px, 6.2vw, 72px); line-height: .98; margin: 0 0 18px; letter-spacing: -.015em; color: #fff; }
-.hero-shot img { width: 100%; height: auto; border-radius: var(--r); border: 1px solid var(--line); }
+.hero-shot video { display: block; width: 100%; height: auto; border-radius: var(--r); border: 1px solid var(--line); }
 .facts { list-style: none; padding: 0; margin: 18px 0 0; display: flex; gap: 18px; flex-wrap: wrap; font-size: 14.5px; }
 .facts span { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); margin-right: 5px; }
 @media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr; gap: 30px; } .hero { padding: 44px 0 44px; } }

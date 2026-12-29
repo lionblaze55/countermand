@@ -28,3 +28,16 @@
     cur.parentElement.scrollLeft = cur.offsetLeft - cur.parentElement.clientWidth / 2 + cur.clientWidth / 2;
   }
 })();
+
+// The silent battle at the top plays by itself, but only while it is on screen, and not for anyone who
+// has asked for less motion or to save data: they get the still picture, with buttons to play it.
+(function () {
+  var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
+  document.querySelectorAll("video[data-loop]").forEach(function (v) {
+    if (calm || !window.IntersectionObserver) { v.controls = true; return; }
+    new IntersectionObserver(function (seen) {
+      if (seen[seen.length - 1].isIntersecting) v.play().catch(function () { v.controls = true; });
+      else v.pause();
+    }, { threshold: 0.2 }).observe(v);
+  });
+})();

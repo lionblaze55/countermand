@@ -54,10 +54,9 @@ internal class FakeUpdates(override var release: Release? = null) : UpdateView {
 }
 
 /** A game, its screens and a player's fingers, without a phone. Every check gets a fresh one. */
-internal class Bench(private val gfx: Headless) {
+internal class Bench(private val gfx: Headless, val density: Float = DENSITY) {
     val w = gfx.w
     val h = gfx.h
-    val density = DENSITY
     // the same battle every time, so the checks mean something
     val game = GameScreen(gfx.gl, "fords", "easy", 2, seed = 11L)
     private val portraits = Portraits(::portrait)
@@ -101,7 +100,10 @@ internal class Bench(private val gfx: Headless) {
                 override fun changed() {}
             }
 
-        override fun sound(name: String) {}
+        /** Told of every sound the buttons ask for. */
+        var heard: (String) -> Unit = {}
+
+        override fun sound(name: String) = heard(name)
 
         override var cleared = 0
         override var playerName = ""

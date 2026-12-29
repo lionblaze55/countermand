@@ -37,6 +37,7 @@ private val ALONE =
         "duo" to { a -> duo(a.number(0) ?: 14) },
         "look" to ::look,
         "leak" to { leak() },
+        "film" to ::film,
     )
 
 private fun List<String>.number(i: Int) = getOrNull(i)?.toIntOrNull()
