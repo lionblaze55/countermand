@@ -41,6 +41,9 @@ fun Renderer.units(
     val seen = HashSet<Int>()
     val st = St(grey, floatArrayOf(0f, 99f, 1f, 0f), false)
     for (n in sim.s.nodes) node(n, st, dt)
+    val solid =
+        sim.s.nodes.filter { !it.wreck }.map { it.body } +
+            sim.s.ents.filter { Data.T.getValue(it.t).cls == "s" }
     for (e in sim.s.ents) {
         val t = Data.T.getValue(e.t)
         val clear = showAll || sim.sees(team, e)
@@ -48,11 +51,16 @@ fun Renderer.units(
         val nx = sim.posX(e).toFloat()
         val ny = sim.posY(e).toFloat()
         val p = prev(e.id)
-        val X = wx(lerp(p?.get(0) ?: nx, nx, alpha))
-        val Z = wx(lerp(p?.get(1) ?: ny, ny, alpha))
+        var X = wx(lerp(p?.get(0) ?: nx, nx, alpha))
+        var Z = wx(lerp(p?.get(1) ?: ny, ny, alpha))
+        val away = if (t.speed != 0.0 && !sim.high(e)) aside(solid, e.t, X, Z) else null
         var v = views[e.id]
         if (v == null) {
             v = View()
+            away?.let {
+                v!!.ox = it[0]
+                v!!.oz = it[1]
+            }
             v.x = X
             v.z = Z
             v.yaw = faceEnemy(sim, e)
@@ -61,6 +69,11 @@ fun Renderer.units(
             views[e.id] = v
         }
         seen.add(e.id)
+        val near = 1 - exp(-dt * 14)
+        v.ox = lerp(v.ox, away?.get(0) ?: 0f, near)
+        v.oz = lerp(v.oz, away?.get(1) ?: 0f, near)
+        X += v.ox
+        Z += v.oz
         if (born.remove(e.id)) {
             v.arr = Renderer.ARRIVE
             v.alpha = 1f
@@ -190,6 +203,47 @@ fun Renderer.units(
     }
     falling(dt)
     views.keys.retainAll(seen)
+}
+
+/** How much room a model takes up, from its middle: most are a little more or less than a tile. */
+private val WIDE =
+    mapOf(
+        "hq" to 1.75f,
+        "node" to 1.35f,
+        "factory" to 1.35f,
+        "tank" to 0.9f,
+        "spider" to 1f,
+        "mech" to 1f,
+        "plasma" to 1.05f,
+        "droid" to 0.55f,
+        "hover" to 0.95f,
+    )
+
+/**
+ * How far a vehicle at [x], [z] has to be drawn to the side so that it does not go through the
+ * buildings it passes. The rules never let it onto a building's tile, but the straight line between
+ * two tiles runs close by, and a headquarters is wider than its own. Only the picture moves.
+ */
+private fun aside(solid: List<Ent>, kind: String, x: Float, z: Float): FloatArray {
+    val at = floatArrayOf(x, z)
+    val r = WIDE[kind] ?: 0.9f
+    // twice, as getting clear of one may bring it nearer to another
+    repeat(2) {
+        var px = 0f
+        var pz = 0f
+        for (b in solid) {
+            val dx = at[0] - wx(Hex.planeX(b.x, b.y))
+            val dz = at[1] - wx(Hex.planeY(b.y))
+            val d = hypot(dx, dz)
+            val need = r + (WIDE[b.t] ?: 1.15f)
+            if (d >= need || d < 0.01f) continue
+            px += dx / d * (need - d)
+            pz += dz / d * (need - d)
+        }
+        at[0] += px
+        at[1] += pz
+    }
+    return floatArrayOf(at[0] - x, at[1] - z)
 }
 
 private fun faceEnemy(sim: Sim, e: Ent): Float {

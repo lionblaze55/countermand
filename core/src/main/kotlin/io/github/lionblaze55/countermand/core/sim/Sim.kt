@@ -155,7 +155,13 @@ class Sim(val s: State) {
 
     private fun type(e: Ent) = Data.T.getValue(e.t)
 
-    private fun high(e: Ent) = type(e).cls == "a" && !type(e).low
+    /**
+     * Whether it flies over what stands on the ground. A hover tank does not: it crosses water and
+     * lava, but buildings and vehicles are in its way like in any other's.
+     */
+    fun high(kind: String) = Data.T.getValue(kind).let { it.cls == "a" && !it.low }
+
+    fun high(e: Ent) = high(e.t)
 
     fun walk(k: Int, air: Boolean): Boolean {
         val c = t[k]
@@ -171,7 +177,7 @@ class Sim(val s: State) {
 
     fun dist(a: Ent, b: Ent) = dist(a.x, a.y, b.x, b.y)
 
-    private fun layer(e: Ent) = if (type(e).cls == "a") air else gnd
+    private fun layer(e: Ent) = if (high(e)) air else gnd
 
     /**
      * Who stands where. Rebuilt every step; a unit on the move holds both tiles. Stations count as
@@ -404,7 +410,7 @@ class Sim(val s: State) {
         clear: Boolean = false,
     ): IntArray? {
         val fly = Data.T.getValue(kind).cls == "a"
-        val g = if (fly) air else gnd
+        val g = if (high(kind)) air else gnd
         val to = rally ?: enemyHq(f.o) ?: intArrayOf(f.x, f.y)
         var best: IntArray? = null
         var bs = 1_000_000_000
@@ -421,7 +427,7 @@ class Sim(val s: State) {
                 continue
             // an aircraft does not come out over a building or a power station, its own factory
             // least of all: it would sit on the roof, hard to see and hard to pick
-            if (fly) {
+            if (high(kind)) {
                 val o = gnd[k]
                 if (o < 0 || (o > 0 && byId[o]?.let { Data.T.getValue(it.t).cls == "s" } == true))
                     continue
@@ -841,7 +847,7 @@ class Sim(val s: State) {
                     q.x == e.x &&
                     q.y == e.y &&
                     q.nx < 0 &&
-                    (type(q).cls == "a") == fly &&
+                    high(q) == high(e) &&
                     q.id < e.id
             }
         )
@@ -860,7 +866,7 @@ class Sim(val s: State) {
     fun route(e: Ent, gx: Int, gy: Int, reach: Int, crowd: Boolean): ArrayList<Int> {
         val n = w * h
         val fly = type(e).cls == "a"
-        val g = if (fly) air else gnd
+        val g = layer(e)
         val start = key(e.x, e.y)
         val team = teamOf(e)
         val tele = map.tele
@@ -939,7 +945,7 @@ class Sim(val s: State) {
                 if (!walk(a, fly)) return
                 val o = g[a]
                 var extra = 0
-                if (o == -1 && !fly) return
+                if (o == -1) return
                 if (o > 0 && o != e.id) {
                     val b = byId[o]
                     if (b != null && type(b).cls == "s") return

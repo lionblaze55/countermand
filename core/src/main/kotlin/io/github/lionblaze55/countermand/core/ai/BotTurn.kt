@@ -80,8 +80,6 @@ internal class BotTurn(
     // what it knows
     private fun type(e: Ent) = Data.T.getValue(e.t)
 
-    private fun high(e: Ent) = type(e).cls == "a" && !type(e).low
-
     private fun d(ax: Int, ay: Int, bx: Int, by: Int) = Hex.dist(ax, ay, bx, by)
 
     private fun d(a: Ent, b: Ent) = d(a.x, a.y, b.x, b.y)
@@ -130,19 +128,21 @@ internal class BotTurn(
         busy.add(e.id)
     }
 
-    private fun free(x: Int, y: Int, air: Boolean) =
-        sim.inside(x, y) && sim.walk(sim.key(x, y), air) && (air || sim.gnd[sim.key(x, y)] != -1)
+    private fun free(x: Int, y: Int, kind: String) =
+        sim.inside(x, y) &&
+            sim.walk(sim.key(x, y), Data.T.getValue(kind).cls == "a") &&
+            (sim.high(kind) || sim.gnd[sim.key(x, y)] != -1)
 
     /** A free tile at or near a place that no other unit has been sent to this turn. */
-    private fun close(air: Boolean, x: Int, y: Int): IntArray {
+    private fun close(kind: String, x: Int, y: Int): IntArray {
         for (p in Hex.disc(x, y, 2).sortedBy { d(it[0], it[1], x, y) }) {
-            val tag = "${sim.key(p[0], p[1])}${if (air) 'a' else 'g'}"
-            if (free(p[0], p[1], air) && aimed.add(tag)) return p
+            val tag = "${sim.key(p[0], p[1])}${if (sim.high(kind)) 'a' else 'g'}"
+            if (free(p[0], p[1], kind) && aimed.add(tag)) return p
         }
         return intArrayOf(x, y)
     }
 
-    private fun close(e: Ent, x: Int, y: Int) = close(type(e).cls == "a", x, y)
+    private fun close(e: Ent, x: Int, y: Int) = close(e.t, x, y)
 
     private val homeThreat = threat(hq.x, hq.y, 6)
     // with more energy than it can spend, a bot builds a bigger army from more factories
@@ -305,8 +305,7 @@ internal class BotTurn(
                     val sp =
                         Hex.around(n.x, n.y)
                             .filter {
-                                free(it[0], it[1], type(e).cls == "a") &&
-                                    "${sim.key(it[0], it[1])}n" !in aimed
+                                free(it[0], it[1], e.t) && "${sim.key(it[0], it[1])}n" !in aimed
                             }
                             .minByOrNull { d(it[0], it[1], e.x, e.y) } ?: continue
                     aimed.add("${sim.key(sp[0], sp[1])}n")
@@ -520,7 +519,7 @@ internal class BotTurn(
         return false
     }
 
-    private val flyers = foes.count { high(it) }
+    private val flyers = foes.count { sim.high(it) }
     private val total = units.size
 
     /** What the energy goes into, most urgent first. */
@@ -621,7 +620,7 @@ internal class BotTurn(
             }
             val o = ord(f)
             o.make = kind
-            o.p = listOf(close(false, fx, fy))
+            o.p = listOf(close("tank", fx, fy))
             cash -= cost(kind)
             if (Data.T.getValue(kind).arm) arm = 1
         }

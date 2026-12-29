@@ -26,7 +26,7 @@ object Net {
      * the game would work a battle out differently. Devices on different numbers cannot share a
      * battle, so a room turns the other kind away, and battles saved by another number are cleared.
      */
-    const val RULES = 5
+    const val RULES = 6
     /** Public relays. Every one that answers is used at once, so one being down does not matter. */
     val RELAYS =
         listOf(

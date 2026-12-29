@@ -223,6 +223,9 @@ class View {
     var harm = -1
     var lean = 0f
     var sink = 0f
+    /** How far it is drawn beside its place, to keep clear of a building it passes. */
+    var ox = 0f
+    var oz = 0f
     internal var legs: Array<Leg>? = null
 }
 

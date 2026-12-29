@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.7.0
+
+- **Nothing on the ground goes through buildings any more.** Hover tanks used to pass straight through buildings,
+  headquarters and power stations. Now they go round them, and round other vehicles, like everyone else. They still cross
+  water and lava.
+- Vehicles that pass close to a headquarters or a power station no longer sink into its walls.
+- To play together, every device needs this version. Battles saved with an older one are cleared, because they would play
+  out differently.
+
 ## 3.6.1
 
 - **Lava on any map.** The map editor has a Lava tool next to Water, and both work on every landscape, also side by side.
