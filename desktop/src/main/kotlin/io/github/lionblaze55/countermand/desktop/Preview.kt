@@ -1211,6 +1211,28 @@ fun main(args: Array<String>) {
     }
     frames(4)
     shot("17c-editor-land", menu = "edit")
+    // lava beside water on a desert map, and in the pits of a station
+    game.editBrush('~')
+    for (y in 2..4) for (x in 10..12) tapTile(x, y)
+    game.editBrush(MapEdit.LAVA)
+    for (y in 2..4) for (x in 13..15) tapTile(x, y)
+    for (y in 11..13) tapTile(5, y)
+    frames(4)
+    check(game.sim.map.lava(3 * draft.w + 14) && !game.sim.map.lava(3 * draft.w + 11)) {
+        "lava and water are not told apart"
+    }
+    shot("17d-editor-lava", menu = "edit")
+    val deck = MapEdit.from(Data.map("keep"), "Deck")
+    game.openEdit(deck)
+    game.editBrush(MapEdit.LAVA)
+    frames(20)
+    for ((k, t) in game.sim.map.t.withIndex()) if (t == Tile.WATER) tapTile(k % deck.w, k / deck.w)
+    for (x in 9..11) tapTile(x, 5)
+    frames(20)
+    shot("17e-editor-deck", menu = "edit")
+    check(game.sim.map.t.indices.any { game.sim.map.lava(it) }) { "no lava on a station" }
+    game.openEdit(draft)
+    frames(4)
     Data.register(host.maps.save(draft))
     shot("18-editor-list", menu = "maps")
     game.tryEdit()

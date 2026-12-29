@@ -464,7 +464,8 @@ internal fun GameScreen.order(who: List<Ent>, x: Float, y: Float) {
         ) {
             refuse(
                 if (sim.tile(tile!![0], tile[1]) == Tile.WATER)
-                    "Only flyers and hover tanks cross water"
+                    "Only flyers and hover tanks cross " +
+                        if (sim.map.lava(tile[1] * sim.map.w + tile[0])) "lava" else "water"
                 else "The cliff is in the way"
             )
             return

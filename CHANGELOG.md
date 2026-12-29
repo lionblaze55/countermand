@@ -1,5 +1,12 @@
 # Changelog
 
+## Next
+
+- **Lava on any map.** The map editor has a Lava tool next to Water, and both work on every landscape, also side by side.
+  On a Space map lava fills the pits. The dark ground under Paint that was called Lava is called Ash now.
+- **One Editor** on the main menu, with a tab for maps and one for scenarios. A file you import goes to the right one
+  by itself.
+
 ## 3.6.0
 
 Scenario editor

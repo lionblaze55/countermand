@@ -470,7 +470,7 @@ private fun MainMenu(
     val battles = s.battles
     val cleared = won.value
     val close = { nav.panel = "" }
-    BoxWithConstraints(
+    Box(
         Modifier.fillMaxSize()
             .background(
                 Brush.horizontalGradient(
@@ -480,108 +480,87 @@ private fun MainMenu(
                 )
             )
     ) {
-        // on a phone the buttons are a little lower, so that all of them fit
-        val low = maxHeight < 400.dp
         // while a page is open it has the screen to itself
         if (nav.panel == "")
-            CompositionLocalProvider(LocalTap provides if (low) 44.dp else LocalTap.current) {
-                Column(
-                    Modifier.fillMaxHeight()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(start = 22.dp, top = 10.dp, bottom = 10.dp)
-                        .width(350.dp)
-                        .verticalScroll(rememberScrollState()),
-                    Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
-                ) {
-                    Txt(
-                        "Countermand",
-                        Type.Game,
-                        bold = true,
-                        lineHeight = 1.05f,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
-                    // with a battle under way the first thing offered is to go on with it; the rest
-                    // are
-                    // one tap further
-                    val last = battles.firstOrNull()
-                    val missions = Campaign.MISSIONS.size
-                    if (battles.isNotEmpty())
-                        MenuRow {
-                            if (last != null)
-                                MenuBtn(
-                                    "Continue",
-                                    "${last.name}, turn ${last.turn}, with ${last.with}",
-                                    main = true,
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                ) {
-                                    go(last)
-                                }
+            Column(
+                Modifier.fillMaxHeight()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(start = 22.dp, top = 10.dp, bottom = 10.dp)
+                    .width(350.dp)
+                    .verticalScroll(rememberScrollState()),
+                Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
+            ) {
+                Txt(
+                    "Countermand",
+                    Type.Game,
+                    bold = true,
+                    lineHeight = 1.05f,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+                // with a battle under way the first thing offered is to go on with it; the rest
+                // are
+                // one tap further
+                val last = battles.firstOrNull()
+                val missions = Campaign.MISSIONS.size
+                if (battles.isNotEmpty())
+                    MenuRow {
+                        if (last != null)
                             MenuBtn(
-                                "Saved",
-                                if (battles.size == 1) "1 battle" else "${battles.size} battles",
-                                modifier = Modifier.width(98.dp).fillMaxHeight(),
+                                "Continue",
+                                "${last.name}, turn ${last.turn}, with ${last.with}",
+                                main = true,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             ) {
-                                nav.panel = "battles"
+                                go(last)
                             }
-                        }
-                    // everything else keeps its place whether there is a battle to go on with or
-                    // not
-                    MenuRow {
                         MenuBtn(
-                            "Play against bots",
-                            "",
-                            main = last == null,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            "Saved",
+                            if (battles.size == 1) "1 battle" else "${battles.size} battles",
+                            modifier = Modifier.width(98.dp).fillMaxHeight(),
                         ) {
-                            nav.panel = "bots"
-                        }
-                        MenuBtn(
-                            "Campaign",
-                            if (cleared >= missions) "All $missions missions won"
-                            else "Mission ${cleared + 1} of $missions",
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        ) {
-                            nav.panel = "campaign"
+                            nav.panel = "battles"
                         }
                     }
-                    @Composable
-                    fun RowScope.to(name: String, page: String) =
-                        MenuBtn(name, "", modifier = Modifier.weight(1f).fillMaxHeight()) {
-                            nav.panel = page
-                        }
-                    MenuRow {
-                        to("Multiplayer", "multi")
-                        to("How to play", "help")
+                // everything else keeps its place whether there is a battle to go on with or
+                // not
+                MenuRow {
+                    MenuBtn(
+                        "Play against bots",
+                        "",
+                        main = last == null,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        nav.panel = "bots"
                     }
-                    MenuRow {
-                        to("Map editor", "maps")
-                        to("Scenario editor", "scenes")
+                    MenuBtn(
+                        "Campaign",
+                        if (cleared >= missions) "All $missions missions won"
+                        else "Mission ${cleared + 1} of $missions",
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        nav.panel = "campaign"
                     }
-                    @Composable
-                    fun version(modifier: Modifier) =
-                        Txt(
-                            "Version ${host.version}",
-                            Type.Small,
-                            Color(0xFF7B8EA0),
-                            modifier = modifier,
-                        )
-                    // a phone has no Quit, and no height to spare for one more line
-                    val quit = host.quit
-                    MenuRow {
-                        to("Settings", "settings")
-                        if (quit != null)
-                            MenuBtn("Quit", "", modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                quit()
-                            }
-                        else
-                            version(
-                                Modifier.weight(1f)
-                                    .align(Alignment.CenterVertically)
-                                    .padding(start = 14.dp)
-                            )
-                    }
-                    if (quit != null) version(Modifier.padding(top = 4.dp))
                 }
+                @Composable
+                fun RowScope.to(name: String, page: String) =
+                    MenuBtn(name, "", modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        nav.panel = page
+                    }
+                MenuRow {
+                    to("Multiplayer", "multi")
+                    to("Editor", "maps")
+                }
+                MenuRow {
+                    to("How to play", "help")
+                    to("Settings", "settings")
+                }
+                host.quit?.let { quit -> MenuBtn("Quit", "") { quit() } }
+                Txt(
+                    "Version ${host.version}",
+                    Type.Small,
+                    Color(0xFF7B8EA0),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
     }
     when (nav.panel) {
@@ -642,7 +621,14 @@ private fun MainMenu(
                 }
             }
         "maps",
-        "scenes" -> key(nav.panel) { EditorList(host, nav.panel == "scenes", close, openEdit) }
+        "scenes" ->
+            EditorList(
+                host,
+                nav.panel == "scenes",
+                { nav.panel = if (it) "scenes" else "maps" },
+                close,
+                openEdit,
+            )
         "multi" -> MultiPanel(host, s.net, s.found, battles, go, close) { nav.panel = "here" }
         "settings" -> SettingsPage(host, s.opt, close, won = won)
         "help" -> HelpPage(close)

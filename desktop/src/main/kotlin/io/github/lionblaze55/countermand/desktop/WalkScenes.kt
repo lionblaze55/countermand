@@ -18,7 +18,8 @@ internal fun walkScenes(walker: Walker) =
     with(walker) {
         host.playerName = "Ann"
         start()
-        tap("Scenario editor")
+        tap("Editor")
+        tap("Scenarios")
         expect("New scenario on a map", "the scenario editor's list")
         shot("scenes-list")
         tap("Drydock Nine")
@@ -187,12 +188,13 @@ internal fun walkScenes(walker: Walker) =
         check(mine.name == name && Data.ownMaps().none { it.name == name }) {
             "saved as ${mine.name}"
         }
-        tap("Map editor")
+        tap("Editor")
         expect("Start a new map", "the map editor's list")
         check(!sees(name)) { "a scenario is in the list of maps" }
         outside()
         menu()
-        tap("Scenario editor")
+        tap("Editor")
+        tap("Scenarios")
         tapBeside(name, "Export")
         expect("Exported $name.", "exporting did not say so")
         tapBeside(name, "Delete")
@@ -235,7 +237,8 @@ internal fun walkScenes(walker: Walker) =
         tap("Abandon")
         tap("Tap again")
         menu()
-        tap("Scenario editor")
+        tap("Editor")
+        tap("Scenarios")
         tapBeside(name, "Delete")
         gone(name, "a deleted scenario stayed in the list")
         outside()

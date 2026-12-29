@@ -285,4 +285,32 @@ class MapEditTest {
         f.writeText("nonsense")
         assertEquals(null, io.github.lionblaze55.countermand.core.game.Options.read(f))
     }
+
+    @Test
+    fun lavaAndWaterCanBothBePaintedOnEveryKindOfMap() {
+        for (theme in MapEdit.THEMES) {
+            val e = MapEdit.blank("Hot", theme, 15, 11)
+            val k = 5 * 15 + 5
+            e.stroke()
+            e.brush = MapEdit.LAVA
+            assertTrue(theme, e.paint(5, 5))
+            assertEquals("the same again changes nothing", false, e.paint(5, 5))
+            e.paint(6, 5)
+            e.brush = '~'
+            assertTrue(theme, e.paint(6, 5))
+            assertEquals(false, e.paint(6, 5))
+            val m = MapText.read("u_h", MapText.text(e.map("u_h")))!!
+            assertTrue("no lava on $theme", m.lava(k))
+            assertEquals(false, m.lava(k + 1))
+            // to the rules it is water
+            assertEquals(Tile.WATER, m.t[k])
+            assertEquals(Tile.WATER, m.t[k + 1])
+            // and nothing of either is left when something else is put there
+            e.brush = '.'
+            e.paint(5, 5)
+            e.paint(6, 5)
+            assertEquals('.', e.landAt(5, 5))
+            assertEquals('.', e.landAt(6, 5))
+        }
+    }
 }

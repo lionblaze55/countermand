@@ -31,17 +31,24 @@ import io.github.lionblaze55.countermand.core.game.resetView
 import io.github.lionblaze55.countermand.core.gfx.Terrain
 
 /**
- * The way into an editor, over the main menu. For maps: a new one, a copy of a built-in one, or one
- * of the player's own. For scenarios ([scenes]) the same, where a new one is built on any map. What
- * is one's own can be sent out as a file, and a file from someone else comes in here too.
+ * The way into the editors, over the main menu, with a tab for each. For maps: a new one, a copy of
+ * a built-in one, or one of the player's own. For scenarios ([scenes]) the same, where a new one is
+ * built on any map. What is one's own can be sent out as a file, and a file from someone else comes
+ * in here too, whichever of the two it is.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun EditorList(host: Host, scenes: Boolean, close: () -> Unit, open: (Edit) -> Unit) {
+internal fun EditorList(
+    host: Host,
+    scenes: Boolean,
+    turn: (Boolean) -> Unit,
+    close: () -> Unit,
+    open: (Edit) -> Unit,
+) {
     var size by remember { mutableStateOf(1) }
     var theme by remember { mutableStateOf("jungle") }
     fun own() = if (scenes) Data.ownScenarios() else Data.ownMaps()
-    var mine by remember { mutableStateOf(own()) }
+    var mine by remember(scenes) { mutableStateOf(own()) }
     var said by remember { mutableStateOf("") }
     val store = host.maps
     fun name(base: String) = store?.freeName(base) ?: base
@@ -50,7 +57,13 @@ internal fun EditorList(host: Host, scenes: Boolean, close: () -> Unit, open: (E
     Sheet(
         744,
         close,
-        if (scenes) "Scenario editor" else "Map editor",
+        "Editor",
+        listOf("Maps", "Scenarios"),
+        if (scenes) "Scenarios" else "Maps",
+        {
+            said = ""
+            turn(it == "Scenarios")
+        },
         note =
             said.ifEmpty {
                 (if (scenes) "Pick a map to start on. " else "$wide by $high tiles. ") +
@@ -69,10 +82,8 @@ internal fun EditorList(host: Host, scenes: Boolean, close: () -> Unit, open: (E
                                 store.add(text)?.let { m ->
                                     Data.register(m)
                                     mine = own()
-                                    "Imported ${m.name}." +
-                                        if (scenes == (m.plot != null)) ""
-                                        else if (scenes) " It is a map: you can build on it here."
-                                        else " It is a scenario: it is in the scenario editor."
+                                    turn(m.plot != null)
+                                    "Imported ${m.name}."
                                 } ?: "That file is not a Countermand map or scenario."
                     }
                 }
@@ -82,64 +93,76 @@ internal fun EditorList(host: Host, scenes: Boolean, close: () -> Unit, open: (E
                 }
         },
     ) {
-        if (scenes) {
-            Txt("New scenario on a map", Type.Small + 0.5f, Look.Dim)
-            SlideRow {
-                for (m in Data.ownMaps() + Data.BATTLE_MAPS.values) MapCard(m, false) {
-                    open(SceneEdit(m, name("${m.name} scenario")))
+        // each list from its top
+        key(scenes) {
+            if (scenes) {
+                Txt("New scenario on a map", Type.Small + 0.5f, Look.Dim)
+                SlideRow {
+                    for (m in Data.ownMaps() + Data.BATTLE_MAPS.values) MapCard(m, false) {
+                        open(SceneEdit(m, name("${m.name} scenario")))
+                    }
                 }
-            }
-        } else
-            Field("New map", 88.dp) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Choice(MapEdit.SIZES.mapIndexed { i, (n, _, _) -> i to n }, size) { size = it }
-                    Choice(MapEdit.THEMES.map { it to landName(it) }, theme) { theme = it }
+            } else
+                Field("New map", 88.dp) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Choice(MapEdit.SIZES.mapIndexed { i, (n, _, _) -> i to n }, size) {
+                            size = it
+                        }
+                        Choice(MapEdit.THEMES.map { it to landName(it) }, theme) { theme = it }
+                    }
                 }
-            }
-        Rule()
-        Txt("Or start from a copy", Type.Small + 0.5f, Look.Dim)
-        SlideRow {
-            for (m in (if (scenes) Data.SCENARIOS else Data.BATTLE_MAPS).values) MapCard(m, false) {
-                val n = name(m.name + " copy")
-                open(if (scenes) SceneEdit(m, n) else MapEdit.from(m, n))
-            }
-        }
-        if (mine.isNotEmpty()) {
             Rule()
-            Txt(if (scenes) "Your scenarios" else "Your maps", Type.Small + 0.5f, Look.Dim)
-        }
-        mine.forEachIndexed { i, m ->
-            if (i > 0) Rule()
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                MapPicture(
+            Txt("Or start from a copy", Type.Small + 0.5f, Look.Dim)
+            SlideRow {
+                for (m in (if (scenes) Data.SCENARIOS else Data.BATTLE_MAPS).values) MapCard(
                     m,
-                    Modifier.size(66.dp, 40.dp)
-                        .clip(Look.small)
-                        .background(Color(0xFF0B1118))
-                        .padding(2.dp),
-                )
-                Column(Modifier.weight(1f).padding(start = 6.dp)) {
-                    Txt(m.name, Type.Head, bold = true, lines = 1)
-                    Txt(
-                        "${m.w} by ${m.h}, ${sidesNote(m)}, ${landName(m.theme).lowercase()}",
-                        Type.Small,
-                        Look.Dim,
+                    false,
+                ) {
+                    val n = name(m.name + " copy")
+                    open(if (scenes) SceneEdit(m, n) else MapEdit.from(m, n))
+                }
+            }
+            if (mine.isNotEmpty()) {
+                Rule()
+                Txt(if (scenes) "Your scenarios" else "Your maps", Type.Small + 0.5f, Look.Dim)
+            }
+            mine.forEachIndexed { i, m ->
+                if (i > 0) Rule()
+                Row(
+                    Modifier.fillMaxWidth(),
+                    Arrangement.spacedBy(6.dp),
+                    Alignment.CenterVertically,
+                ) {
+                    MapPicture(
+                        m,
+                        Modifier.size(66.dp, 40.dp)
+                            .clip(Look.small)
+                            .background(Color(0xFF0B1118))
+                            .padding(2.dp),
                     )
-                }
-                QuietBtn("Delete") {
-                    store?.delete(m)
-                    Data.forget(m.id)
-                    mine = own()
-                    said = ""
-                }
-                host.saveFile?.let { send ->
-                    QuietBtn("Export") { send(m.name, MapText.text(m)) { said = it } }
-                }
-                TextBtn("Edit", minHeight = 46.dp) {
-                    open(if (scenes) SceneEdit(m) else MapEdit.from(m))
+                    Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                        Txt(m.name, Type.Head, bold = true, lines = 1)
+                        Txt(
+                            "${m.w} by ${m.h}, ${sidesNote(m)}, ${landName(m.theme).lowercase()}",
+                            Type.Small,
+                            Look.Dim,
+                        )
+                    }
+                    QuietBtn("Delete") {
+                        store?.delete(m)
+                        Data.forget(m.id)
+                        mine = own()
+                        said = ""
+                    }
+                    host.saveFile?.let { send ->
+                        QuietBtn("Export") { send(m.name, MapText.text(m)) { said = it } }
+                    }
+                    TextBtn("Edit", minHeight = 46.dp) {
+                        open(if (scenes) SceneEdit(m) else MapEdit.from(m))
+                    }
                 }
             }
         }

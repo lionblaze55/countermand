@@ -119,24 +119,26 @@ void main() {
   fragColor = vec4(finish(c, vW), 1.);
 }"""
 
-    // --- water, or lava
+    // --- water, and lava where the fog's picture has blue. uPit: a station, where only lava flows
     const val WATER_VS =
         """
 layout(location = 0) in vec3 aPos; uniform mat4 uVP; out vec3 vW;
 void main() { vW = aPos; gl_Position = uVP * vec4(aPos, 1.); }"""
     const val WATER_FS =
         """
-in vec3 vW; uniform float uTime, uLava; uniform vec3 uC, uSky, uFowC, uFO, uFS, uFrom, uTo; uniform sampler2D uFog;
+in vec3 vW; uniform float uTime, uPit; uniform vec3 uC, uHot, uSky, uFowC, uFO, uFS, uFrom, uTo; uniform sampler2D uFog;
 $NOISE
 void main() {
   vec2 q = vW.xz, o = max(uFrom.xz - q, q - uTo.xz); float t = uTime;
   float a = nz(q * 1.1 + vec2(t * .12, t * .35)), b = nz(q * 2.3 - vec2(t * .2, -t * .3)), r = abs(a - b);
-  vec3 c; float al;
-  if (uLava > .5) { c = mix(vec3(1., .72, .2), uC, smoothstep(.0, .22, r)); c = mix(c, vec3(.34, .13, .1), smoothstep(.2, .5, r) * .9); al = 1.; }
-  else { float l = smoothstep(.06, .0, r); c = mix(uC * .95, uC * 1.35, a) + uSky * l * .45; al = .78 + l * .2; }
   vec4 fg = texture(uFog, clamp((q / 2.5 - .5 - uFO.xy) / uFS.xy, .001, .999)); float v = mix(.4, fg.r, smoothstep(.42, .58, fg.g));
-  c = mix(uFowC * .7 + c * (uLava > .5 ? .35 : .3), c, v);
-  fragColor = vec4(pow(pow(max(c, 0.), vec3(uLava > .5 ? 2.2 : 1.45)), vec3(1. / 2.2)), al * smoothstep(19., 8., max(o.x, o.y)));
+  float hot = smoothstep(.3, .7, fg.b + (a - .5) * .25 * (1. - uPit));
+  vec3 l = mix(vec3(1., .72, .2), uHot, smoothstep(.0, .22, r)); l = mix(l, vec3(.34, .13, .1), smoothstep(.2, .5, r) * .9);
+  float s = smoothstep(.06, .0, r); vec3 c = mix(uC * .95, uC * 1.35, a) + uSky * s * .45;
+  c = mix(c, l, hot); float al = mix((.78 + s * .2) * (1. - uPit), 1., hot);
+  float crust = (1. - abs(hot * 2. - 1.)) * .85; c = mix(c, vec3(.2, .12, .11), crust); al = max(al, crust);
+  c = mix(uFowC * .7 + c * mix(.3, .35, hot), c, v);
+  fragColor = vec4(pow(pow(max(c, 0.), vec3(mix(1.45, 2.2, hot))), vec3(1. / 2.2)), al * smoothstep(19., 8., max(o.x, o.y)));
 }"""
 
     // --- flat coloured triangles rebuilt every frame: paths, rings, beams, sparks, smoke, health

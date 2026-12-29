@@ -14,6 +14,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -142,6 +143,10 @@ class Terrain(val map: GameMap, val quality: Int) {
                     ),
             )
 
+        /** The colour of a map's water, where it is not lava. A lava map has the desert's. */
+        fun water(theme: String) =
+            THEMES.getValue(if (theme in THEMES && theme != "lava") theme else "desert").water
+
         // cheap repeatable noise
         fun h2(x: Double, y: Double): Double {
             val n = sin(x * 127.1 + y * 311.7) * 43758.5453
@@ -174,7 +179,7 @@ class Terrain(val map: GameMap, val quality: Int) {
     val h = map.h
     /**
      * Whether single tiles have the look of other kinds of land than the map's own. Light, sky and
-     * water stay the map's.
+     * the colour of the water stay the map's.
      */
     private val mixed = map.biome != null && !th.hard
 
@@ -334,11 +339,12 @@ class Terrain(val map: GameMap, val quality: Int) {
         )
     }
 
-    val hasWater = map.t.any { it == Tile.WATER } && !th.hard
-    val lava = map.theme == "lava"
+    private val hasLava = map.t.indices.any { map.lava(it) }
+    /** Whether anything flows. A station's pits are empty unless there is lava in them. */
+    val hasWater = hasLava || map.t.any { it == Tile.WATER } && !th.hard
 
     // fog of war: a small picture laid over the map. Red is how well a tile is seen, green is
-    // whether it is on the map at all.
+    // whether it is on the map at all, and blue is whether what flows there is lava.
     val fogW = ceil((w + 2) * RES.toDouble()).toInt()
     val fogH = ceil((h * Hex.ROW + 1.2) * RES).toInt()
     val fogPixels: ByteBuffer = Buffers.bytes(fogW * fogH * 4)
@@ -356,6 +362,25 @@ class Terrain(val map: GameMap, val quality: Int) {
         val b = min(h - 1, max(0, r))
         val a = min(w - 1 - (b and 1), max(0, c))
         return if (code(a, b) == Tile.WATER) Tile.WATER else Tile.OUT
+    }
+
+    /**
+     * Whether what flows at a plane position is lava. A bank or a deck goes by the nearest tile
+     * that has something flowing on it, so that lava reaches right up to it.
+     */
+    private fun lavaAt(x: Double, y: Double): Boolean {
+        val t = Hex.fromPlane(x, y)
+        fun flows(c: Int, r: Int) = (if (th.hard) code(c, r) else spill(c, r)) == Tile.WATER
+        fun hot(c: Int, r: Int): Boolean {
+            val b = r.coerceIn(0, h - 1)
+            return map.lava(b * w + c.coerceIn(0, w - 1 - (b and 1)))
+        }
+        if (flows(t[0], t[1])) return hot(t[0], t[1])
+        if (th.hard && !ok(t[0], t[1])) return false
+        return Hex.around(t[0], t[1])
+            .filter { flows(it[0], it[1]) }
+            .minByOrNull { hypot(Hex.planeX(it[0], it[1]) - x, Hex.planeY(it[1]) - y) }
+            ?.let { hot(it[0], it[1]) } == true
     }
 
     /** How much of a tile type surrounds a plane position, with ragged borders on natural maps. */
@@ -470,6 +495,8 @@ class Terrain(val map: GameMap, val quality: Int) {
             val i = if (ok(t[0], t[1])) t[1] * w + t[0] else -1
             fogMap[y * fogW + x] = i
             fogPixels.put((y * fogW + x) * 4 + 1, (if (i < 0) 0 else 255).toByte())
+            if (hasLava && lavaAt((x + 0.5) / RES - 1, (y + 0.5) / RES - 1))
+                fogPixels.put((y * fogW + x) * 4 + 2, 255.toByte())
         }
     }
 

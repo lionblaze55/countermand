@@ -607,7 +607,11 @@ fun MapPicture(
                             val col =
                                 when (t) {
                                     Tile.ROCK -> ink(th.rock, 0.8f)
-                                    Tile.WATER -> ink(if (own.hard) 0x0A111C else own.water)
+                                    Tile.WATER ->
+                                        ink(
+                                            if (m.lava(r * m.w + c)) th.water
+                                            else if (own.hard) 0x0A111C else Terrain.water(m.theme)
+                                        )
                                     Tile.TREES -> ink(th.b, 0.7f)
                                     Tile.COVER -> ink(th.rock)
                                     Tile.PAD -> ink(0xA9A796)

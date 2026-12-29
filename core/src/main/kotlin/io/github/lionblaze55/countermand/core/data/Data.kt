@@ -146,6 +146,9 @@ class GameMap(
     /** The kind of land tile [k] looks like. */
     fun land(k: Int): String =
         biome?.getOrNull(k)?.takeIf { it > 0 }?.let { MapText.LANDS.getOrNull(it - 1) } ?: theme
+
+    /** Whether tile [k] is lava: water on lava land. It is crossed like any other water. */
+    fun lava(k: Int) = t[k] == Tile.WATER && land(k) == "lava"
 }
 
 /**

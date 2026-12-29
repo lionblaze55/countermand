@@ -54,6 +54,7 @@ class MapEdit(
                 Brush('.', "Ground"),
                 Brush('#', "Cliff"),
                 Brush('~', "Water"),
+                Brush(LAVA, "Lava"),
                 Brush('t', "Trees"),
                 Brush('c', "Cover"),
                 Brush('o', "Pad"),
@@ -62,14 +63,20 @@ class MapEdit(
                 Brush('T', "Gate"),
                 Brush(' ', "Off map"),
             )
+        /** Paints a water tile and the lava land that makes it lava. In a map's text it is both. */
+        const val LAVA = '*'
         val THEMES = listOf("jungle", "desert", "ice", "lava", "station")
         /**
          * Brushes that change what a tile looks like and nothing else: one for each kind of land
-         * that can be mixed into a map.
+         * that can be mixed into a map. A lava map's dark ground is Ash here, so that nobody takes
+         * it for the lava itself.
          */
         val LANDS =
             MapText.LANDS.mapIndexed { i, n ->
-                Brush(MapText.LAND_CHARS[i], n.replaceFirstChar { it.uppercase() })
+                Brush(
+                    MapText.LAND_CHARS[i],
+                    if (n == "lava") "Ash" else n.replaceFirstChar { it.uppercase() },
+                )
             }
         val SIZES =
             listOf(
@@ -160,8 +167,10 @@ class MapEdit(
         }
         val k = y * w + x
         val was = cells[k]
+        val land = cells[w * h + k]
         val put =
             when (brush) {
+                LAVA -> '~'
                 'H' -> if (MapText.isBase(was)) return false else freeLetter() ?: return false
                 'T' -> { // the other end of a gate that has only one, or else a new gate
                     if (was in '1'..'9') return false
@@ -171,12 +180,23 @@ class MapEdit(
                 }
                 else -> brush
             }
-        if (put == was) return false
+        // water is lava where the land is, so each of the two brushes sees to the land as well; and
+        // what it put there goes again with the lava or the water
+        val hot = if (theme == "lava") '.' else 'l'
+        val cold = if (theme == "lava") 'd' else '.'
+        val under =
+            when {
+                brush == LAVA -> hot
+                brush == '~' -> if (land == 'l' || land == hot) cold else land
+                put == ' ' || was == '~' && (land == hot || land == cold) -> '.'
+                else -> land
+            }
+        if (put == was && under == land) return false
         cells[k] = put
+        cells[w * h + k] = under
         changed = true
         // a gate that lost one end loses the other too: half a gate goes nowhere
         if (was in '1'..'9' && count(was) == 1 && put !in '1'..'9') cells[cells.indexOf(was)] = '.'
-        if (put == ' ') cells[w * h + k] = '.'
         return true
     }
 

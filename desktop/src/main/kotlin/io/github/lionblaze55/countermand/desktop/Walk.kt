@@ -586,7 +586,7 @@ internal fun walk(walker: Walker) =
         // the editor: a copy of a built-in map, a patch of another land painted on it, saved, sent
         // out
         // as a file, deleted and brought back in from that file
-        tap("Map editor")
+        tap("Editor")
         expect("Start a new map", "the editor's list")
         tap("Twin Fords")
         until("the editor did not open") { nav.screen == "edit" }
@@ -615,7 +615,7 @@ internal fun walk(walker: Walker) =
         step(6)
         if (sees("Leave without saving")) tap("Leave without saving")
         menu()
-        tap("Map editor")
+        tap("Editor")
         expect("Start a new map", "the editor's list")
         reach("Twin Fords copy", "a saved map is not in the editor's list")
         tapBeside("Twin Fords copy", "Export")

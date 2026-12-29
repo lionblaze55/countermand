@@ -304,17 +304,20 @@ game at any time.
   **Keep playing with a bot** goes on without them; they can still join later. On a local network everyone has to
   be on the same network again.
 - If one of you has played further than the others, that is the battle that goes on.
-- Battles saved since version 3.2.0 can be continued. If the rules ever change so that an older one would play out
-  differently, the list says so.
+- An update that changes the rules clears the saved battles, because they would play out differently. Campaign
+  progress, settings and your own maps stay.
 
 ## Map editor
 
-**Map editor** on the main menu. Start a new map (four sizes, from 15 by 11 tiles to 61 by 41, and five landscapes), a copy of a built-in one, or
-open one of your own.
+**Editor** on the main menu, then **Maps**. Start a new map (four sizes, from 15 by 11 tiles to 61 by 41, and five
+landscapes), a copy of a built-in one, or open one of your own.
 
-- **Map:** at the top changes the landscape of the whole map. **Paint**, at the bottom left, changes what a tile looks like without changing what it is: paint a patch of
-  ice or jungle onto a desert map and its ground and trees follow. Light, sky and water stay the map's own. **Space**
-  cannot be mixed with the others.
+- **Map:** at the top changes the landscape of the whole map. **Paint**, at the bottom left, changes what a tile looks
+  like without changing what it is: paint a patch of ice or jungle onto a desert map and its ground and trees follow.
+  Ash is the dark ground of a lava map. Light, sky and the colour of water stay the map's own. **Space** cannot be mixed
+  with the others.
+- **Water** and **Lava** work on every map, side by side if you like. Only flyers and hover tanks cross them. On a Space
+  map Water makes an open pit, and Lava fills one.
 - **Export** in the list of your maps writes a map to a file you can send to someone. **Import**
   takes one in. On Android both go through the system's file chooser. On Linux, files go to and come from
   the folder `Countermand maps` in your home directory; Import takes the newest map in it.
@@ -332,7 +335,7 @@ open one of your own.
 
 ## Scenario editor
 
-**Scenario editor** on the main menu. Start on any map, with a copy of a built-in scenario, or open one of your own.
+**Editor** on the main menu, then **Scenarios**. Start on any map, with a copy of a built-in scenario, or open one of your own.
 **Export** and **Import** work as they do for maps, and the map is in the file.
 
 On the board:

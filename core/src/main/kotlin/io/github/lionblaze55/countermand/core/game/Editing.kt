@@ -199,7 +199,8 @@ private fun GameScreen.tint(e: Edit, x: Int, y: Int): Rgb? =
     when (e) {
         is MapEdit -> {
             val land = e.brush in MapText.LAND_CHARS
-            if (land && e.at(x, y) == ' ') null else tint(if (land) e.brush else e.at(x, y))
+            if (land && e.at(x, y) == ' ') null
+            else tint(if (land || e.brush == MapEdit.LAVA) e.brush else e.at(x, y))
         }
         is SceneEdit ->
             e.unitAt(x, y)?.let { Rgb.hex(Data.COLORS[colors(e)[it.side]]) } ?: tint('.')
@@ -285,6 +286,7 @@ private fun tint(ch: Char) =
     when (ch) {
         '#' -> Rgb.of(0.35f, 0.33f, 0.36f)
         '~' -> Rgb.of(0.15f, 0.5f, 0.85f)
+        MapEdit.LAVA -> Rgb.of(1f, 0.35f, 0.08f)
         't' -> Rgb.of(0.2f, 0.6f, 0.25f)
         'c' -> Rgb.of(0.6f, 0.45f, 0.3f)
         'o' -> Rgb.of(0.75f, 0.75f, 0.78f)

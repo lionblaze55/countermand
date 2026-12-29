@@ -7,11 +7,11 @@ import io.github.lionblaze55.countermand.core.sim.Hex
  * right, as on the board. The campaign's own maps are written this way, and it is what the map
  * editor will save.
  *
- * . open ground # cliff (blocks movement and sight) ~ water (only flyers cross) t trees (hide
- * ground vehicles) c cover o a building pad 1 to 9 a teleporter: the two tiles with the same digit
- * are its two ends (T also works: first with second, third with fourth) H a base N a power station
- * space off the map A to F a base with its place in the seating order: A is the first seat. Bases
- * marked H come after them.
+ * . open ground # cliff (blocks movement and sight) ~ water (only flyers cross; on lava land it is
+ * lava, and on a station a pit) t trees (hide ground vehicles) c cover o a building pad 1 to 9 a
+ * teleporter: the two tiles with the same digit are its two ends (T also works: first with second,
+ * third with fourth) H a base N a power station space off the map A to F a base with its place in
+ * the seating order: A is the first seat. Bases marked H come after them.
  *
  * Units that are there from the start are listed after the rows, one a line: the letter of their
  * side's base, what they are, and where.
@@ -33,7 +33,8 @@ object MapText {
 
     /**
      * The kinds of land a single tile can be given the look of, and the letter each has in a map's
-     * second grid. A station is all or nothing: its floor is built differently.
+     * second grid. A station is all or nothing, because its floor is built differently, but its
+     * pits can have lava in them.
      */
     val LANDS = listOf("jungle", "desert", "ice", "lava")
     const val LAND_CHARS = "jdil"
@@ -180,11 +181,15 @@ object MapText {
             tele[e[1]] = e[0]
         }
         val biome =
-            if (lands == null || theme == "station") null
+            if (lands == null) null
             else
                 IntArray(w * h) { k ->
                         val i = LAND_CHARS.indexOf(lands.getOrNull(k / w)?.getOrNull(k % w) ?: '.')
-                        if (i >= 0 && LANDS[i] != theme && t[k] != Tile.OUT) i + 1 else 0
+                        val can =
+                            if (theme == "station")
+                                t[k] == Tile.WATER && LANDS[i.coerceAtLeast(0)] == "lava"
+                            else t[k] != Tile.OUT
+                        if (i >= 0 && LANDS[i] != theme && can) i + 1 else 0
                     }
                     .takeIf { b -> b.any { it != 0 } }
         val m =

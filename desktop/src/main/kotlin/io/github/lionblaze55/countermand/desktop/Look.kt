@@ -8,6 +8,8 @@
 // desktop/out/look/<map>-<what>.png)
 //   ./gradlew :desktop:run --args="look slag keep"  (only these maps)
 //   ./gradlew :desktop:run --args="look far keep"   (zoomed out instead of close)
+//   ./gradlew :desktop:run --args="look lava"       (water and lava side by side on every kind of
+// land)
 //   ./gradlew :desktop:run --args="look buildings"  (every building, and a station at each stage of
 // being rebuilt)
 package io.github.lionblaze55.countermand.desktop
@@ -15,6 +17,7 @@ package io.github.lionblaze55.countermand.desktop
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.Tile
 import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.core.game.MapEdit
 import io.github.lionblaze55.countermand.core.game.execute
 import io.github.lionblaze55.countermand.core.gfx.wx
 import io.github.lionblaze55.countermand.core.sim.Hex
@@ -28,7 +31,7 @@ fun look(args: List<String>) {
         return
     }
     val far = "far" in args
-    val maps = args - "far"
+    val maps = (args - "far").flatMap { if (it == "lava") hot() else listOf(it) }
     val w = 800
     val h = 450
     val gfx = Headless(w, h)
@@ -89,6 +92,18 @@ fun look(args: List<String>) {
         }
     }
 }
+
+/** A small map of every kind with a lake that is half water and half lava, and a river of each. */
+private fun hot() =
+    MapEdit.THEMES.map { theme ->
+        val e = MapEdit.blank("Hot $theme", theme, 21, 15)
+        for ((ch, xs) in listOf('~' to 6..9, MapEdit.LAVA to 10..13)) {
+            e.brush = ch
+            for (x in xs) for (y in 2..5) e.paint(x, y)
+            for (y in 9..14) e.paint(xs.first + 1, y)
+        }
+        e.map("u_hot_$theme").also { Data.register(it) }.id
+    }
 
 private fun buildings() {
     val gfx = Headless(1000, 560)
