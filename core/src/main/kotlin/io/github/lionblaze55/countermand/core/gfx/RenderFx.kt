@@ -417,6 +417,7 @@ fun Renderer.events(
                     if (q.w == "hq") 30 else (big * 6).toInt(),
                     if (big > 2) 1.5f else 1f,
                 )
+                if (v != null) topple(q.w, q.id, v, col(q.o))
                 if (q.w == "drone") sfx("pop", X, Z)
                 else {
                     sfx(if (big > 1.8f) "boom3" else "boom2", X, Z)
@@ -592,8 +593,8 @@ fun Renderer.events(
                 if (v == null || !v.vis) continue
                 v.rec = 1.6f
                 v.yaw = atan2(wx(q.x) - v.x, wx(q.y) - v.z).takeIf { v.spd < 0.3f } ?: v.yaw
-                val x = v.x + (wx(q.x) - v.x) * 0.45f
-                val z = v.z + (wx(q.y) - v.z) * 0.45f
+                val x = v.x + (wx(q.x) - v.x) * 0.48f
+                val z = v.z + (wx(q.y) - v.z) * 0.48f
                 for (i in 0 until 5) spark(
                     wx(q.x),
                     0.8f,
@@ -608,8 +609,8 @@ fun Renderer.events(
                 )
                 // the beam from its arms to the work, half a second long: the next one follows on
                 val to = V.of(wx(q.x), if (q.tg >= Node.FIRST_ID) 1f else 0.75f, wx(q.y))
-                beams.add(Beam(V.of(x, 0.75f, z), to, Renderer.HEAL, 0.55f, 0.55f, 0.09f))
-                beams.add(Beam(V.of(x, 0.75f, z), to, Renderer.WHITE, 0.55f, 0.55f, 0.03f))
+                beams.add(Beam(V.of(x, 0.7f, z), to, Renderer.HEAL, 0.55f, 0.55f, 0.09f))
+                beams.add(Beam(V.of(x, 0.7f, z), to, Renderer.WHITE, 0.55f, 0.55f, 0.03f))
                 spark(to[0], to[1], to[2], 0f, 0f, 0f, 0.55f, 0.75f, Renderer.HEAL)
             }
             "arrive" -> { // dropped in: a streak from the sky, and the dust it lands in
@@ -896,7 +897,7 @@ private val BAR_TOP =
         "factory" to 2.3f,
         "spider" to 1.9f,
         "tank" to 1.55f,
-        "droid" to 1.45f,
+        "droid" to 1.6f,
         "silo" to 1.6f,
         "repair" to 2.2f,
         "aegis" to 2.6f,

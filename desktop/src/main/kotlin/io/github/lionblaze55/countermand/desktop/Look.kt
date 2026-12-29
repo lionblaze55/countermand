@@ -127,6 +127,13 @@ private fun buildings() {
     picture(mid[0], mid[1], 24f, "buildings")
     for ((k, i) in Data.STRUCTURES.withIndex()) if (i in Data.SINCE)
         open[k * 2].let { picture(it[0], it[1], 11f, "building-$i") }
+    // everything at each step of being hurt
+    val full = sim.s.ents.associateWith { it.hp }
+    for ((name, f) in listOf("knocked" to 0.6, "hurt" to 0.4, "nearly" to 0.12)) {
+        for ((e, hp) in full) e.hp = hp * f
+        picture(mid[0], mid[1], 24f, "damage-$name")
+    }
+    for ((e, hp) in full) e.hp = hp
     val n = sim.s.nodes[0]
     n.owner = 0
     // a droid at work on a turret, in the middle of a turn
@@ -146,8 +153,30 @@ private fun buildings() {
         game.frame(0.016f)
     }
     gfx.save(File(dir, "droid.png"))
+    // and driving, beside a tank for its size
+    Hex.disc(post[0], post[1], 2)
+        .last { (x, y) -> sim.free("tank", x, y) }
+        .let { (x, y) -> sim.spawn("tank", 0, x, y) }
+    sim.occupancy()
+    gun.hp = 150.0
+    repeat(4) { sim.step() }
     game.attract = true
+    picture(post[0], post[1], 9f, "droid-size")
+    game.attract = true
+    for ((name, f) in listOf("knocked" to 0.6, "hurt" to 0.4, "nearly" to 0.12)) {
+        n.body.hp = 300 * f
+        picture(n.x, n.y, 11f, "station-$name")
+    }
+    // the moment it falls, in six pictures
     n.wreck = true
+    n.body.hp = 0.0
+    for (i in 0 until 6) {
+        repeat(if (i == 0) 6 else 14) {
+            gfx.bindTarget()
+            game.frame(0.016f)
+        }
+        gfx.save(File(dir, "falling-$i.png"))
+    }
     for (stage in 0..3) {
         n.body.hp = stage * 75.0 + 1
         picture(n.x, n.y, 11f, "station-$stage")

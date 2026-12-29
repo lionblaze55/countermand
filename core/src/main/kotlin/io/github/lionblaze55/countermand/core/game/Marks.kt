@@ -26,7 +26,7 @@ internal fun GameScreen.marks() {
     if (placing == PAD) {
         for ((k, g) in growth()) if (g.cost <= energy())
             v.hexDash(k % sim.w, k / sim.w, yellow, blink)
-    } else if (placing != null) for (p in freePads()) v.hexDash(p[0], p[1], yellow, blink)
+    } else placing?.let { kind -> for (p in freePads(kind)) v.hexDash(p[0], p[1], yellow, blink) }
     for ((x, y) in plan.pads) newPad(x, y, yellow)
     for ((kind, x, y) in plan.builds) v.ghost(kind, x, y, me)
     // orders: a broken line to where each unit is going with a ring there, and brackets on what

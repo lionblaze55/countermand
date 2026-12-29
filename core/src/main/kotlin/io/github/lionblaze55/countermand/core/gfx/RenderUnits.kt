@@ -6,7 +6,6 @@ package io.github.lionblaze55.countermand.core.gfx
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.sim.Ent
 import io.github.lionblaze55.countermand.core.sim.Hex
-import io.github.lionblaze55.countermand.core.sim.Node
 import io.github.lionblaze55.countermand.core.sim.Sim
 import kotlin.math.abs
 import kotlin.math.asin
@@ -41,7 +40,7 @@ fun Renderer.units(
     this.sim = sim
     val seen = HashSet<Int>()
     val st = St(grey, floatArrayOf(0f, 99f, 1f, 0f), false)
-    for (n in sim.s.nodes) node(n, st)
+    for (n in sim.s.nodes) node(n, st, dt)
     for (e in sim.s.ents) {
         val t = Data.T.getValue(e.t)
         val clear = showAll || sim.sees(team, e)
@@ -129,6 +128,20 @@ fun Renderer.units(
             )
         st.ghost =
             v.alpha < 0.5f || (e.hid && vis && !v.memory && e.o >= 0 && "cloak" in sim.stats(e).f)
+        val hq = e.t == "hq"
+        val building = t.cls == "s"
+        if (v.arr <= 0 && e.id > 0)
+            hurt(
+                v,
+                st,
+                (e.hp / sim.stats(e).hp).toFloat(),
+                if (hq) 2f else if (t.arm) 1.2f else if (e.t == "droid") 0.6f else 0.9f,
+                if (hq) 2.2f else if (building || t.arm) 1.3f else 0.7f,
+                e.id,
+                building,
+                dt,
+            )
+        if (building && v.harm > 1) litter(X, Z, if (hq) 2.1f else 1.05f, v.harm * 2 - 1, e.id, st)
         if (v.arr > 0 && rnd() < dt * 40)
             spark(
                 X + rand(-0.8f, 0.8f),
@@ -164,19 +177,6 @@ fun Renderer.units(
             )
         if (e.burn > 0 && rnd() < dt * 30)
             fire(X + rand(-0.4f, 0.4f), v.y + 0.4f, Z + rand(-0.4f, 0.4f), 0.45f)
-        if (e.hp < s.hp * 0.45 && rnd() < dt * 7)
-            puff(
-                X + rand(-0.2f, 0.2f),
-                v.y + 0.6f,
-                Z + rand(-0.2f, 0.2f),
-                0.2f,
-                1.1f,
-                0.1f,
-                1.3f,
-                0.3f,
-                Renderer.BLACK2,
-                0.5f,
-            )
         if (quality == 0)
             flat.quad(
                 V.of(X - 0.8f, 0.08f, Z - 0.6f),
@@ -188,6 +188,7 @@ fun Renderer.units(
                 1f,
             )
     }
+    falling(dt)
     views.keys.retainAll(seen)
 }
 
@@ -224,7 +225,16 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
     val building = Data.T[kind]?.cls.let { it == null || it == "s" }
     fun P(k: String, m: FloatArray) = part(k, m, st)
     val B =
-        if (building) M.at(X, 0.1f, Z, 0f, 0f, 0f, if (kind == "hq") 0.62f else 1.2f)
+        if (building)
+            M.at(
+                X,
+                0.1f - v.sink,
+                Z,
+                0f,
+                v.pitch(id),
+                v.roll(id),
+                if (kind == "hq") 0.62f else 1.2f,
+            )
         else M.at(X, 0f, Z)
     fun L(x: Float, y: Float, z: Float, yaw: Float = 0f, pi: Float = 0f, ro: Float = 0f) =
         M.mul(B, M.at(x, y, z, yaw, pi, ro))
@@ -234,8 +244,17 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
         "mech",
         "plasma" -> walker(kind, id, v, st, dt)
         "hover" -> {
-            v.y = 0.55f + sin(t * 2.3f + id) * 0.06f
-            val b = M.at(X, v.y, Z, v.yaw, min(v.spd, 5f) * 0.025f, -v.bank * 0.7f, 1.12f)
+            v.y = 0.55f + sin(t * 2.3f + id) * 0.06f - v.lean * 1.6f
+            val b =
+                M.at(
+                    X,
+                    v.y,
+                    Z,
+                    v.yaw,
+                    min(v.spd, 5f) * 0.025f + v.pitch(id),
+                    v.roll(id) - v.bank * 0.7f,
+                    1.12f,
+                )
             P("hover_hull", b)
             P(
                 "hover_gun",
@@ -263,36 +282,31 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
         }
         "droid" -> {
             v.y = 0f
-            val b =
-                M.at(
-                    X,
-                    h(X, Z) + abs(sin(v.t * 11f)) * 0.015f * min(v.spd, 3f),
-                    Z,
-                    v.yaw,
-                    0f,
-                    0f,
-                    1.15f,
-                )
-            P("droid_body", b)
-            // it looks round while it has nothing to do, and at its work when it does
+            val bump = abs(sin(v.t * 11f)) * 0.012f * min(v.spd, 3f)
+            val b = M.at(X, h(X, Z) + bump, Z, v.yaw, v.pitch(id), v.roll(id), 1.36f)
+            // folded over its back while it drives; at work it reaches out and moves about
             val busy = min(1f, v.rec)
+            v.open = lerp(v.open, if (busy > 0.05f) 1f else 0f, 1 - exp(-dt * 6))
+            val o = v.open
+            val turn = sin(t * 0.7f + id) * 0.25f * (1 - o) + sin(t * 5.1f + id) * 0.16f * o
+            val m = M.mul(b, M.at(0f, 0.32f, -0.04f, turn))
+            val upper =
+                M.mul(m, M.at(0f, 0.26f, 0f, 0f, lerp(-1.35f, -0.62f, o) + sin(t * 7f) * 0.05f * o))
+            P("droid_body", b)
+            P("droid_turn", m)
+            P("droid_upper", upper)
             P(
-                "droid_head",
+                "droid_fore",
                 M.mul(
-                    b,
-                    M.at(0f, 0.68f, 0.14f, sin(t * 0.9f + id) * 0.5f * (1 - busy), 0.25f * busy),
+                    upper,
+                    M.at(0f, 0f, 0.6f, 0f, lerp(2.25f, 1.2f, o) + sin(t * 8.3f) * 0.1f * o),
                 ),
             )
-            for (sd in intArrayOf(-1, 1)) {
-                val a =
-                    sin(t * (if (busy > 0.1f) 9f else 1.3f) + sd * 1.4f + id) *
-                        (0.08f + 0.2f * busy)
-                P("droid_arm", M.mul(b, M.at(sd * 0.27f, 0.52f, 0.2f, sd * -0.12f, a - 0.1f)))
-            }
         }
         "striker" -> {
-            v.y = 2.5f + sin(t * 1.7f + id) * 0.1f
-            val b = M.at(X, v.y, Z, v.yaw, min(v.spd, 5f) * 0.03f, -v.bank, 1.12f)
+            v.y = 2.5f + sin(t * 1.7f + id) * 0.1f - v.lean * 4f - v.sink
+            val rock = v.lean * sin(t * 5.3f + id)
+            val b = M.at(X, v.y, Z, v.yaw, min(v.spd, 5f) * 0.03f + v.lean, rock - v.bank, 1.12f)
             P("striker_hull", b)
             for (s in intArrayOf(-1, 1)) {
                 val p = M.pt(b, s * 0.27f, 0.03f, -0.78f)
@@ -302,8 +316,9 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
             }
         }
         "drone" -> {
-            v.y = 2.1f + sin(t * 3 + id) * 0.13f
-            val b = M.at(X, v.y, Z, v.yaw, min(v.spd, 6f) * 0.05f, -v.bank, 1.2f)
+            v.y = 2.1f + sin(t * 3 + id) * 0.13f - v.lean * 4f - v.sink
+            val rock = v.lean * sin(t * 6.1f + id) * 1.5f
+            val b = M.at(X, v.y, Z, v.yaw, min(v.spd, 6f) * 0.05f + v.lean, rock - v.bank, 1.2f)
             P("drone_body", b)
             for ((x, z) in
                 listOf(0.45f to 0.28f, -0.45f to 0.28f, 0.45f to -0.3f, -0.45f to -0.3f)) {
@@ -498,13 +513,24 @@ private fun Renderer.walker(kind: String, id: Int, v: View, st: St, dt: Float) {
         if (mech) -0.05f + lift * 0.07f + sin(time * 1.4f + id) * 0.015f
         else lift * 0.02f + sin(time * 1.8f + id) * 0.012f
     v.y = lerp(if (v.y == 0f) gy else v.y, down, 1 - exp(-dt * 10))
-    val y = v.y + L.up + bob - v.rec * (if (kind == "spider") 0.14f else 0.05f)
+    // hurt, it hangs lower on its legs and to one side
+    val y =
+        v.y + L.up + bob - v.rec * (if (kind == "spider") 0.14f else 0.05f) - v.lean * 0.9f - v.sink
     val sway =
         if (mech)
             (if (legs[0].k < 1) sin(legs[0].k * PIf) else 0f) -
                 (if (legs[1].k < 1) sin(legs[1].k * PIf) else 0f)
         else 0f
-    val body = M.at(X, y, Z, v.yaw, v.rec * (if (mech) 0.02f else -0.07f), sway * 0.05f, L.sc)
+    val body =
+        M.at(
+            X,
+            y,
+            Z,
+            v.yaw,
+            v.rec * (if (mech) 0.02f else -0.07f) + v.pitch(id),
+            sway * 0.05f + v.roll(id),
+            L.sc,
+        )
     fun seg(a: FloatArray, b: FloatArray, k: String) { // stretches a leg part between two points
         val d = V.sub(b, a)
         val l = V.len(d)
@@ -648,105 +674,4 @@ private fun Renderer.walker(kind: String, id: Int, v: View, st: St, dt: Float) {
             v.muz = M.pt(to, 0.31f * v.side, 0.76f, 0.72f)
         }
     }
-}
-
-/**
- * A power station: pylons, a glowing core, and rings that turn faster once someone owns it. One
- * that was shot to pieces leans in its own rubble, dark and smoking, until it is whole again.
- */
-internal fun Renderer.node(n: Node, st: St) {
-    val X = wx(Hex.planeX(n.x, n.y))
-    val Z = wx(Hex.planeY(n.y))
-    val t = time
-    st.team = col(n.owner)
-    st.fx = floatArrayOf(0f, 99f, if (n.owner < 0) 0.35f else 1f, 0f)
-    st.ghost = false
-    fun m(y: Float, r: Float, sc: Float = 1f, p: Float = 0f) =
-        M.spin(X, y * 1.25f, Z, p, r, sc * 1.25f)
-    if (n.wreck) {
-        ruin(n, st, X, Z)
-        if (n.cap > 0 && n.by >= 0) arc(X, Z, 1.4f, n.cap.toFloat() / Data.CAPTURE_TICKS, col(n.by))
-        return
-    }
-    val sp = if (n.owner < 0) 0.25f else 1f
-    part("node_base", m(0f, 0f), st)
-    part("node_core", m(1.1f, t), st)
-    for (i in 0 until 3) part(
-        "node_ring",
-        m(
-            0.75f + i * 0.4f + sin(t * 1.6f * sp + i * 2) * 0.09f,
-            t * (if (i % 2 != 0) -1 else 1) * sp,
-            1 - i * 0.14f,
-            0.12f * sin(t * sp + i),
-        ),
-        st,
-    )
-    sprite(V.of(X, 1.2f, Z), 1.1f, st.team, if (n.owner < 0) 0.12f else 0.4f)
-    if (n.owner >= 0) beam(V.of(X, 1.6f, Z), V.of(X, 6f, Z), 0.09f, st.team, 0.28f)
-    if (n.cap > 0 && n.by >= 0) arc(X, Z, 1.4f, n.cap.toFloat() / Data.CAPTURE_TICKS, col(n.by))
-}
-
-/**
- * A power station that was shot to pieces. The power in it is loose: arcs jump over the rubble and
- * the core flares up. It is rebuilt in stages that look different from afar: first the frame stands
- * again, then the coils turn, then the core stutters on. The further along it is, the less is left
- * lying about and the calmer it gets.
- */
-private fun Renderer.ruin(n: Node, st: St, X: Float, Z: Float) {
-    val t = time
-    val stage = n.stage
-    val wild = 1f - stage * 0.22f
-    // nearly dark, with sudden flares: two waves that rarely meet, so it does not look regular
-    val flare = max(0f, sin(t * 7.3f + n.x) * sin(t * 2.9f + n.y * 2)).let { it * it }
-    st.fx = floatArrayOf(0f, 99f, if (stage < 2) flare * 0.5f else 0.25f + flare * 0.5f, 0f)
-    if (stage == 0) part("node_base", M.spin(X, -0.62f, Z, 0.34f, n.x + n.y * 0.7f, 1.2f), st)
-    else part("node_base", M.spin(X, if (stage == 1) -0.3f else 0f, Z, 0f, 0f, 1.25f), st)
-    for (i in 0 until 7 - stage * 2) {
-        val a = i * 0.9f + n.x
-        val r = (if (stage == 0) 0.7f else 1.15f) + (i * 37 % 10) * 0.055f
-        part(
-            "chunk",
-            M.spin(X + sin(a) * r, 0.06f, Z + cos(a) * r, i * 1.3f, a, 1.5f + i % 3 * 0.5f),
-            st,
-        )
-    }
-    for (i in 0 until stage - 1) part(
-        "node_ring",
-        M.spin(
-            X,
-            (0.75f + i * 0.4f) * 1.25f + rand(-0.02f, 0.02f),
-            Z,
-            0.16f * sin(t * 1.3f + i),
-            t * (if (i == 0) 0.5f else -0.4f),
-            (1 - i * 0.14f) * 1.25f,
-        ),
-        st,
-    )
-    val top = if (stage == 0) 0.55f else 1.1f
-    if (stage == 3 && flare > 0.04f) part("node_core", M.spin(X, 1.375f, Z, 0f, t, 1.25f), st)
-    sprite(V.of(X, top, Z), 0.8f + flare * 1.3f, Renderer.ORB, 0.12f + flare * 0.55f)
-    // arcs from the core to the ground, and now and then right across
-    if (rnd() < 0.16f * wild) {
-        val a = rand(0f, 6.28f)
-        val r = rand(0.7f, 1.5f)
-        val far = V.of(X + sin(a) * r, 0.1f, Z + cos(a) * r)
-        val near =
-            if (rnd() < 0.3f) V.of(X - sin(a) * r, 0.15f, Z - cos(a) * r) else V.of(X, top, Z)
-        beams.add(Beam(near, far, Renderer.ORB, 0.13f, 0.13f, 0.07f, zap = true))
-        spark(far[0], 0.15f, far[2], 0f, 0f, 0f, 0.16f, 0.4f, Renderer.ORB)
-    }
-    if (rnd() < 0.12f * wild)
-        spark(
-            X + rand(-0.8f, 0.8f),
-            0.2f,
-            Z + rand(-0.8f, 0.8f),
-            rand(-0.3f, 0.3f),
-            rand(0.8f, 1.9f),
-            rand(-0.3f, 0.3f),
-            rand(0.7f, 1.4f),
-            0.13f,
-            Renderer.ORB,
-        )
-    if (rnd() < 0.08f * wild)
-        puff(X, 0.5f, Z, rand(-0.1f, 0.2f), 0.7f, 0f, 2.4f, 0.45f, Rgb.of(0.16f, 0.16f, 0.17f))
 }

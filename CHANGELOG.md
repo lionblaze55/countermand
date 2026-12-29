@@ -1,5 +1,46 @@
 # Changelog
 
+## Next
+
+Scenario editor
+- **The map editor and the scenario editor are two things now.** The map editor only does the land. The scenario editor
+  has the units, who the sides are for, the energy each starts with, the rules, a briefing, goals and events.
+- **Goals:** destroy or protect a target, hold stations, hold an area, or survive.
+- **Events:** when a turn begins, an area is entered, something is destroyed or a station is taken: show a message, bring
+  in vehicles, give energy, or end the battle.
+- Scenarios are played against bots, on one device and in rooms, and exported and imported like maps.
+- **Three scenarios** come with the game. They are also missions 8 to 10 of the campaign.
+- In a scenario your goals show at the top left. Bots go after theirs.
+
+Energy
+- **Mini Reactor:** 25 energy a turn for 200, or 50 with an upgrade. Only at your base, and gone for good when destroyed. The
+  Reactor upgrades of the factory and the headquarters are gone.
+- Power stations after the third make half.
+- **Power stations can be destroyed**, by artillery, silos and orbital strikes. They are rebuilt in four stages. What is
+  rebuilt can be shot down again, or taken over by whoever takes the station.
+
+Building
+- **Shield Generator:** shields the buildings around it, new every turn.
+- **New Pad:** buy more places to build beside a base or station, for 100, 200 and 500.
+- Every building has the same armor and is repaired at the same pace. Several repairers work faster.
+- Headquarters have 800 health instead of 500.
+
+Units
+- **Repair Droid:** small and unarmed, with one big arm. It repairs vehicles and buildings and rebuilds stations. Drones no longer repair.
+- An orbital strike costs 500 instead of 300. It hits as hard as before.
+- A Missile Silo fires every other turn.
+
+Looks
+- **Damage shows on everything the same way:** sparks at the first knocks, smoke and a lean at half health, fire and
+  failing lights at a quarter. Buildings and heavy machines come down in pieces instead of vanishing, and aircraft fall
+  out of the sky.
+- A power station that falls blows its rings off, and rises again part by part as it is rebuilt.
+
+Also
+- About one bot in three plays defensively now.
+- Siege from turn 26 is on unless you turn it off.
+- Battles you have saved go on by the rules they began with. To play together, everybody needs this version.
+
 ## 3.5.1
 
 - Bots attack what stands on a power station's building pads even while the station is defended by units they cannot

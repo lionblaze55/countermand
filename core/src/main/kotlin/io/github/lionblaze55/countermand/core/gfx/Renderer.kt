@@ -217,6 +217,12 @@ class View {
     var shot = 0f
     var open = 0f
     var slam = 0f
+    /**
+     * What being hurt has done to it (Damage.kt): how badly, how far it leans, how deep it sank.
+     */
+    var harm = -1
+    var lean = 0f
+    var sink = 0f
     internal var legs: Array<Leg>? = null
 }
 
@@ -398,6 +404,9 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
 
     internal val views = HashMap<Int, View>()
     internal val born = HashSet<Int>()
+    internal val posts = HashMap<Int, Post>()
+    internal val fallen = ArrayList<Fallen>()
+    internal val rubble = ArrayList<Rubble>()
     internal var parts = ArrayList<Particle>()
     internal var beams = ArrayList<Beam>()
     internal var rings = ArrayList<Ring>()
@@ -442,6 +451,9 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         this.sim = sim
         views.clear()
         born.clear()
+        posts.clear()
+        fallen.clear()
+        rubble.clear()
         parts = ArrayList()
         beams = ArrayList()
         rings = ArrayList()
@@ -1183,6 +1195,7 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
                 "silo" -> 0.7f to 7.2f
                 "striker" -> 2.6f to 6.2f
                 "drone" -> 2.2f to 4.4f
+                "droid" -> 0.6f to 5.2f
                 else -> 0.62f to 6.2f
             }
         val pr = FloatArray(16)

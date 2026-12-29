@@ -23,7 +23,9 @@ The screens in `shared/ui`:
 | `GameUi.kt` | The main menu, setting up a battle, and which screen is showing |
 | `BattleUi.kt` | Everything around the board during a battle |
 | `NetUi.kt` | Multiplayer: the room, and the list of who plays where (also used against bots) |
-| `EditUi.kt` | The map editor |
+| `EditUi.kt` | The map editor, and what it shares with the scenario editor |
+| `SceneUi.kt` | The scenario editor |
+| `Typing.kt` | Boxes to type in |
 | `Pages.kt` | Pause menu, settings, help, saved battles |
 
 The game around the rules, in `core/game`. `GameScreen` is one class, and its functions are spread over files by
@@ -38,7 +40,7 @@ subject:
 | `Marks.kt` | The plan drawn on the ground: ways, targets, pads |
 | `Publish.kt` | Makes what the screens are shown, once a frame: which buttons show and what they say |
 | `Hud.kt` | What the screens are shown, as plain data |
-| `Editing.kt` | The map editor on the board (`MapEdit.kt` is the map being made) |
+| `Editing.kt` | Both editors on the board. What is being made is an `Edit`: a map (`MapEdit.kt`, only the land) or a scenario (`SceneEdit.kt`). `MapStore.kt` keeps them as files |
 | `SavedBattles.kt` | Saving, going back to a battle, finding the other players again, replaying a turn (`Battles.kt` keeps the files) |
 | `Multiplayer.kt` | Rooms, one device passed round, and setting a battle up |
 | `Campaign.kt`, `Backup.kt` | The missions; saving and restoring everything a player has |
@@ -73,12 +75,14 @@ wrong. With no arguments it runs everything, which takes about half an hour. One
 |---|---|---|
 | `walk` | Presses its way through every screen by the words on the buttons: rooms, joining, the editor, a battle | 20 min |
 | `planning` | Orders: paths, new vehicles, groups | 3 min |
-| `scenario` | Units and sides in the editor, the huge map | 5 min |
+| `scenes` | Makes a scenario through the editor's buttons, plays it, sends it out and brings it back | 4 min |
+| `scenario` | Placing units, the editor's view, the huge map | 5 min |
 | `screens` | Pictures of the fullest screens, for a look. `SHOT_W=640 SHOT_H=360` sets the size in dp; they go to `desktop/out/sizes/` | 4 min |
 | `duo 12` | A host and a guest on two real game screens for 12 turns, comparing battle and energy every turn | 8 min |
 | `monkey 900 7` | 900 random presses, drags and pinches (run 7), then checks there is a way back to the menu | 9 min |
 | `leak` | Starts battle after battle and reports memory | 4 min |
 | `look far fords` | Pictures of maps from several distances | 2 min |
+| `look buildings` | Pictures of every building, the droid, and a station at each stage of being rebuilt | 1 min |
 
 Before a release: `:core:test`, the full `:desktop:run`, `duo`, and `screens` at 640 by 360 and 800 by 360.
 
@@ -93,8 +97,9 @@ bot asks may change the battle: `Sim.sees` is for them, `spots` (which remembers
 checks this with two devices that draw at different moments.
 
 **A battle that began in an older version plays out as it did then.** Saved battles are replayed from their
-orders, so a change to the rules needs a switch in `Rules` that old battles leave off (as `guard` is), and a
-changed built-in map keeps its old form (`Data.OLD`). `Net.RULES` goes up with every such change, so rooms turn
+orders, so a change to the rules needs a switch in `Rules` that old battles leave off (as `guard` is), a number that
+changes keeps its old value under `BEFORE` in `data.json` (see `Rules.modern`), and a changed built-in map keeps its
+old form (`Data.OLD`). `Net.RULES` goes up with every such change, so rooms turn
 away devices on another version; `Net.SAME_SINCE` is the oldest version whose saved battles can still be
 continued. `BattlesTest` reads battles as 3.2 and 3.3 wrote them.
 
@@ -108,9 +113,38 @@ player's colour goes with them to any base.
 
 - `core/src/main/resources/countermand/data.json`: every balance number and the seven original maps.
 - `core/src/main/resources/countermand/maps/country.map`: the huge map, written by `tools/huge-map.py`.
+- `core/src/main/resources/countermand/maps/holdout.map`, `convoy.map`, `causeway.map`: the scenarios, in the same
+  format the editor exports.
 - `Data.changed()`: pads moved on three of the original maps since.
 - Maps are text, one character a tile. The format is described at the top of `core/data/MapText.kt`.
 - `models.bin.gz`: every model. They are written as code in `tools/models/models.js` (units and structures) and `scenery.js`; `cd tools/models && npm install && npm run bake` turns them into this file.
+
+## How damage looks
+
+`core/gfx/Damage.kt` has one look for everything: `hurt` marks a unit, a building or a power station by the share of its
+health that is left, in the same four steps, and `topple` brings down what is destroyed. A new unit gets both without
+anything being added for it.
+
+## Scenarios
+
+A scenario is a map with a `Plot` (`core/data/Plot.kt`): a briefing, rules, goals and events. All of it is written in
+the map's text, so files, rooms and saved battles needed nothing new.
+
+Goals, what an event waits for and what it does are all a `Clause` of some `Kind`. A kind lists its parts (a side, a
+place, how many turns), and from those come its line in the file, its checks, its sentence and its controls in the
+editor. To add one: add the kind, say what it does in `core/sim/Story.kt`, and give it a sentence in `Clause.words`.
+
+`Story` acts it out between turns, on every device alike, so nothing about it travels.
+
+## Balance
+
+What the numbers aim at, measured with bots on the four maps for two (160 battles a row):
+
+- A battle takes about 20 to 25 turns.
+- A bot that sits tight (`BotMemory.calm`) beats the usual one in 40 to 45 of 100.
+- The side with fewer stations on turn 10 still wins in about one of five.
+
+To measure again, play `Bot` against `Bot` as `BotTest` does, with many seeds.
 
 ## The recorded matches
 

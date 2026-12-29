@@ -5,6 +5,7 @@ import io.github.lionblaze55.countermand.core.ai.BotMemory
 import io.github.lionblaze55.countermand.core.data.*
 import io.github.lionblaze55.countermand.core.game.MapEdit
 import io.github.lionblaze55.countermand.core.game.SceneEdit
+import io.github.lionblaze55.countermand.core.net.Wire
 import io.github.lionblaze55.countermand.core.sim.*
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -253,6 +254,40 @@ class StoryTest {
         assertEquals(listOf(8), p.events[0].acts.map { it.n })
         assertEquals(Rules(), p.rules)
         assertNull("a plain map has none", MapText.read("x", MapText.text(m))!!.plot)
+    }
+
+    /** Only orders travel, and a map as text: two devices have to come to the same battle. */
+    @Test
+    fun itPlaysOutTheSameOnEveryDevice() {
+        for (m in Data.SCENARIOS.values) {
+            val own = MapText.read("u_sent", MapText.text(m))!!
+            Data.register(own)
+            fun cfg(map: String) =
+                Cfg(
+                    map,
+                    11L,
+                    null,
+                    false,
+                    m.starts.indices.map { PlayerCfg("P$it", "ai", m.sides[it].team, it, it) },
+                    m.plot!!.rules,
+                )
+            val a = Sim.create(cfg(m.id))
+            val b = Sim.create(Wire.cfg(Wire.cfg(cfg(own.id))))
+            val bot = Bot(Random(4))
+            val mem = m.starts.map { BotMemory() }
+            while (a.s.over == null && a.s.turn < 60) {
+                val o =
+                    m.starts.indices
+                        .filter { a.s.players[it].alive }
+                        .associateWith { bot.orders(a, it, "hard", mem[it]) }
+                a.turn(*o.toList().toTypedArray())
+                b.turn(*Wire.bundle(Wire.bundle(o)).toList().toTypedArray())
+                assertEquals("${m.name} turn ${a.s.turn}", a.hash(), b.hash())
+                assertEquals(a.s.over, b.s.over)
+                assertEquals(a.story!!.notes.map { it.text }, b.story!!.notes.map { it.text })
+            }
+            Data.forget(own.id)
+        }
     }
 
     @Test

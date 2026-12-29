@@ -287,7 +287,8 @@ object Data {
         )
     val STRUCTURE_GROUPS =
         listOf(
-            "Base" to listOf("reactor", "aegis", "factory", "repair"),
+            "Base" to listOf("factory"),
+            "Support" to listOf("reactor", "aegis", "repair"),
             "Weapons" to listOf("laser", "rocket", "incend", "silo"),
         )
 

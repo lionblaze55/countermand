@@ -58,12 +58,12 @@ internal fun SceneTools(host: Host, sc: SceneHud, roomy: Boolean) =
             }
             Tool("Edit land", false) { host.game { it.editLand() } }
         }
-        // two groups to a row; every button is as wide as a sixth of the panel
+        // a few groups to a row; every button is as wide as a sixth of the panel
         for (row in
             listOf(
                 Data.VEHICLE_GROUPS.take(2),
-                Data.VEHICLE_GROUPS.drop(2) + Data.STRUCTURE_GROUPS.take(1),
-                Data.STRUCTURE_GROUPS.drop(1),
+                Data.VEHICLE_GROUPS.drop(2) + Data.STRUCTURE_GROUPS.take(2),
+                Data.STRUCTURE_GROUPS.drop(2),
             )) Row(horizontalArrangement = Arrangement.spacedBy(if (roomy) 4.dp else 9.dp)) {
             for ((name, kinds) in row) Column(Modifier.weight(kinds.size.toFloat())) {
                 if (roomy)

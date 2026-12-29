@@ -17,12 +17,28 @@ You win when every other headquarters is destroyed. You are out when yours is.
 ## Energy
 
 You start with 500 energy and your headquarters makes 100 a turn. Every power station you hold adds
-100 a turn. To take a station, keep a vehicle next to it for two seconds of action. An enemy vehicle
+100 a turn, up to three of them; from the fourth on each adds 50. To take a station, keep a vehicle next to it for two seconds of action. An enemy vehicle
 next to it as well stops the clock. The ring around a station fills as it is being taken.
 
 A station that someone holds can only be taken once its defenders are gone: every structure on its pads has to
 be destroyed, and none of its holder's vehicles may be within two tiles of it. A station nobody holds goes to
 whoever gets there.
+
+A **Mini Reactor** makes energy too, a little of it, without leaving home. See Building.
+
+### Destroyed stations
+
+Artillery, a Plasmoid, a Missile Silo and an orbital strike can shoot a power station to rubble. Other units do it
+when you tell them to: select one, tap **Destroy station** and tap the station. Units never fire at a station by themselves.
+
+A destroyed station makes no energy, and nothing new can be built there. Buildings that are already there keep working.
+It still belongs to whoever held it. To bring it back:
+
+- A **Repair Droid** beside it, or a Repair Station near it, rebuilds a quarter of it a turn. Any other vehicle beside it
+  works half as fast. Several add up, but it takes at least one turn.
+- Nothing is rebuilt while an enemy vehicle is beside it.
+- It looks different at every quarter, and the bar over it shows how far along it is.
+- What has been rebuilt can be shot down again. And whoever takes the station takes over what has been rebuilt.
 
 The yellow number at the top right is what you have left after everything planned this turn.
 
@@ -35,11 +51,23 @@ tap the planned structure to take it back.
 | Structure | Cost | What it does |
 |---|---|---|
 | Vehicle Factory | 300 | Builds one vehicle per turn. |
-| Repair Station | 300 | Repairs friends nearby, and itself twice as fast. |
+| Mini Reactor | 200 | Makes 25 energy a turn, or 50 with the Overcharge upgrade (250). Only on the pads of your base, and easily destroyed. |
+| Shield Generator | 250 | Puts a shield of 60 points on every building within two tiles, new every turn. A second one nearby adds nothing. |
+| Repair Station | 300 | Repairs what is within two tiles. |
 | Laser Cannon | 250 | Steady defence against ground and air. |
 | Rocket Battery | 300 | One volley of three rockets per turn, with splash. |
 | Incendiary Launcher | 400 | Sets units and the ground on fire. |
-| Missile Silo | 500 | One heavy missile per turn across the map. |
+| Missile Silo | 500 | One heavy missile every other turn, across the map. |
+
+**New Pad**, in the same list, buys one more place to build, beside a base or station you hold. The first one there costs
+100, the second 200 and the third 500, and that is all there can be. It can't be laid within five tiles of another
+base or station. You can build on it from the next turn.
+
+### Damage and repair
+
+Every building has the same armor, so a shot does the same to all of them; they differ in how much health they have.
+Every building is repaired at the same pace too: a quarter of its full health a turn for each Repair Droid beside it or
+Repair Station near it. More of them work faster, but nothing is made whole in less than a turn.
 
 ## Vehicles
 
@@ -55,9 +83,10 @@ you send one somewhere else, until you drag again. **Stop** on the factory's car
 | Vehicle | Cost | What it does |
 |---|---|---|
 | Walker Tank | 100 | Solid all-rounder. |
+| Repair Droid | 100 | Repairs vehicles and buildings beside it, and rebuilds power stations. Small, weak and unarmed. |
 | Hover Tank | 125 | Fast flamethrower that crosses water. |
 | Mobile Artillery | 200 | Six legs, long range. Stands still to fire. |
-| Drone | 100 | Scouts, repairs, and calls the orbital strike. |
+| Drone | 100 | Fast scout that calls the orbital strike. |
 | Striker | 150 | Fast gunship. Needs a factory with the Hangar upgrade. |
 | Giant Mech | 400 | A.R.M. assault vehicle. Shielded, armored, all fists. Needs a factory with the A.R.M. Fabricator upgrade. |
 | Plasmoid | 450 | A.R.M. siege vehicle. Very long range, huge blast. Needs a factory with the A.R.M. Fabricator upgrade. |
@@ -77,7 +106,7 @@ Overshield, the Hover Tank's Turbo, the artillery's Barrage, the Giant Mech's Sh
 Overcharge and the Striker's Caution. Select the unit and tap **Special**; tap it again to take it back.
 
 A Drone's special is the orbital strike. Tap **Special**, then a tile inside the blue outline, up to five tiles
-from the drone. It costs 300, lands late in the turn on everything within two tiles, friends included, and
+from the drone. It costs 500 (400 with the Uplink upgrade), lands late in the turn on everything within two tiles, friends included, and
 only if the drone is still alive and still within five tiles.
 
 ## Rules for a battle
@@ -87,7 +116,9 @@ starts with, the energy a headquarters and a power station make each turn, wheth
 allowed, and how long everyone gets to plan a turn.
 
 **Siege from turn 26** makes structures take more damage every turn from then on, so that two well-defended
-bases do not hold out for ever. It is off unless you turn it on.
+bases do not hold out for ever. You can turn it off.
+
+**New pads can be bought** and **Stations can be destroyed** switch those two on and off.
 
 **Time to plan** is unlimited unless you set it. With a limit, the clock at the top counts down while you
 plan, and when it reaches zero your orders so far are carried out. In multiplayer the host sets it for
@@ -182,18 +213,34 @@ what is open. Rest the pointer on a button without words to see its name and its
 
 **Play against bots** on the main menu sets up a battle. Each map is shown from above with the bases in their
 colours and the power stations in yellow, and says how many sides it has: you take one base and a bot takes
-each of the others. On the **Players** tab you can change that. The map there has a letter on every base: tap one to
+each of the others. **Scenarios**, beside **Maps**, are maps with units already on them and goals of their own: see below.
+On the **Players** tab you can change that. The map there has a letter on every base: tap one to
 start from it. You can put a bot of any level or nobody at each base, and change the colours, and with more
 than two bases the teams. Bots come in four levels. Easy and Normal
 earn less energy than you do, Hard earns the same, and Insane earns more.
+
+About one bot in three plays it safe: it holds its own half, builds up its defences and attacks late.
 
 There are eight maps. The last, Far Country, is the huge one: 61 by 41 tiles for up to four sides. Battles on it take longer.
 
 ## Campaign
 
-Seven missions, opened one after another. **First orders** teaches the game: a panel on the left says what to
-do next and moves on when you have done it. The others are battles with a briefing and one changed rule
-each. A mission you have won can be played again.
+Ten missions, opened one after another. **First orders** teaches the game: a panel on the left says what to
+do next and moves on when you have done it. The others are battles with a briefing, some with a changed rule, and
+the last three are scenarios with goals of their own. A mission you have won can be played again.
+
+## Scenarios
+
+A scenario is a map with a story: units that are there from the start, goals for each side, and things that happen on
+the way. Three come with the game, and you can make your own. Play them against bots, on one device or in a room.
+
+- The briefing opens before the first turn. Your goals stay at the top left with how far along they are; tap them to read
+  the briefing again and see what the others are after.
+- A team that has done all of its goals wins. Losing something you have to protect loses the battle. Destroying every
+  enemy headquarters wins as well, as always.
+- Areas to hold are outlined on the ground, and what has to be destroyed or protected is marked: green is yours to look
+  after, red is theirs. An enemy vehicle is only marked while you can see it.
+- Messages show under your goals. Tap **OK** to put one away.
 
 ## Multiplayer
 
@@ -277,16 +324,35 @@ open one of your own.
 - **Base** places a headquarters (two to six). **Station** places a power station. Both get building pads on
   the open tiles around them. **Pad** adds a loose one.
 - **Gate** places one end of a teleporter; the next Gate tap places its other end.
-- **Units** puts vehicles and structures on the map that are there when the battle starts, to build a scenario. Pick a
-  side at the bottom left (the letter of its base, which is what players see when they pick a base), pick a unit, then tap or drag over tiles. **Remove**
-  takes units off, **Look** moves the view, and **Tiles** goes back to painting the map. Structures can stand on any
-  clear ground, not only on pads. A station with structures on its pads belongs to their side from the start. A side
-  that nobody plays brings no units. A map can have 90 of them.
-- **Sides**, in the same list, says whom each side is for: a player or a bot, and its team. That makes a scenario for
-  several players, such as two against two or three players against a bot. A room that picks the map is set up that
-  way, and the host can still change it. Every base has its letter over it. The colours in the editor only tell the
-  sides and teams apart: in a battle everyone has their own.
 - **Off map** removes a tile from the map, for maps that are not rectangles.
 - **Mirror** paints the opposite side of the map at the same time, which keeps a map fair for both sides.
 - The line at the bottom says what still stops the map from being playable. **Try it** starts a battle
   against bots on it. **Save** puts it in the list of maps for battles and for multiplayer.
+
+## Scenario editor
+
+**Scenario editor** on the main menu. Start on any map, with a copy of a built-in scenario, or open one of your own.
+**Export** and **Import** work as they do for maps, and the map is in the file.
+
+On the board:
+
+- Pick a side at the bottom left (the letter of its base) and a unit, then tap or drag over tiles. **Remove** takes units
+  off, **Look** only moves the view, and **Mirror** gives the opposite side the same. Structures can stand on any clear
+  ground, not only on pads. A station with structures on its pads belongs to their side from the start. A side that
+  nobody plays brings no units. A scenario can have 90 of them.
+- **Edit land** opens the map editor for the land under the scenario. **Use this land** comes back; units and goals that
+  no longer have a place are taken out.
+
+**Setup** has the rest, on five pages:
+
+- **Story:** the briefing.
+- **Sides:** whom each side is for, a player or a bot, its team, and the energy it starts with. A room is set up that
+  way, and the host can still change it.
+- **Goals:** destroy a target, protect a target, hold a number of stations for some turns, hold an area for some turns, or
+  survive. Tap one to add it, then tap the target or the place on the map.
+- **Events:** when a turn begins (once, or again every few turns), when an area is entered, when something is destroyed or
+  when a station is taken, then show a message, bring in vehicles, give energy, or win or lose the battle. One event can do up to four things. They
+  happen between turns.
+- **Rules:** used whenever the scenario is played.
+
+Colours in the editor only tell the sides and teams apart: in a battle everyone has their own.

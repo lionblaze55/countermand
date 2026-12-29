@@ -249,9 +249,11 @@ internal fun HelpPage(close: () -> Unit, back: (() -> Unit)? = null) =
                 "The turn" to
                     "Everyone plans at the same time. When you press Execute turn, every side's orders play out together for a few seconds and nobody can change anything. Then you plan again. Destroy every other headquarters to win.",
                 "Energy" to
-                    "Your headquarters makes energy every turn and each power station you hold adds more. Keep a vehicle next to a station for two seconds of action to take it. One that somebody holds has to be cleared first: no structures of theirs on its pads and no vehicles of theirs within two tiles.",
+                    "Your headquarters makes energy every turn and each power station you hold adds more. Keep a vehicle next to a station for two seconds of action to take it. One that somebody holds has to be cleared first: no structures of theirs on its pads and no vehicles of theirs within two tiles. The first three make the most; further ones make half.",
+                "Damage and repair" to
+                    "Artillery and orbital strikes can shoot a station to rubble. It makes nothing until it is rebuilt: any vehicle beside it does that, and a Repair Droid twice as fast. Every building is repaired by a quarter of its health a turn for each droid beside it or Repair Station near it. What is rebuilt can be shot down again or taken.",
                 "Building" to
-                    "Tap Build, pick a structure, then tap one of the marked pads around your headquarters or a station you hold. Tap a factory to order a vehicle; it builds one a turn. The new vehicle shows beside it: tap where it should go, or an enemy, and it sets off as soon as it is built. Drag from the factory to give all its vehicles a place to go.",
+                    "Tap Build, pick a structure, then tap one of the marked pads around your headquarters or a station you hold. New Pad in the same list buys one more place to build. Tap a factory to order a vehicle; it builds one a turn. The new vehicle shows beside it: tap where it should go, or an enemy, and it sets off as soon as it is built. Drag from the factory to give all its vehicles a place to go.",
                 "Orders" to
                     "Tap a unit, then a tile to send it there or an enemy to attack it. Or drag from the unit. The full part of its line is how far it gets this turn. It carries on next turn until it is there; the square button on its card stops it.",
                 "Several units" to

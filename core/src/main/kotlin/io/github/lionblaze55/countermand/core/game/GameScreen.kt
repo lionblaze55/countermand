@@ -580,6 +580,8 @@ class GameScreen(
         view.look(hq.x, hq.y, HOME_DIST)
         view.rig.tx += (sim.w * 2.5f / 2 - view.rig.tx) * 0.25f
         view.rig.tz += (sim.h * Hex.ROW.toFloat() * 2.5f / 2 - view.rig.tz) * 0.25f
+        // the goals stand on the left of the screen: the base starts further right, clear of them
+        if (opening) view.rig.tx -= 6f
         view.rig.ty = 0f
         view.clampCam()
         view.jump()

@@ -78,11 +78,11 @@ internal fun GameScreen.pending(id: Int) = plan.ups.filter { it.first == id }.ma
 
 internal fun GameScreen.takenPads() = plan.builds.map { sim.key(it.second, it.third) }.toSet()
 
-internal fun GameScreen.freePads() =
+internal fun GameScreen.freePads(kind: String) =
     sim.map.zone.keys
         .sorted()
         .map { intArrayOf(it % sim.w, it / sim.w) }
-        .filter { sim.canPlace(me, "laser", it[0], it[1], takenPads()) }
+        .filter { sim.canPlace(me, kind, it[0], it[1], takenPads()) }
 
 /** What a new pad is called in the list of what to build, and where it can go at what price. */
 internal const val PAD = "pad"
