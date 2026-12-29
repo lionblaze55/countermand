@@ -21,7 +21,8 @@ The screens in `shared/ui`:
 | `Theme.kt` | Colours, type sizes, buttons |
 | `Parts.kt` | Pieces used on several screens: panels, lists, choices, map pictures, the letter of a side |
 | `GameUi.kt` | The main menu, setting up a battle, and which screen is showing |
-| `BattleUi.kt` | Everything around the board during a battle |
+| `BattleUi.kt` | A battle: what stands along the edges of the board, and what goes where on which screen |
+| `BattlePanels.kt` | What opens during a battle: the unit card, the build list, goals, the menu, the end |
 | `NetUi.kt` | Multiplayer: the room, and the list of who plays where (also used against bots) |
 | `EditUi.kt` | The map editor, and what it shares with the scenario editor |
 | `SceneUi.kt` | The scenario editor |
