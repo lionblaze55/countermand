@@ -9,6 +9,9 @@ import org.junit.Test
 
 /** Who holds a power station, what keeps it, and whose the pads on every map are. */
 class StationTest {
+    /** A station's health when nothing is wrong with it. */
+    private val full = Data.T.getValue("node").hp
+
     private class Board(rules: Rules = Rules()) {
         val sim =
             Sim.create(Cfg("gulch", 3L, List(2) { PlayerCfg("P$it", "human", it, it, it) }, rules))
@@ -178,7 +181,7 @@ class StationTest {
     fun aStationCanBeShotToRubbleAndMakesNothing() {
         val b = Board()
         val before = b.sim.income(1)
-        b.shootAt(6)
+        b.shootAt(9)
         assertTrue("it still stands", b.node.wreck)
         assertEquals("it falls once", 1, b.heard.count { it.k == "wreck" })
         assertEquals("it is still theirs", 1, b.node.owner)
@@ -227,7 +230,7 @@ class StationTest {
     fun whatIsRebuiltCanBeShotDownOrTaken() {
         val b = Board()
         b.node.wreck = true
-        b.node.body.hp = 160.0
+        b.node.body.hp = full * 0.53
         assertEquals(2, b.node.stage)
         val hash = b.sim.hash()
         b.node.wreck = false
@@ -235,16 +238,19 @@ class StationTest {
         b.node.wreck = true
         val before = b.sim.income(0)
         b.shootAt(1)
-        assertTrue("some of it is gone: ${b.node.body.hp}", b.node.body.hp < 130 && b.node.wreck)
-        b.shootAt(4)
+        assertTrue(
+            "some of it is gone: ${b.node.body.hp}",
+            b.node.body.hp < full * 0.47 && b.node.wreck,
+        )
+        b.shootAt(6)
         assertTrue("all of it is gone", b.node.body.dead && b.node.stage == 0)
         // three quarters done, and then the other side takes it: they have a quarter left to do
         b.node.body.dead = false
-        b.node.body.hp = 240.0
+        b.node.body.hp = full * 0.8
         b.put("tank", 0, b.pads[0])
         b.turn()
         assertEquals(0, b.node.owner)
-        assertTrue(b.node.wreck && b.node.body.hp > 240.0)
+        assertTrue(b.node.wreck && b.node.body.hp > full * 0.8)
         repeat(2) { b.turn() }
         assertTrue("finished by whoever took it", !b.node.wreck)
         assertEquals(before + 100, b.sim.income(0))
@@ -255,7 +261,7 @@ class StationTest {
         val b = Board()
         val e = b.put("tank", 0, b.at(2).first())
         b.turn()
-        assertEquals("nobody told it to", 300.0, b.node.body.hp, 0.0)
+        assertEquals("nobody told it to", full, b.node.body.hp, 0.0)
         b.sim.s.ents.remove(e)
         b.node.wreck = true
         b.node.body.hp = 0.0
@@ -268,12 +274,43 @@ class StationTest {
     @Test
     fun inOldBattlesStationsCannotBeHarmed() {
         val b = Board(Rules(raze = false))
-        b.shootAt(6)
-        assertEquals(300.0, b.node.body.hp, 0.0)
+        b.shootAt(9)
+        assertEquals(full, b.node.body.hp, 0.0)
         val s = Board()
         s.sim.s.strikes.add(Strike(s.node.x, s.node.y, s.put("drone", 0, s.at(3).first()).id, 0))
         s.sim.refresh()
         repeat(s.sim.ticks) { s.sim.step() }
-        assertTrue("an orbital strike does harm them", s.node.body.hp < 300.0)
+        assertTrue("an orbital strike does harm them", s.node.body.hp < full)
+    }
+
+    /** What an artillery shell that lands on a pad beside the station does to it. */
+    private fun shelled(by: Int, holder: Int, rules: Rules = Rules()): Pair<Double, Double> {
+        val b = Board(rules)
+        b.node.owner = holder
+        val gun = b.put("laser", 1 - by, b.pads[0])
+        val from = b.at(4).first { it !in b.pads }
+        val spider = b.put("spider", by, from)
+        val hp = b.node.body.hp
+        val was = gun.hp
+        b.sim.refresh()
+        b.sim.begin(mapOf(by to Orders(units = mapOf(spider.id to UnitOrder(t = gun.id)))))
+        // until the first shell is down
+        var n = 0
+        while (gun.hp == was && !gun.dead && n++ < b.sim.ticks) b.sim.step()
+        return was - gun.hp to hp - b.node.body.hp
+    }
+
+    @Test
+    fun aBlastNextToAStationHurtsItLikeAnythingElse() {
+        val (gun, station) = shelled(by = 0, holder = 1)
+        assertTrue("the shell never landed", gun > 0)
+        assertEquals("the station and the turret take the same", gun, station, 1e-9)
+        assertEquals("nobody's station is no safer", gun, shelled(0, -1).second, 1e-9)
+    }
+
+    @Test
+    fun butNotOnesOwnAndNotWhereStationsCannotBeDestroyed() {
+        assertEquals(0.0, shelled(by = 0, holder = 0).second, 0.0)
+        assertEquals(0.0, shelled(by = 0, holder = 1, rules = Rules(raze = false)).second, 0.0)
     }
 }

@@ -22,7 +22,7 @@
   "START_ENERGY": 500,
   "STRUCTURES": ["factory", "laser", "rocket", "incend", "repair", "silo", "reactor", "aegis"],
   "T": {
-    "node": {"name": "Power Station", "cls": "s", "cost": 0, "hp": 300, "armor": 2, "sight": 0, "speed": 0, "desc": "Makes energy for whoever holds it"},
+    "node": {"name": "Power Station", "cls": "s", "cost": 0, "hp": 450, "armor": 2, "sight": 0, "speed": 0, "desc": "Makes energy for whoever holds it"},
     "hq": {"name": "Headquarters", "cls": "s", "cost": 0, "hp": 800, "armor": 2, "sight": 5, "desc": "Lose it and you are out."},
     "laser": {"name": "Laser Cannon", "cls": "s", "cost": 250, "hp": 150, "armor": 2, "sight": 5, "w": {"kind": "laser", "dmg": 22, "range": 4, "cd": 1, "hi": 1, "lo": 1}, "desc": "Steady defence against ground and air."},
     "rocket": {"name": "Rocket Battery", "cls": "s", "cost": 300, "hp": 150, "armor": 2, "sight": 5, "w": {"kind": "rocket", "dmg": 34, "n": 3, "range": 5, "cd": 99, "area": 1, "hi": 1, "lo": 1, "ind": 1}, "desc": "One volley of three rockets per turn, with splash."},
@@ -32,11 +32,11 @@
     "factory": {"name": "Vehicle Factory", "cls": "s", "cost": 300, "hp": 200, "armor": 2, "sight": 4, "desc": "Builds one vehicle per turn."},
     "tank": {"name": "Walker Tank", "cls": "g", "cost": 100, "hp": 100, "armor": 2, "speed": 4, "sight": 5, "w": {"kind": "shell", "dmg": 15, "range": 3, "cd": 1, "hi": 1, "lo": 1}, "desc": "Solid all-rounder."},
     "hover": {"name": "Hover Tank", "cls": "a", "low": 1, "cost": 125, "hp": 25, "shield": 75, "armor": 1, "speed": 6, "sight": 5, "w": {"kind": "flame", "dmg": 15, "range": 2, "cd": 1, "cone": 0.7, "lo": 1}, "desc": "Fast flamethrower that crosses water."},
-    "spider": {"name": "Mobile Artillery", "cls": "g", "cost": 200, "hp": 75, "armor": 1, "speed": 3, "sight": 4, "still": 1, "w": {"kind": "arty", "dmg": 46, "range": 6, "min": 2, "cd": 2.4, "area": 1, "lo": 1, "ind": 1}, "desc": "Six legs, long range. Stands still to fire."},
+    "spider": {"name": "Mobile Artillery", "cls": "g", "cost": 300, "hp": 75, "armor": 1, "speed": 3, "sight": 4, "still": 1, "w": {"kind": "arty", "dmg": 46, "range": 6, "min": 2, "cd": 2.4, "area": 1, "lo": 1, "ind": 1}, "desc": "Six legs, long range. Stands still to fire."},
     "drone": {"name": "Drone", "cls": "a", "cost": 100, "hp": 50, "armor": 0, "speed": 8, "sight": 6, "desc": "Fast scout that calls the orbital strike."},
     "striker": {"name": "Striker", "cls": "a", "cost": 150, "hp": 70, "shield": 25, "armor": 0, "speed": 7, "sight": 5, "w": {"kind": "bolt", "dmg": 15, "range": 3, "cd": 1, "hi": 1, "lo": 1}, "desc": "Fast gunship."},
     "mech": {"name": "Giant Mech", "cls": "g", "arm": 1, "cost": 400, "hp": 300, "shield": 100, "armor": 3, "speed": 3, "sight": 5, "big": 1, "w": {"kind": "fist", "dmg": 45, "range": 1, "cd": 1.2, "lo": 1}, "desc": "A.R.M. assault vehicle. Shielded, armored, all fists."},
-    "plasma": {"name": "Plasmoid", "cls": "g", "arm": 1, "cost": 450, "hp": 200, "shield": 50, "armor": 2, "speed": 2.5, "sight": 4, "big": 1, "still": 1, "w": {"kind": "plasma", "dmg": 44, "range": 7, "min": 2, "cd": 2.5, "area": 2, "lo": 1, "ind": 1}, "desc": "A.R.M. siege vehicle. Very long range, huge blast."},
+    "plasma": {"name": "Plasmoid", "cls": "g", "arm": 1, "cost": 650, "hp": 200, "shield": 50, "armor": 2, "speed": 2.5, "sight": 4, "big": 1, "still": 1, "w": {"kind": "plasma", "dmg": 44, "range": 7, "min": 2, "cd": 2.5, "area": 2, "lo": 1, "ind": 1}, "desc": "A.R.M. siege vehicle. Very long range, huge blast."},
     "reactor": {"name": "Mini Reactor", "cls": "s", "cost": 200, "hp": 100, "armor": 2, "sight": 3, "make": 25, "desc": "+25 energy every turn. Only at your base, and easily destroyed."},
     "aegis": {"name": "Shield Generator", "cls": "s", "cost": 250, "hp": 150, "armor": 2, "sight": 4, "healR": 2, "ward": 80, "desc": "Shields buildings within two tiles with 80 points, new every turn."},
     "droid": {"name": "Repair Droid", "cls": "g", "cost": 100, "hp": 50, "armor": 0, "speed": 4, "sight": 4, "heal": 6, "healR": 1, "desc": "Repairs vehicles and buildings beside it. Several work faster."}

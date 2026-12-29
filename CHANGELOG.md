@@ -1,5 +1,16 @@
 # Changelog
 
+## Next
+
+- **Vehicles no longer drive through each other.** They wait for the one in front or go round it. An idle friend that
+  blocks the only way steps aside and comes back. Aircraft go round other aircraft, and climb over tall buildings and mechs.
+- **Blasts hurt power stations.** Shells, missiles, rockets, fire and shockwaves that land near a station damage it like
+  anything else that stands there. Your own shells still do not hurt your own stations. To make up for it, stations take
+  half as much again to destroy (450 health instead of 300).
+- **Mobile Artillery costs 300** (was 200) and the **Plasmoid 650** (was 450). Both did about twice the damage of a tank for
+  the same energy.
+- To play together, every device needs this version. Battles saved with an older one are cleared.
+
 ## 3.7.0
 
 - **Nothing on the ground goes through buildings any more.** Hover tanks used to pass straight through buildings,

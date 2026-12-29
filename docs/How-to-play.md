@@ -9,6 +9,9 @@
 Units keep their orders from turn to turn. A unit told to attack keeps after its target, and a unit on a long
 path keeps walking, until you tell it something else or tap **Stop** on its card.
 
+Nothing drives through anything else. Vehicles wait for the one in front or go round it, and an idle one that blocks the
+only way steps aside and comes back. Aircraft fly over what is on the ground, but go round other aircraft.
+
 The line of an order is the way the unit really takes. The full part is how far it gets this turn; the broken part
 is for the turns after.
 
@@ -32,7 +35,8 @@ A **Mini Reactor** makes energy too, a little of it, without leaving home. See B
 
 Any armed vehicle can shoot a power station to rubble: select it, tap **Destroy station** and tap the station. For
 artillery, the Plasmoid and a Missile Silo that button is **Fire at tile**. An orbital strike does it too. Nothing aims at
-a station by itself, but shells and missiles that land on one hurt it.
+a station by itself, but every blast near one hurts it like anything else that stands there: shells, missiles, rockets,
+fire and shockwaves. Your own shells do not hurt your own stations.
 
 A destroyed station makes no energy, and nothing new can be built there. Buildings that are already there keep working.
 It still belongs to whoever held it. To bring it back:
@@ -86,11 +90,11 @@ you send one somewhere else, until you drag again. **Stop** on the factory's car
 | Walker Tank | 100 | Solid all-rounder. |
 | Repair Droid | 100 | Repairs vehicles and buildings beside it, and rebuilds power stations. Small, weak and unarmed. |
 | Hover Tank | 125 | Fast flamethrower that crosses water and lava. Buildings and enemy vehicles block its way. |
-| Mobile Artillery | 200 | Six legs, long range. Stands still to fire. |
+| Mobile Artillery | 300 | Six legs, long range. Stands still to fire. |
 | Drone | 100 | Fast scout that calls the orbital strike. |
 | Striker | 150 | Fast gunship. Needs a factory with the Hangar upgrade. |
 | Giant Mech | 400 | A.R.M. assault vehicle. Shielded, armored, all fists. Needs a factory with the A.R.M. Fabricator upgrade. |
-| Plasmoid | 450 | A.R.M. siege vehicle. Very long range, huge blast. Needs a factory with the A.R.M. Fabricator upgrade. |
+| Plasmoid | 650 | A.R.M. siege vehicle. Very long range, huge blast. Needs a factory with the A.R.M. Fabricator upgrade. |
 
 ## Upgrades
 

@@ -223,7 +223,9 @@ internal class BotTurn(
         val sick = HashSet<Int>()
         for (e in units.filter { it.t == "droid" && it.id !in busy }) {
             val job =
-                (held.filter { it.wreck || it.body.hp < 200 }.map { it.body } +
+                (held
+                        .filter { it.wreck || it.body.hp < sim.stats(it.body).hp * 0.67 }
+                        .map { it.body } +
                         mine.filter { it !== e && it.hp < sim.stats(it).hp * 0.7 })
                     .filter { it.id !in sick && threat(it.x, it.y, 3) < 250 }
                     .minByOrNull { d(e, it) + (if (it.t == "node") -4 else 0) }

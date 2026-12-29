@@ -294,6 +294,8 @@ internal fun Renderer.node(n: Node, st: St, dt: Float) {
     v.z = z
     v.vis = true
     if (n.cap > 0 && n.by >= 0) arc(x, z, 1.4f, n.cap.toFloat() / Data.CAPTURE_TICKS, col(n.by))
+    if (n.body.burn > 0 && Random.nextFloat() < dt * 30)
+        fire(x + rand(-0.9f, 0.9f), 0.5f + rand(0f, 0.8f), z + rand(-0.9f, 0.9f), 0.55f)
     if (!n.wreck) {
         hurt(v, st, f, 1.3f, 1.7f, seed, true, dt)
         val bad = harm(f)

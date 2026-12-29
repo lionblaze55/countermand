@@ -179,7 +179,7 @@ private fun buildings() {
     picture(post[0], post[1], 9f, "droid-size")
     game.attract = true
     for ((name, f) in listOf("knocked" to 0.6, "hurt" to 0.4, "nearly" to 0.12)) {
-        n.body.hp = 300 * f
+        n.body.hp = sim.stats(n.body).hp * f
         picture(n.x, n.y, 11f, "station-$name")
     }
     // the moment it falls, in six pictures
@@ -193,7 +193,7 @@ private fun buildings() {
         gfx.save(File(dir, "falling-$i.png"))
     }
     for (stage in 0..3) {
-        n.body.hp = stage * 75.0 + 1
+        n.body.hp = stage * sim.stats(n.body).hp / 4 + 1
         picture(n.x, n.y, 11f, "station-$stage")
     }
 }

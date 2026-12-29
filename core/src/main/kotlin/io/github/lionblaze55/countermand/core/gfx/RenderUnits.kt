@@ -41,6 +41,7 @@ fun Renderer.units(
     val seen = HashSet<Int>()
     val st = St(grey, floatArrayOf(0f, 99f, 1f, 0f), false)
     for (n in sim.s.nodes) node(n, st, dt)
+    val tall = sim.s.nodes.filter { !it.wreck }.map { it.body } + sim.s.ents.filter { it.t in TOP }
     val solid =
         sim.s.nodes.filter { !it.wreck }.map { it.body } +
             sim.s.ents.filter { Data.T.getValue(it.t).cls == "s" }
@@ -74,6 +75,7 @@ fun Renderer.units(
         v.oz = lerp(v.oz, away?.get(1) ?: 0f, near)
         X += v.ox
         Z += v.oz
+        if (sim.high(e)) v.lift = lerp(v.lift, over(tall, e.t, X, Z), 1 - exp(-dt * 5))
         if (born.remove(e.id)) {
             v.arr = Renderer.ARRIVE
             v.alpha = 1f
@@ -219,6 +221,20 @@ private val WIDE =
         "hover" to 0.95f,
     )
 
+/** How high the tall ones reach. */
+private val TOP =
+    mapOf("hq" to 3f, "node" to 3.1f, "factory" to 2.4f, "mech" to 3f, "plasma" to 2.5f)
+
+/** How much an aircraft at [x], [z] has to climb to clear what is below and just ahead of it. */
+private fun over(tall: List<Ent>, kind: String, x: Float, z: Float): Float {
+    val low = (Renderer.FLY[kind] ?: 0f) - 0.45f
+    return tall.maxOfOrNull {
+        val d = hypot(x - wx(Hex.planeX(it.x, it.y)), z - wx(Hex.planeY(it.y)))
+        val near = (1 - (d - (WIDE[it.t] ?: 1.2f) - 0.9f) / 1.4f).coerceIn(0f, 1f)
+        max(0f, TOP.getValue(it.t) - low) * near
+    } ?: 0f
+}
+
 /**
  * How far a vehicle at [x], [z] has to be drawn to the side so that it does not go through the
  * buildings it passes. The rules never let it onto a building's tile, but the straight line between
@@ -358,7 +374,7 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
             )
         }
         "striker" -> {
-            v.y = 2.5f + sin(t * 1.7f + id) * 0.1f - v.lean * 4f - v.sink
+            v.y = 2.5f + v.lift + sin(t * 1.7f + id) * 0.1f - v.lean * 4f - v.sink
             val rock = v.lean * sin(t * 5.3f + id)
             val b = M.at(X, v.y, Z, v.yaw, min(v.spd, 5f) * 0.03f + v.lean, rock - v.bank, 1.12f)
             P("striker_hull", b)
@@ -370,7 +386,7 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
             }
         }
         "drone" -> {
-            v.y = 2.1f + sin(t * 3 + id) * 0.13f - v.lean * 4f - v.sink
+            v.y = 2.1f + v.lift + sin(t * 3 + id) * 0.13f - v.lean * 4f - v.sink
             val rock = v.lean * sin(t * 6.1f + id) * 1.5f
             val b = M.at(X, v.y, Z, v.yaw, min(v.spd, 6f) * 0.05f + v.lean, rock - v.bank, 1.2f)
             P("drone_body", b)

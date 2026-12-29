@@ -225,6 +225,8 @@ class View {
     var sink = 0f
     /** How far it is drawn beside its place, to keep clear of a building it passes. */
     var ox = 0f
+    /** How much higher than usual an aircraft is, to clear something tall below it. */
+    var lift = 0f
     var oz = 0f
     internal var legs: Array<Leg>? = null
 }

@@ -152,7 +152,7 @@ editor. To add one: add the kind, say what it does in `core/sim/Story.kt`, and g
 What the numbers aim at, measured with bots on the four maps for two (160 battles a row):
 
 - A battle takes about 25 turns.
-- A bot that sits tight (`BotMemory.calm`) beats the usual one in about 40 of 100.
+- A bot that sits tight (`BotMemory.calm`) beats the usual one in about 35 of 100.
 - The side with fewer stations on turn 10 still wins in about one of four.
 - No unit or building decides a battle: a bot that may not build one kind wins 35 to 60 of 100 against one that may.
 

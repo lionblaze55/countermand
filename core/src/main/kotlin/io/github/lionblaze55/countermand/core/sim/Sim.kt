@@ -612,11 +612,7 @@ class Sim(val s: State) {
         for (e in order) {
             if (e.rev > 0) e.rev--
             if (e.slow > 0) e.slow--
-            if (e.burn > 0) {
-                e.burn--
-                if (e.burn % 10 == 0)
-                    hits.add(Hit(e, Data.BURN / 2 * (if (e.hot != 0) 2 else 1), e.bo, true))
-            }
+            burn(e)
             if (e.stun > 0) {
                 e.stun--
                 continue
@@ -626,6 +622,7 @@ class Sim(val s: State) {
             if (stats(e).w != null) fight(e)
             if (e.sp != 0 && e.t == "mech") shockwave(e)
         }
+        for (n in s.nodes) if (!n.body.dead) burn(n.body)
         projectiles()
         burning()
         for (k in s.strikes) orbital(k)
@@ -720,18 +717,35 @@ class Sim(val s: State) {
         next(e)
     }
 
-    /** Steps through a teleporter, unless something is standing at the far end. */
+    /**
+     * Steps through a teleporter, unless something is standing at the far end. A friend there makes
+     * room, and one that wants through the other way changes places.
+     */
     private fun warp(e: Ent) {
         val k = e.rt[0]
         val g = layer(e)
-        if (g[k] != 0) return
+        val here = key(e.x, e.y)
+        val q = byId[g[k]]?.takeIf { it !== e }
+        if (q != null) {
+            if (!friend(q.id, e)) return
+            if (q.nx >= 0 || q.rt.firstOrNull() != here || q.stun > 0) {
+                aside(q, e)
+                return
+            }
+            through(q, here)
+        } else if (g[k] != 0) return
+        through(e, k)
+        g[here] = q?.id ?: g[here]
+    }
+
+    private fun through(e: Ent, k: Int) {
         ev.add(Ev("warp", e.id, planeX(e.x, e.y), planeY(e.y), k % w, k / w, e.o))
         e.rt.removeAt(0)
         e.x = k % w
         e.fx = e.x
         e.y = (k - e.x) / w
         e.fy = e.y
-        g[k] = e.id
+        layer(e)[k] = e.id
     }
 
     private fun friend(id: Int, e: Ent): Boolean {
@@ -813,16 +827,55 @@ class Sim(val s: State) {
             e.rt = ArrayList()
             return false
         }
-        val b = g[k]
-        if (b != 0 && b != e.id && !(friend(b, e) && (e.rt.size > 1 || byId.getValue(b).nx >= 0))) {
-            // friends step around each other, enemies block
-            if (++e.wt > 8) {
-                e.rt = route(e, gx, gy, reach, true)
-                e.wt = 1
-            }
+        if (g[k] != 0 && g[k] != e.id && !clearing(e, k, g)) {
+            wait(e, byId[g[k]], gx, gy, reach)
             return false
         }
         return go(e, nx, ny, g)
+    }
+
+    /** Whether the one on this tile is just leaving it, no slower than [e] comes in behind. */
+    private fun clearing(e: Ent, k: Int, g: IntArray): Boolean {
+        val b = byId[g[k]] ?: return false
+        return b.nx >= 0 &&
+            key(b.fx, b.fy) == k &&
+            dist(b.nx, b.ny, e.x, e.y) > 1 && // not back past it
+            pace(b) >= pace(e) &&
+            s.ents.none { it.nx >= 0 && key(it.nx, it.ny) == k && high(it) == high(e) }
+    }
+
+    /**
+     * The next tile is taken by [b]. Nobody goes through anybody: it waits a moment, then looks for
+     * a way round. If that is no way at all, or a long one, a friend with nothing to do steps aside
+     * and comes back, and of two that want past each other the later one gives way.
+     */
+    private fun wait(e: Ent, b: Ent?, gx: Int, gy: Int, reach: Int) {
+        val mate = b != null && friend(b.id, e)
+        if (++e.wt <= (if (mate && b!!.nx < 0) 3 else 8)) return
+        e.wt = 1
+        val round = route(e, gx, gy, reach, true)
+        val far = round.isEmpty() || round.size > e.rt.size + 6
+        if (far && mate && aside(b!!, e)) return
+        e.rt = round
+    }
+
+    /** Has [q] make room for [e], if it can. */
+    private fun aside(q: Ent, e: Ent): Boolean {
+        if (q.nx >= 0 || q.stun > 0 || q.tgt != 0 || q.g != null) return false
+        val idle = q.path.isEmpty()
+        if (!idle && (q.wt == 0 || q.id < e.id)) return false
+        val g = layer(q)
+        val to =
+            Hex.around(q.x, q.y)
+                .filter {
+                    inside(it[0], it[1]) &&
+                        g[key(it[0], it[1])] == 0 &&
+                        walk(key(it[0], it[1]), type(q).cls == "a")
+                }
+                .minByOrNull { if (key(it[0], it[1]) in e.rt) 1 else 0 } ?: return false
+        if (idle) q.path = arrayListOf(intArrayOf(q.x, q.y))
+        q.rt = ArrayList()
+        return go(q, to[0], to[1], g)
     }
 
     private fun go(e: Ent, nx: Int, ny: Int, g: IntArray): Boolean {
@@ -860,8 +913,8 @@ class Sim(val s: State) {
     }
 
     /**
-     * Shortest way over the tiles (A*). [crowd] also walks around units standing nearby. Returns
-     * tile keys.
+     * Shortest way over the tiles (A*). [crowd] takes units standing nearby for walls. Returns tile
+     * keys.
      */
     fun route(e: Ent, gx: Int, gy: Int, reach: Int, crowd: Boolean): ArrayList<Int> {
         val n = w * h
@@ -950,8 +1003,9 @@ class Sim(val s: State) {
                     val b = byId[o]
                     if (b != null && type(b).cls == "s") return
                     val mate = b != null && s.players[b.o].team == team
-                    if (!mate && crowd && dist(e.x, e.y, a % w, a / w) <= 3) return
-                    extra = if (mate) (if (b!!.nx < 0 && b.path.isEmpty()) 4 else 1) else 12
+                    val leaving = mate && b!!.nx >= 0
+                    if (crowd && !leaving && dist(e.x, e.y, a % w, a / w) <= 3) return
+                    extra = if (leaving) 1 else 12
                 }
                 val v = cost[k] + c + extra
                 if (v < cost[a]) {
@@ -1200,7 +1254,7 @@ class Sim(val s: State) {
                 if ("cutter" in f) {
                     val l = Hex.line(e.x, e.y, tx, ty, 1)
                     val team = teamOf(e)
-                    for (q in targets(tg!!)) if (
+                    for (q in targets()) if (
                         !q.dead &&
                             teamOf(q) != team &&
                             canHit(wp, q) &&
@@ -1272,7 +1326,7 @@ class Sim(val s: State) {
         val ty = posY(tg) - y
         val l = sqrt(tx * tx + ty * ty).let { if (it == 0.0) 1.0 else it }
         val team = teamOf(e)
-        for (q in targets(tg)) {
+        for (q in targets()) {
             if (
                 q.dead ||
                     teamOf(q) == team ||
@@ -1291,15 +1345,15 @@ class Sim(val s: State) {
         }
     }
 
-    /** Everything on the board, and the station that is being shot at, if [tg] is one. */
-    private fun targets(tg: Ent) = if (tg.id >= Node.FIRST_ID) s.ents + tg else s.ents
+    /** Everything a shot or a blast can hurt: units, buildings, and power stations that stand. */
+    private fun targets() =
+        if (s.cfg.rules.raze) s.ents + s.nodes.map { it.body }.filter { !it.dead } else s.ents
 
-    /** What a shot landing on this tile does to a power station on it. */
-    private fun hitStation(x: Int, y: Int, dmg: Double, o: Int, any: Boolean = false) {
-        if (!s.cfg.rules.raze) return
-        for (n in s.nodes) if (n.x == x && n.y == y && !n.body.dead)
-            if (any || n.owner < 0 || s.players[n.owner].team != s.players[o].team)
-                hits.add(Hit(n.body, dmg, o, false))
+    private fun burn(e: Ent) {
+        if (e.burn <= 0) return
+        e.burn--
+        if (e.burn % 10 == 0)
+            hits.add(Hit(e, Data.BURN / 2 * (if (e.hot != 0) 2 else 1), e.bo, true))
     }
 
     private fun ignite(q: Ent, o: Int, heat: Int) {
@@ -1317,7 +1371,7 @@ class Sim(val s: State) {
         for (f in s.fires) {
             f.t--
             if (f.t % 10 == 0)
-                for (e in s.ents) if (
+                for (e in targets()) if (
                     !e.dead && e.x == f.x && e.y == f.y && !high(e) && !fireproof(e, f.o)
                 )
                     ignite(e, f.o, f.h)
@@ -1392,24 +1446,18 @@ class Sim(val s: State) {
                     if (hit && p.conc) tg.slow = 40
                 }
                 if (p.k == "rocket")
-                    for (q in s.ents) if (
+                    for (q in targets()) if (
                         q !== tg &&
                             !q.dead &&
-                            s.players[q.o].team != team &&
+                            teamOf(q) != team &&
                             dist(q.x, q.y, p.cx, p.cy) <= p.area
                     )
                         hits.add(Hit(q, p.dmg * 0.25, p.o, false))
                 continue
             }
-            hitStation(p.cx, p.cy, p.dmg, p.o)
             for (q in
-                s.ents) { // lobbed weapons hit a place, not a unit, and everything there equally
-                if (
-                    q.dead ||
-                        s.players[q.o].team == team ||
-                        high(q) ||
-                        dist(q.x, q.y, p.cx, p.cy) > p.area
-                )
+                targets()) { // lobbed weapons hit a place, not a unit, and everything there equally
+                if (q.dead || teamOf(q) == team || high(q) || dist(q.x, q.y, p.cx, p.cy) > p.area)
                     continue
                 hits.add(
                     Hit(
@@ -1420,7 +1468,7 @@ class Sim(val s: State) {
                         false,
                     )
                 )
-                if (p.emp) {
+                if (p.emp && q.t != "node") {
                     q.stun = 40
                     ev.add(Ev("emp", q.id))
                 }
@@ -1443,7 +1491,7 @@ class Sim(val s: State) {
         if (s.ents.none { q -> !q.dead && teamOf(q) != team && dist(e, q) <= 1 && !high(q) }) return
         e.sp = 0
         ev.add(Ev("shock", e.id))
-        for (q in s.ents) {
+        for (q in targets()) {
             if (q === e || q.dead || high(q)) continue
             val d = dist(e, q)
             if (d <= 1) hits.add(Hit(q, if ("coil" in stats(e).f) 80.0 else 40.0, e.o, false))
@@ -1467,8 +1515,7 @@ class Sim(val s: State) {
         if (s.tick != at) return
         k.done = true
         ev.add(Ev("orbital", 0, px, py))
-        hitStation(k.x, k.y, Data.ORBITAL.dmg, k.o, any = true)
-        for (q in s.ents) {
+        for (q in targets()) {
             val d = dist(q.x, q.y, k.x, k.y)
             if (!q.dead && d <= Data.ORBITAL.radius)
                 hits.add(
