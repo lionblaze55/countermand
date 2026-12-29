@@ -337,8 +337,6 @@ internal fun GameScreen.tap(x: Float, y: Float) {
         } else
             refuse(
                 if (energy() < Data.T.getValue(kind).cost) short(Data.T.getValue(kind).cost)
-                else if (Data.T.getValue(kind).make > 0)
-                    "A ${Data.T.getValue(kind).name} goes on a pad of your base"
                 else "Structures go on one of the marked pads"
             )
         return

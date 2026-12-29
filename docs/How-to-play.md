@@ -29,7 +29,7 @@ A station that someone holds can only be taken once its defenders are gone: ever
 be destroyed, and none of its holder's vehicles may be within two tiles of it. A station nobody holds goes to
 whoever gets there.
 
-A **Mini Reactor** makes energy too, a little of it, without leaving home. See Building.
+A **Mini Reactor** makes a little energy too. It goes on any pad, at your base or at a station you hold. See Building.
 
 ### Destroyed stations
 
@@ -56,12 +56,12 @@ what it does. It is built the moment you press Execute. Until then, tap the plan
 | Structure | Cost | What it does |
 |---|---|---|
 | Vehicle Factory | 300 | Builds one vehicle per turn. |
-| Mini Reactor | 200 | Makes 25 energy a turn, or 50 with the Overcharge upgrade (250). Only on the pads of your base, and easily destroyed. |
+| Mini Reactor | 250 | Makes 25 energy a turn, or 50 with the Overcharge upgrade (250). Easily destroyed. |
 | Shield Generator | 250 | Puts a shield of 80 points on every building within two tiles, new every turn. A second one nearby adds nothing. |
 | Repair Station | 300 | Repairs what is within two tiles. |
 | Laser Cannon | 250 | Steady defence against ground and air. |
 | Rocket Battery | 300 | One volley of three rockets per turn, with splash. |
-| Incendiary Launcher | 400 | Its shells burst into flames: enemies and the ground within a tile burn. |
+| Incendiary Launcher | 300 | Its shells burst into flames: enemies and the ground within a tile burn. |
 | Missile Silo | 500 | One heavy missile every other turn, across the map. |
 
 **New Pad**, in the same list, buys one more place to build, beside a base or station you hold. The first one there costs

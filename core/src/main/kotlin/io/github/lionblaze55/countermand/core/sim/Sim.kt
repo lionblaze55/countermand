@@ -274,7 +274,7 @@ class Sim(val s: State) {
         val k = key(x, y)
         val z = map.zone[k] ?: return false
         if (gnd[k] != 0 || (taken != null && k in taken)) return false
-        return if (z.first == "node") Data.T.getValue(kind).make == 0 && builds(pid, z.second)
+        return if (z.first == "node") builds(pid, z.second)
         else s.cfg.players[pid].seat == z.second && s.players[pid].alive
     }
 
@@ -1554,7 +1554,7 @@ class Sim(val s: State) {
 
     private fun siege(): Double {
         val n = s.turn - Data.SIEGE_TURN
-        return if (!s.cfg.rules.siege || n <= 0) 1.0 else min(6.0, 1 + n * 0.07)
+        return if (!s.cfg.rules.siege || n <= 0) 1.0 else min(6.0, 1 + n * 0.1)
     }
 
     private fun applyHits() {

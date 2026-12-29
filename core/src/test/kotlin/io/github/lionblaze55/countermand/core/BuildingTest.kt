@@ -30,7 +30,7 @@ class BuildingTest {
     }
 
     @Test
-    fun reactorsMakeALittleAndOnlyAtHome() {
+    fun reactorsMakeALittleAtHomeAndAtStations() {
         val b = Board()
         val s = b.sim
         val base = s.income(0)
@@ -45,8 +45,11 @@ class BuildingTest {
         assertEquals("gone for good", base, s.income(0))
         s.s.nodes[0].owner = 0
         val pad = s.map.zone.entries.first { it.value == "node" to 0 }.key
-        assertTrue(s.canPlace(0, "laser", pad % s.w, pad / s.w))
-        assertFalse("not at a station", s.canPlace(0, "reactor", pad % s.w, pad / s.w))
+        assertTrue(s.canPlace(0, "reactor", pad % s.w, pad / s.w))
+        assertFalse("not at somebody else's", s.canPlace(1, "reactor", pad % s.w, pad / s.w))
+        val held = s.income(0)
+        b.put("reactor", 0, pad)
+        assertEquals("as much as at home", held + 25, s.income(0))
     }
 
     @Test

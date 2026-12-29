@@ -40,10 +40,13 @@ class GroundTest {
             for (e in sim.s.ents) if (Data.T.getValue(e.t).speed != 0.0 && !sim.high(e))
                 bad +=
                     solid.count {
-                        hypot(
-                            sim.posX(e) - Hex.planeX(it.x, it.y),
-                            sim.posY(e) - Hex.planeY(it.y),
-                        ) < 0.8
+                        // one that is on its way off a pad may still be near when something is
+                        // built
+                        !(e.nx >= 0 && e.fx == it.x && e.fy == it.y && e.pr >= 0.5) &&
+                            hypot(
+                                sim.posX(e) - Hex.planeX(it.x, it.y),
+                                sim.posY(e) - Hex.planeY(it.y),
+                            ) < 0.8
                     }
         }
         if (sim.s.over == null) sim.end()
