@@ -219,6 +219,7 @@ internal fun monkey(bench: Bench, actions: Int, seed: Int) {
                     val out =
                         listOf(
                                 "Leave without saving",
+                                "Back to the editor",
                                 "Save and exit",
                                 "Save and leave",
                                 "Main menu",
