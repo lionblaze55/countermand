@@ -16,6 +16,16 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.core.game.choose
+import io.github.lionblaze55.countermand.core.game.closeMenu
+import io.github.lionblaze55.countermand.core.game.deselect
+import io.github.lionblaze55.countermand.core.game.forget
+import io.github.lionblaze55.countermand.core.game.leaveNet
+import io.github.lionblaze55.countermand.core.game.lookAt
+import io.github.lionblaze55.countermand.core.game.pointerDown
+import io.github.lionblaze55.countermand.core.game.pointerUp
+import io.github.lionblaze55.countermand.core.game.replayTurn
+import io.github.lionblaze55.countermand.core.game.setUp
 import io.github.lionblaze55.countermand.core.net.LanGuest
 import io.github.lionblaze55.countermand.core.net.LanHost
 import io.github.lionblaze55.countermand.core.net.Net

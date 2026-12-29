@@ -40,6 +40,12 @@ import io.github.lionblaze55.countermand.core.game.MapStore
 import io.github.lionblaze55.countermand.core.game.Mission
 import io.github.lionblaze55.countermand.core.game.NetHud
 import io.github.lionblaze55.countermand.core.game.Saved
+import io.github.lionblaze55.countermand.core.game.backToEdit
+import io.github.lionblaze55.countermand.core.game.closeEdit
+import io.github.lionblaze55.countermand.core.game.editMap
+import io.github.lionblaze55.countermand.core.game.leaveNet
+import io.github.lionblaze55.countermand.core.game.resume
+import io.github.lionblaze55.countermand.core.game.setUp
 import io.github.lionblaze55.countermand.core.net.Release
 import io.github.lionblaze55.countermand.core.net.Session
 import io.github.lionblaze55.countermand.core.sim.Rules

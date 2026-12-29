@@ -1,10 +1,12 @@
 # Changelog
 
-## Next
+## 3.5.1
 
-Not released yet.
 - Bots attack what stands on a power station's building pads even while the station is defended by units they cannot
   hit. Before, they only did so at stations nobody defended.
+- Nothing else changes in play. The code was cleaned up: the old browser version is gone from the repository, parts
+  that Android and Linux each had their own copy of are shared, and the largest file is split by subject. A battle
+  saved in 3.5.0 carries on, and 3.5.0 and 3.5.1 can play each other.
 
 ## 3.5.0
 

@@ -4,6 +4,7 @@
 package io.github.lionblaze55.countermand.desktop
 
 import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.core.game.execute
 import java.io.File
 import java.lang.management.BufferPoolMXBean
 import java.lang.management.ManagementFactory

@@ -10,6 +10,12 @@ import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.ai.BotMemory
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.core.game.execute
+import io.github.lionblaze55.countermand.core.game.hostRoom
+import io.github.lionblaze55.countermand.core.game.joinRoom
+import io.github.lionblaze55.countermand.core.game.leaveNet
+import io.github.lionblaze55.countermand.core.game.lookAt
+import io.github.lionblaze55.countermand.core.game.planAs
 import kotlin.random.Random
 
 fun duo(turns: Int) {

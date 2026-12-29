@@ -6,7 +6,7 @@ How the project is put together, how to check a change, and the few rules that m
 
 | Where | What it is |
 |---|---|
-| `core/` | The whole game in plain Kotlin, with no Android code, so it builds and tests anywhere. `sim` is the rules, `data` the numbers and maps, `ai` the bots, `gfx` the renderer, `game` what a finger does and everything a battle needs around the rules (`GameScreen.kt`) and what the screens are told about it (`Hud.kt`), `net` multiplayer and the updater, `audio` sound and music. |
+| `core/` | The whole game in plain Kotlin, with no Android code, so it builds and tests anywhere. `sim` is the rules, `data` the numbers and maps, `ai` the bots, `gfx` the renderer, `game` what a finger does and everything a battle needs around the rules (see below), `net` multiplayer and the updater, `audio` sound and music. |
 | `shared/` | The screens, in Compose (`src/main`), built into the three modules below. `src/desktop` is what the Linux version and the checks share: OpenGL through LWJGL and the main-thread queue. |
 | `app/` | Android: the activity, sound output, how an update is installed. |
 | `pc/` | Linux: the window, mouse and keyboard, sound, how an update is installed. |
@@ -25,6 +25,26 @@ The screens in `shared/ui`:
 | `NetUi.kt` | Multiplayer: the room, and the list of who plays where (also used against bots) |
 | `EditUi.kt` | The map editor |
 | `Pages.kt` | Pause menu, settings, help, saved battles |
+
+The game around the rules, in `core/game`. `GameScreen` is one class, and its functions are spread over files by
+subject:
+
+| File | What is in it |
+|---|---|
+| `GameScreen.kt` | What the game remembers, how a battle starts, and what happens every frame |
+| `Plan.kt` | The plan for the coming turn, and handing it in |
+| `Buttons.kt` | What each button of a battle does |
+| `Touch.kt` | Fingers on the board, and the camera |
+| `Marks.kt` | The plan drawn on the ground: ways, targets, pads |
+| `Publish.kt` | Makes what the screens are shown, once a frame: which buttons show and what they say |
+| `Hud.kt` | What the screens are shown, as plain data |
+| `Editing.kt` | The map editor on the board (`MapEdit.kt` is the map being made) |
+| `SavedBattles.kt` | Saving, going back to a battle, finding the other players again, replaying a turn (`Battles.kt` keeps the files) |
+| `Multiplayer.kt` | Rooms, one device passed round, and setting a battle up |
+| `Campaign.kt`, `Backup.kt` | The missions; saving and restoring everything a player has |
+
+A function the screens call is public, one that other files of the game need is `internal`, and anything else is
+private to its file. The fields are all in `GameScreen.kt`, under headings that name the file using them most.
 
 ## Building
 

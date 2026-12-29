@@ -14,6 +14,11 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.core.game.back
+import io.github.lionblaze55.countermand.core.game.pointerCancel
+import io.github.lionblaze55.countermand.core.game.pointerDown
+import io.github.lionblaze55.countermand.core.game.pointerMove
+import io.github.lionblaze55.countermand.core.game.pointerUp
 import io.github.lionblaze55.countermand.desk.MainThread
 import io.github.lionblaze55.countermand.ui.GameUi
 import io.github.lionblaze55.countermand.ui.Host

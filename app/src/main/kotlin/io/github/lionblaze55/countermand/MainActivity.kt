@@ -31,6 +31,11 @@ import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.PORTRAIT_H
 import io.github.lionblaze55.countermand.core.game.PORTRAIT_W
+import io.github.lionblaze55.countermand.core.game.back
+import io.github.lionblaze55.countermand.core.game.pointerCancel
+import io.github.lionblaze55.countermand.core.game.pointerDown
+import io.github.lionblaze55.countermand.core.game.pointerMove
+import io.github.lionblaze55.countermand.core.game.pointerUp
 import io.github.lionblaze55.countermand.gl.AndroidGl
 import io.github.lionblaze55.countermand.gl.MsaaChooser
 import io.github.lionblaze55.countermand.ui.GameUi

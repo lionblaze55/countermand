@@ -31,6 +31,16 @@ import io.github.lionblaze55.countermand.core.data.MapText
 import io.github.lionblaze55.countermand.core.game.EditSide
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.MapEdit
+import io.github.lionblaze55.countermand.core.game.editBot
+import io.github.lionblaze55.countermand.core.game.editBrush
+import io.github.lionblaze55.countermand.core.game.editMirror
+import io.github.lionblaze55.countermand.core.game.editName
+import io.github.lionblaze55.countermand.core.game.editSide
+import io.github.lionblaze55.countermand.core.game.editTeam
+import io.github.lionblaze55.countermand.core.game.editTheme
+import io.github.lionblaze55.countermand.core.game.editUndo
+import io.github.lionblaze55.countermand.core.game.editUnit
+import io.github.lionblaze55.countermand.core.game.resetView
 import io.github.lionblaze55.countermand.core.gfx.Terrain
 import io.github.lionblaze55.countermand.core.net.Net
 

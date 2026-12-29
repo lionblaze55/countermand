@@ -26,6 +26,33 @@ import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.Item
 import io.github.lionblaze55.countermand.core.game.Mission
 import io.github.lionblaze55.countermand.core.game.Stat
+import io.github.lionblaze55.countermand.core.game.addStop
+import io.github.lionblaze55.countermand.core.game.boxSelect
+import io.github.lionblaze55.countermand.core.game.build
+import io.github.lionblaze55.countermand.core.game.changeOrders
+import io.github.lionblaze55.countermand.core.game.choose
+import io.github.lionblaze55.countermand.core.game.closeMenu
+import io.github.lionblaze55.countermand.core.game.deselect
+import io.github.lionblaze55.countermand.core.game.execute
+import io.github.lionblaze55.countermand.core.game.fireAtTile
+import io.github.lionblaze55.countermand.core.game.keepPlaying
+import io.github.lionblaze55.countermand.core.game.lookAt
+import io.github.lionblaze55.countermand.core.game.mark
+import io.github.lionblaze55.countermand.core.game.nextIdle
+import io.github.lionblaze55.countermand.core.game.nextSpeed
+import io.github.lionblaze55.countermand.core.game.pickGroup
+import io.github.lionblaze55.countermand.core.game.replayTurn
+import io.github.lionblaze55.countermand.core.game.resetView
+import io.github.lionblaze55.countermand.core.game.saveGroup
+import io.github.lionblaze55.countermand.core.game.say
+import io.github.lionblaze55.countermand.core.game.selectArmy
+import io.github.lionblaze55.countermand.core.game.selectKind
+import io.github.lionblaze55.countermand.core.game.special
+import io.github.lionblaze55.countermand.core.game.stop
+import io.github.lionblaze55.countermand.core.game.stopReplay
+import io.github.lionblaze55.countermand.core.game.takeBack
+import io.github.lionblaze55.countermand.core.game.takeOver
+import io.github.lionblaze55.countermand.core.game.upgrades
 
 /**
  * A battle on screen: what is going on along the top, what can be done along the bottom, and
