@@ -70,20 +70,34 @@ past it.
 ## Checking a change
 
 `./gradlew :desktop:run` plays through the game off-screen and stops with a message at the first thing that is
-wrong. With no arguments it runs everything, which takes about half an hour. One part at a time:
+wrong. With no arguments it runs all of these, one after the other, which takes about 45 minutes. Each starts a
+fresh game (`Bench.kt`), so any of them runs alone too, or several: `--args="editor saves"`. Pictures of what it
+saw land in `desktop/out/`.
+
+| `--args=` | What it checks | Time |
+|---|---|---|
+| `pictures` `sounds` `menus` | Small pictures of the units, the sounds as files, the main menu and its pages | 1 min |
+| `view` | Turning, zooming and putting the view back | 1 min |
+| `battle` | The first turns: factory, tanks, orbital strike, stops, groups | 3 min |
+| `mission` `endings` | The guide in the first mission; losing, and the planning timer | 1 min |
+| `orders` `planning` | Every order a finger can give: fire at a tile, box, paths, new vehicles, group upgrades | 4 min |
+| `editor` `scenario` | Painting maps; placing units, and the huge map | 4 min |
+| `rooms` `allies` `device` | Host and guest, allies, two people on one device | 9 min |
+| `saves` | Battles saved, continued, watched again and started over | 4 min |
+| `walk` | Presses its way through every screen by the words on the buttons | 15 min |
+| `scenes` | Makes a scenario through the editor's buttons, plays it, sends it out and brings it back | 4 min |
+
+These run only by name:
 
 | `--args=` | What it does | Time |
 |---|---|---|
-| `walk` | Presses its way through every screen by the words on the buttons: rooms, joining, the editor, a battle | 20 min |
-| `planning` | Orders: paths, new vehicles, groups | 3 min |
-| `scenes` | Makes a scenario through the editor's buttons, plays it, sends it out and brings it back | 4 min |
-| `scenario` | Placing units, the editor's view, the huge map | 5 min |
 | `screens` | Pictures of the fullest screens, for a look. `SHOT_W=640 SHOT_H=360` sets the size in dp; they go to `desktop/out/sizes/` | 4 min |
 | `duo 12` | A host and a guest on two real game screens for 12 turns, comparing battle and energy every turn | 8 min |
 | `monkey 900 7` | 900 random presses, drags and pinches (run 7), then checks there is a way back to the menu | 9 min |
 | `leak` | Starts battle after battle and reports memory | 4 min |
 | `look far fords` | Pictures of maps from several distances | 2 min |
 | `look buildings` | Pictures of every building, the droid, and a station at each stage of being rebuilt | 1 min |
+| `look lava` | Water and lava side by side on every kind of land | 1 min |
 
 Before a release: `:core:test`, the full `:desktop:run`, `duo`, and `screens` at 640 by 360 and 800 by 360.
 

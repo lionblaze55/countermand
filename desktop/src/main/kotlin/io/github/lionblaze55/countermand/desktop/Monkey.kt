@@ -13,7 +13,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
-import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.back
 import io.github.lionblaze55.countermand.core.game.pointerCancel
 import io.github.lionblaze55.countermand.core.game.pointerDown
@@ -21,24 +20,19 @@ import io.github.lionblaze55.countermand.core.game.pointerMove
 import io.github.lionblaze55.countermand.core.game.pointerUp
 import io.github.lionblaze55.countermand.desk.MainThread
 import io.github.lionblaze55.countermand.ui.GameUi
-import io.github.lionblaze55.countermand.ui.Host
 import io.github.lionblaze55.countermand.ui.LocalProbe
 import io.github.lionblaze55.countermand.ui.Nav
 import java.io.File
 import kotlin.random.Random
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-internal fun monkey(
-    actions: Int,
-    seed: Int,
-    w: Int,
-    h: Int,
-    density: Float,
-    host: Host,
-    game: GameScreen,
-    key: (Char) -> Unit,
-    frames: (Int) -> Unit,
-) {
+internal fun monkey(bench: Bench, actions: Int, seed: Int) {
+    val w = bench.w
+    val h = bench.h
+    val density = bench.density
+    val host = bench.host
+    val game = bench.game
+    fun frames(n: Int) = bench.frames(n)
     val rnd = Random(seed)
     val probe = java.util.LinkedHashMap<Any, Pair<String, Rect>>()
     val nav = Nav("menu")
@@ -159,7 +153,7 @@ internal fun monkey(
                 what < 73 -> {
                     log += "type"
                     repeat(3) {
-                        key("ABC7.\b\n".random(rnd))
+                        host.typer?.invoke("ABC7.\b\n".random(rnd))
                         step(1)
                     }
                 }

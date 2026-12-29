@@ -24,20 +24,17 @@ import io.github.lionblaze55.countermand.ui.GameUi
 import io.github.lionblaze55.countermand.ui.Host
 import io.github.lionblaze55.countermand.ui.LocalProbe
 import io.github.lionblaze55.countermand.ui.Nav
+import java.io.ByteArrayInputStream
 import java.io.File
+import javax.imageio.ImageIO
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-internal class Walker(
-    val w: Int,
-    val h: Int,
-    val density: Float,
-    val host: Host,
-    val game: GameScreen,
-    private val key: (Char) -> Unit,
-    val sentOut: () -> String,
-    val save: (String, ByteArray) -> Unit,
-    val frames: (Int) -> Unit,
-) {
+internal class Walker(private val bench: Bench) {
+    val w = bench.w
+    val h = bench.h
+    val density = bench.density
+    val host: Host = bench.host
+    val game = bench.game
     val probe = java.util.LinkedHashMap<Any, Pair<String, Rect>>()
     val nav = Nav("menu")
 
@@ -94,8 +91,14 @@ internal class Walker(
     /** The screens over the board, kept as a picture. */
     fun shot(name: String) {
         step(16)
-        save(name, scene.render(t).encodeToData()!!.bytes)
+        val png = scene.render(t).encodeToData()!!.bytes
+        bench.keep("${bench.sized}walk-$name", ImageIO.read(ByteArrayInputStream(png)))
     }
+
+    /** The last map or scenario sent out. */
+    fun sentOut() = bench.host.sentOut
+
+    fun frames(n: Int) = bench.frames(n)
 
     fun close() = scene.close()
 
@@ -209,7 +212,7 @@ internal class Walker(
     /** Type on the keyboard, into whatever box is open for it. */
     fun type(keys: String) {
         for (k in keys) {
-            key(k)
+            bench.host.typer?.invoke(k)
             step(2)
         }
     }
