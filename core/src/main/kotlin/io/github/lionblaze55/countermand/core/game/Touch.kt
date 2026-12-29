@@ -308,6 +308,21 @@ internal fun GameScreen.tap(x: Float, y: Float) {
     }
     val tile = tileAt(x, y)
     val kind = placing
+    if (kind == PAD) { // a new pad waiting for its tile
+        val g = tile?.let { growth()[sim.key(it[0], it[1])] }
+        if (g != null && energy() >= g.cost) {
+            change {
+                plan.pads.add(tile[0] to tile[1])
+                placing = null
+            }
+            ui("buy")
+        } else
+            refuse(
+                if (g != null) short(g.cost)
+                else "A new pad goes on one of the marked tiles, beside your own pads"
+            )
+        return
+    }
     if (kind != null) { // a structure waiting for its pad
         if (
             tile != null &&
@@ -343,6 +358,26 @@ internal fun GameScreen.tap(x: Float, y: Float) {
     if (firing) { // a tile for the selected unit to fire at
         val e = ent(selected)
         val w = e?.let { lobber(it) }
+        val station = tile?.let { p -> sim.s.nodes.firstOrNull { it.x == p[0] && it.y == p[1] } }
+        if (e != null && station != null && razer(e)) {
+            if (station.wreck) refuse("That station is rubble already")
+            else if (sim.teamOf(station.body) == team) refuse("That station is on your side")
+            else {
+                change {
+                    for (q in (crew() + e).distinct()) if (razer(q))
+                        plan.units
+                            .getOrPut(q.id) { Draft() }
+                            .let {
+                                it.t = station.body.id
+                                it.p = null
+                                it.g = null
+                            }
+                }
+                firing = false
+                ui("attack")
+            }
+            return
+        }
         val far = if (e != null && tile != null) Hex.dist(e.x, e.y, tile[0], tile[1]) else 99
         if (w != null && far <= w.range && far >= w.min) {
             change {
@@ -358,7 +393,8 @@ internal fun GameScreen.tap(x: Float, y: Float) {
             ui("attack")
         } else
             refuse(
-                if (w != null && far < w.min) "Too close: it can't fire that near"
+                if (w == null) "Tap a power station to shoot at"
+                else if (far < w.min) "Too close: it can't fire that near"
                 else "Out of range: pick a tile inside the outline"
             )
         return
@@ -396,7 +432,9 @@ internal fun GameScreen.tap(x: Float, y: Float) {
         change { plan.builds.removeAll { it.second == tile[0] && it.third == tile[1] } }
         return
     }
-    select(hit?.id ?: 0)
+    // nothing there but a power station: how it is doing
+    val node = tile?.let { p -> sim.s.nodes.firstOrNull { it.x == p[0] && it.y == p[1] } }
+    select(hit?.id ?: node?.body?.id?.takeIf { it in sim.byId } ?: 0)
     menu = ""
 }
 

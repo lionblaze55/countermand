@@ -20,13 +20,18 @@ internal fun GameScreen.marks() {
     val v = view
     val yellow = Renderer.YELLOW
     // pads a waiting structure may go on, and structures already planned
-    if (placing != null)
-        for (p in freePads()) v.hexDash(p[0], p[1], yellow, 0.75f + 0.25f * sin(time * 5))
+    val blink = 0.75f + 0.25f * sin(time * 5)
+    if (placing == PAD) {
+        for ((k, g) in growth()) if (g.cost <= energy())
+            v.hexDash(k % sim.w, k / sim.w, yellow, blink)
+    } else if (placing != null) for (p in freePads()) v.hexDash(p[0], p[1], yellow, blink)
+    for ((x, y) in plan.pads) newPad(x, y, yellow)
     for ((kind, x, y) in plan.builds) v.ghost(kind, x, y, me)
     // orders: a broken line to where each unit is going with a ring there, and brackets on what
     // it attacks or follows
     for ((seat, o) in allied) {
         val c = v.col(seat)
+        for ((x, y) in o.pads) newPad(x, y, c)
         for ((kind, x, y) in o.builds) v.ghost(kind, x, y, seat)
         for (e in sim.s.ents) if (e.o == seat) {
             val u = o.units[e.id]
@@ -98,6 +103,12 @@ internal fun GameScreen.marks() {
             else if (adding && !old.isNullOrEmpty()) old + to else listOf(to)
         draw(from, way(from, p, t, 0), Renderer.ORB, 0.95f, 0.22f)
     }
+}
+
+/** A pad that is planned: the tile filled in, with a firm edge. */
+private fun GameScreen.newPad(x: Int, y: Int, color: Rgb) {
+    view.tile(x, y, Rgb.of(0.75f, 0.75f, 0.78f), 0.55f)
+    view.hexDash(x, y, color, 0.95f)
 }
 
 /** Where a new vehicle looks: along its way, or at the nearest enemy headquarters. */

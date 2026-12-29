@@ -22,10 +22,13 @@ import kotlin.math.sqrt
  * rule has to be one they can leave switched off (see [Rules]).
  */
 class Sim(val s: State) {
-    val map: GameMap = Data.map(s.cfg.map)
+    /** The map as it is now: with the pads that have been bought. */
+    var map: GameMap = Data.map(s.cfg.map)
+        private set
+
     val w = map.w
     val h = map.h
-    private val t = map.t
+    private var t = map.t
     /** Steps in one action phase. */
     val ticks = Hex.round((s.cfg.len ?: s.cfg.rules.len) * Data.TPS)
     var ev = ArrayList<Ev>()
@@ -50,7 +53,7 @@ class Sim(val s: State) {
             val st = State(cfg, (cfg.seed and 0xffffffffL).toInt().let { if (it == 0) 1 else it })
             val m = Data.map(cfg.map)
             cfg.players.forEach { st.players.add(Player(cfg.rules.start, true, it.team)) }
-            m.nodes.forEach { st.nodes.add(Node(it[0], it[1])) }
+            m.nodes.forEachIndexed { i, it -> st.nodes.add(Node(Node.FIRST_ID + i, it[0], it[1])) }
             val sim = Sim(st)
             cfg.players.forEachIndexed { i, p ->
                 val at = m.starts[p.seat]
@@ -81,6 +84,8 @@ class Sim(val s: State) {
             byId[e.id] = e
             e.stats = null
         }
+        // a station can be given as a target like anything else
+        if (s.cfg.rules.raze) for (n in s.nodes) byId[n.body.id] = n.body
         teams = s.players.map { it.team }.distinct()
         occupancy()
         updateVision()
@@ -98,7 +103,10 @@ class Sim(val s: State) {
             add(p.energy)
             add(if (p.alive) 1 else 0)
         }
-        for (n in s.nodes) add(n.owner + 2)
+        for (n in s.nodes) {
+            add(n.owner + 2)
+            if (n.body.hp != stats(n.body).hp) add(Hex.round(n.body.hp * 100))
+        }
         for (e in s.ents) {
             add(e.id)
             add(e.x * 100 + e.y)
@@ -106,6 +114,7 @@ class Sim(val s: State) {
             add(Hex.round(e.sh * 100))
             add(e.up.size)
         }
+        for (k in s.pads.keys) add(k)
         return x.toLong() and 0xffffffffL
     }
 
@@ -126,7 +135,8 @@ class Sim(val s: State) {
 
     fun tile(x: Int, y: Int) = if (inside(x, y)) t[y * w + x] else Tile.OUT
 
-    fun teamOf(e: Ent) = s.players[e.o].team
+    /** The team something belongs to; -1 for a power station nobody holds. */
+    fun teamOf(e: Ent) = if (e.o < 0) -1 else s.players[e.o].team
 
     private fun type(e: Ent) = Data.T.getValue(e.t)
 
@@ -212,7 +222,7 @@ class Sim(val s: State) {
     fun income(pid: Int): Int {
         val p = s.players[pid]
         if (!p.alive) return 0
-        var v = s.cfg.rules.base + s.cfg.rules.node * s.nodes.count { it.owner == pid }
+        var v = s.cfg.rules.base + s.cfg.rules.node * s.nodes.count { it.owner == pid && !it.wreck }
         for (e in s.ents) if (e.o == pid && "react" in e.up) v += if (e.t == "hq") 75 else 50
         return Hex.round(v * (1 + s.cfg.players[pid].bonus))
     }
@@ -224,14 +234,88 @@ class Sim(val s: State) {
         return Data.UP.getValue(e.t).none { o -> o.id in have && (o.ex == id || u.ex == o.id) }
     }
 
-    /** Structures go on empty pads that belong to a base or power station you hold. */
+    /** A power station that this player holds and that works: only then is there building at it. */
+    private fun builds(pid: Int, node: Int) = s.nodes[node].let { it.owner == pid && !it.wreck }
+
+    /**
+     * Structures go on empty pads that belong to a base or power station you hold. What stands at a
+     * station keeps working when it is shot to rubble, but nothing is added until it is repaired.
+     */
     fun canPlace(pid: Int, kind: String, x: Int, y: Int, taken: Set<Int>? = null): Boolean {
         if (!inside(x, y) || Data.T[kind]?.cls != "s" || kind == "hq") return false
         val k = key(x, y)
         val z = map.zone[k] ?: return false
         if (gnd[k] != 0 || (taken != null && k in taken)) return false
-        return if (z.first == "node") s.nodes[z.second].owner == pid
+        return if (z.first == "node") builds(pid, z.second)
         else s.cfg.players[pid].seat == z.second && s.players[pid].alive
+    }
+
+    /**
+     * Whether this player can buy a pad for this tile, and what it costs; null if not. It goes
+     * beside a pad of a base or station they hold, no further than two tiles from it, and not near
+     * any other: so a base gets more room, and nobody gets to creep up on someone else's. Each one
+     * at the same place costs more, up to three. [more]: tiles they are buying in the same turn.
+     */
+    fun grow(pid: Int, x: Int, y: Int, more: List<Pair<Int, Int>> = emptyList()): Growth? {
+        if (!s.cfg.rules.grow || !s.players[pid].alive || !inside(x, y) || x to y in more)
+            return null
+        val k = key(x, y)
+        if (k in map.zone || (t[k] != Tile.OPEN && t[k] != Tile.TREES && t[k] != Tile.COVER))
+            return null
+        val z = room(pid, x, y) ?: return null
+        val n = extra(z) + more.count { (a, b) -> room(pid, a, b) == z }
+        val cost = Data.PAD_COSTS.getOrNull(n) ?: return null
+        val team = s.players[pid].team
+        // not under fire: with an enemy beside it, there is no building there
+        if (s.ents.any { teamOf(it) != team && dist(it.x, it.y, x, y) <= 1 && sees(team, it) })
+            return null
+        return Growth(z, cost)
+    }
+
+    /** How many pads were bought for a base or station. */
+    fun extra(z: Pair<String, Int>) = s.pads.values.count { it == z }
+
+    /** The base or station of this player's that a pad on this tile would belong to. */
+    private fun room(pid: Int, x: Int, y: Int): Pair<String, Int>? {
+        var best: Pair<String, Int>? = null
+        var near = 99
+        fun ask(z: Pair<String, Int>, p: IntArray, held: Boolean) {
+            val d = dist(x, y, p[0], p[1])
+            if (d == 0) near = -1 // a base or a station stands here, whoever's it is
+            if (
+                held &&
+                    d <= Data.PAD_REACH &&
+                    d < near &&
+                    Hex.around(x, y).any {
+                        inside(it[0], it[1]) && map.zone[key(it[0], it[1])] == z
+                    }
+            ) {
+                near = d
+                best = z
+            }
+        }
+        val all =
+            map.starts.mapIndexed { i, p -> Triple("hq" to i, p, s.cfg.players[pid].seat == i) } +
+                map.nodes.mapIndexed { i, p -> Triple("node" to i, p, builds(pid, i)) }
+        for ((z, p, held) in all) ask(z, p, held)
+        val z = best?.takeIf { near > 0 } ?: return null
+        return z.takeIf {
+            all.none { (o, p, _) -> o != z && dist(x, y, p[0], p[1]) < Data.PAD_AWAY }
+        }
+    }
+
+    /** Every tile this player can buy a pad for, with what it costs. */
+    fun growth(pid: Int, more: List<Pair<Int, Int>> = emptyList()): Map<Int, Growth> {
+        val out = LinkedHashMap<Int, Growth>()
+        if (!s.cfg.rules.grow) return out
+        val at =
+            map.starts.filterIndexed { i, _ -> s.cfg.players[pid].seat == i } +
+                map.nodes.filterIndexed { i, _ -> builds(pid, i) }
+        for (p in at) for (q in Hex.disc(p[0], p[1], Data.PAD_REACH)) if (inside(q[0], q[1])) {
+            val k = key(q[0], q[1])
+            if (k !in out) grow(pid, q[0], q[1], more)?.let { out[k] = it }
+        }
+        return out
     }
 
     /**
@@ -417,6 +501,22 @@ class Sim(val s: State) {
                     }
                 }
             }
+            // last, so that a new pad is there to build on from the next turn
+            val laid = ArrayList<Pair<Int, Int>>()
+            val owns = LinkedHashMap<Int, Pair<String, Int>>()
+            for ((x, y) in o.pads) {
+                val g = grow(pid, x, y, laid) ?: continue
+                if (p.energy < g.cost) continue
+                p.energy -= g.cost
+                laid.add(x to y)
+                owns[key(x, y)] = g.zone
+                ev.add(Ev("pad", 0, planeX(x, y), planeY(y), x, y, pid))
+            }
+            if (owns.isNotEmpty()) {
+                s.pads.putAll(owns)
+                map = map.withPads(owns)
+                t = map.t
+            }
         }
         occupancy()
         updateVision()
@@ -503,6 +603,7 @@ class Sim(val s: State) {
         for (k in s.strikes) orbital(k)
         applyHits()
         capture()
+        if (s.cfg.rules.raze) repair()
         if (s.tick % 3 == 0) updateVision()
         s.tick++
         return ev
@@ -1037,7 +1138,7 @@ class Sim(val s: State) {
                 if ("cutter" in f) {
                     val l = Hex.line(e.x, e.y, tx, ty, 1)
                     val team = teamOf(e)
-                    for (q in s.ents) if (
+                    for (q in targets(tg!!)) if (
                         !q.dead &&
                             teamOf(q) != team &&
                             canHit(wp, q) &&
@@ -1109,7 +1210,7 @@ class Sim(val s: State) {
         val ty = posY(tg) - y
         val l = sqrt(tx * tx + ty * ty).let { if (it == 0.0) 1.0 else it }
         val team = teamOf(e)
-        for (q in s.ents) {
+        for (q in targets(tg)) {
             if (
                 q.dead ||
                     teamOf(q) == team ||
@@ -1126,6 +1227,17 @@ class Sim(val s: State) {
             hits.add(Hit(q, wp.dmg, e.o, false))
             if ("nap" in f) ignite(q, e.o, 1)
         }
+    }
+
+    /** Everything on the board, and the station that is being shot at, if [tg] is one. */
+    private fun targets(tg: Ent) = if (tg.id >= Node.FIRST_ID) s.ents + tg else s.ents
+
+    /** What a shot landing on this tile does to a power station on it. */
+    private fun hitStation(x: Int, y: Int, dmg: Double, o: Int, any: Boolean = false) {
+        if (!s.cfg.rules.raze) return
+        for (n in s.nodes) if (n.x == x && n.y == y && !n.wreck)
+            if (any || n.owner < 0 || s.players[n.owner].team != s.players[o].team)
+                hits.add(Hit(n.body, dmg, o, false))
     }
 
     private fun ignite(q: Ent, o: Int, heat: Int) {
@@ -1221,6 +1333,7 @@ class Sim(val s: State) {
                         hits.add(Hit(q, p.dmg * 0.25, p.o, false))
                 continue
             }
+            hitStation(p.cx, p.cy, p.dmg, p.o)
             for (q in
                 s.ents) { // lobbed weapons hit a place, not a unit, and everything there equally
                 if (
@@ -1286,6 +1399,7 @@ class Sim(val s: State) {
         if (s.tick != at) return
         k.done = true
         ev.add(Ev("orbital", 0, px, py))
+        hitStation(k.x, k.y, Data.ORBITAL.dmg, k.o, any = true)
         for (q in s.ents) {
             val d = dist(q.x, q.y, k.x, k.y)
             if (!q.dead && d <= Data.ORBITAL.radius)
@@ -1358,6 +1472,11 @@ class Sim(val s: State) {
             }
         }
         for (q in s.ents) if (!q.dead && q.hp <= 0) kill(q, q.last)
+        for (n in s.nodes) if (!n.wreck && n.body.hp <= 0) {
+            n.wreck = true
+            n.body.hp = 0.0
+            ev.add(Ev("wreck", n.body.id, planeX(n.x, n.y), planeY(n.y), n.x, n.y, n.owner))
+        }
         if (s.ents.any { it.dead }) s.ents = ArrayList(s.ents.filter { !it.dead })
     }
 
@@ -1448,6 +1567,33 @@ class Sim(val s: State) {
                 n.cap = 0
                 n.by = -1
                 ev.add(Ev("capture", 0, px, py, n.x, n.y, who))
+            }
+        }
+    }
+
+    /**
+     * A damaged station gets better while a vehicle of the side that holds it stands beside it, or
+     * one of their repair stations reaches it, and no enemy vehicle is beside it. One that is
+     * rubble works again once it is whole.
+     */
+    private fun repair() {
+        for (n in s.nodes) {
+            val full = stats(n.body).hp
+            if (n.owner < 0 || n.body.hp >= full) continue
+            val team = s.players[n.owner].team
+            var helped = false
+            var held = false
+            for (e in s.ents) if (!e.dead) {
+                val d = dist(e.x, e.y, n.x, n.y)
+                if (type(e).cls == "s")
+                    helped = helped || (e.t == "repair" && teamOf(e) == team && d <= stats(e).healR)
+                else if (d <= 1) if (teamOf(e) == team) helped = true else held = true
+            }
+            if (!helped || held) continue
+            n.body.hp = min(full, n.body.hp + full / (Data.STATION_REPAIR * Data.ACTION * Data.TPS))
+            if (n.wreck && n.body.hp >= full) {
+                n.wreck = false
+                ev.add(Ev("mended", n.body.id, planeX(n.x, n.y), planeY(n.y), n.x, n.y, n.owner))
             }
         }
     }

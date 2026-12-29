@@ -189,4 +189,82 @@ class StationTest {
         val k = m.zone.keys.first { it / m.w == 4 && it % m.w == 6 }
         assertEquals("node" to 0, m.zone[k])
     }
+
+    /** A tank beside the station that shoots at it, a turn at a time. */
+    private fun Board.shootAt(turns: Int) {
+        sim.refresh()
+        val e = put("tank", 0, at(2).first())
+        e.hp = 5000.0
+        repeat(turns) {
+            sim.refresh()
+            sim.begin(mapOf(0 to Orders(units = mapOf(e.id to UnitOrder(t = node.body.id)))))
+            repeat(sim.ticks) { heard += sim.step() }
+            sim.end()
+        }
+        sim.s.ents.remove(e)
+    }
+
+    @Test
+    fun aStationCanBeShotToRubbleAndMakesNothing() {
+        val b = Board()
+        val before = b.sim.income(1)
+        b.shootAt(6)
+        assertTrue("it still stands", b.node.wreck)
+        assertEquals("it falls once", 1, b.heard.count { it.k == "wreck" })
+        assertEquals("it is still theirs", 1, b.node.owner)
+        assertEquals(before - 100, b.sim.income(1))
+        val k = b.pads[3]
+        fun can() = b.sim.canPlace(1, "laser", k % b.sim.w, k / b.sim.w)
+        assertTrue("nothing new is built at rubble", !can())
+        b.node.wreck = false
+        assertTrue(can())
+    }
+
+    @Test
+    fun aVehicleBesideItRepairsItInTwoTurns() {
+        val b = Board()
+        b.node.wreck = true
+        b.node.body.hp = 0.0
+        b.turn()
+        assertTrue("nothing repairs itself", b.node.wreck && b.node.body.hp == 0.0)
+        val d = b.put("tank", 1, b.pads[0])
+        b.turn()
+        assertTrue(b.node.wreck)
+        b.turn()
+        assertTrue("two turns should do it", !b.node.wreck)
+        assertEquals(1, b.heard.count { it.k == "mended" })
+        b.sim.s.ents.remove(d)
+        b.node.wreck = true
+        b.node.body.hp = 0.0
+        b.put("repair", 1, b.pads[1])
+        repeat(2) { b.turn() }
+        assertTrue("a repair station does it by itself", !b.node.wreck)
+    }
+
+    @Test
+    fun rubbleCanBeTakenAndUnitsLeaveStationsAloneUnlessTold() {
+        val b = Board()
+        val e = b.put("tank", 0, b.at(2).first())
+        b.turn()
+        assertEquals("nobody told it to", 300.0, b.node.body.hp, 0.0)
+        b.sim.s.ents.remove(e)
+        b.node.wreck = true
+        b.node.body.hp = 0.0
+        b.put("tank", 0, b.pads[0])
+        b.turn()
+        assertEquals("whoever takes it repairs it", 0, b.node.owner)
+        assertTrue(b.node.body.hp > 0)
+    }
+
+    @Test
+    fun inOldBattlesStationsCannotBeHarmed() {
+        val b = Board(Rules(raze = false))
+        b.shootAt(6)
+        assertEquals(300.0, b.node.body.hp, 0.0)
+        val s = Board()
+        s.sim.s.strikes.add(Strike(s.node.x, s.node.y, s.put("drone", 0, s.at(3).first()).id, 0))
+        s.sim.refresh()
+        repeat(s.sim.ticks) { s.sim.step() }
+        assertTrue("an orbital strike does harm them", s.node.body.hp < 300.0)
+    }
 }

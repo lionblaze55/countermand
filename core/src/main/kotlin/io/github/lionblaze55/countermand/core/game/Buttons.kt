@@ -135,16 +135,33 @@ fun GameScreen.addStop() {
 internal fun GameScreen.lobber(e: Ent) =
     if (mine(e)) sim.stats(e).w?.takeIf { it.ind && it.kind != "rocket" } else null
 
-/** Picks a tile for the selected unit to fire at, or takes that back. */
+/**
+ * Whether a unit can be told to shoot a power station to pieces. A tap on a station sends vehicles
+ * to take it, so this has a button of its own.
+ */
+internal fun GameScreen.razer(e: Ent) =
+    mine(e) && sim.s.cfg.rules.raze && sim.stats(e).w?.lo == true
+
+/** The station the selected unit is ordered to shoot at, if it is. */
+internal fun GameScreen.razing() =
+    plan.units[selected]?.t?.takeIf { it >= Node.FIRST_ID && sim.byId[it]?.o != me }
+
+/**
+ * Picks something on the ground for the selected units to fire at, or takes that back: a power
+ * station, or for weapons that lob, any tile.
+ */
 fun GameScreen.fireAtTile() {
     val e = ent(selected)
-    if (running || waiting() || e == null || lobber(e) == null) {
+    if (running || waiting() || e == null || (lobber(e) == null && !razer(e))) {
         ui("deny")
         return
     }
     val d = plan.units[e.id]
-    if (d?.g != null) {
-        change { d.g = null }
+    if (d != null && (d.g != null || razing() != null)) {
+        change {
+            d.g = null
+            if (razing() != null) for (q in crew() + e) plan.units[q.id]?.t = null
+        }
         ui("click")
         return
     }
@@ -368,7 +385,12 @@ internal fun GameScreen.locked(e: Ent, u: Upgrade): String {
 internal fun GameScreen.whyNot(id: String): String {
     val e = ent(selected)
     return when (menu) {
-        "build" -> Data.T.getValue(id).cost.let { if (energy() < it) short(it) else "" }
+        "build" -> {
+            val cost =
+                if (id == PAD) growth().values.minOfOrNull { it.cost } ?: return NO_ROOM
+                else Data.T.getValue(id).cost
+            if (energy() < cost) short(cost) else ""
+        }
         "vehicles" -> {
             val made = plan.units[selected]?.make
             val was = made?.let { Data.T.getValue(it) }

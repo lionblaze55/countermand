@@ -87,6 +87,7 @@ class Bot(private val rnd: Random = Random.Default) {
         val team = me.team
         val ups = ArrayList<Pair<Int, String>>()
         val builds = ArrayList<Triple<String, Int, Int>>()
+        val pads = ArrayList<Pair<Int, Int>>()
         val drafts = HashMap<Int, Draft>()
         fun done() =
             Orders(
@@ -103,6 +104,7 @@ class Bot(private val rnd: Random = Random.Default) {
                         if (d.make != null) UnitOrder() else null,
                     )
                 },
+                pads = pads,
             )
         val hq = s.ents.firstOrNull { it.o == pid && it.t == "hq" }
         if (hq == null || !me.alive) return done()
@@ -227,7 +229,7 @@ class Bot(private val rnd: Random = Random.Default) {
         class Goal(val n: Node, val th: Double, val far: Int)
         val goals =
             s.nodes
-                .filter { !ally(it) }
+                .filter { !ally(it) || (it.wreck && it.owner == pid) } // rubble needs repairing
                 .map { Goal(it, threat(it.x, it.y, 4), d(hq, it)) }
                 .sortedBy { it.far + it.th / 80 }
                 // a big army goes for their base and leaves only a few to gather stations
@@ -318,6 +320,22 @@ class Bot(private val rnd: Random = Random.Default) {
             foes
                 .filter { d(e, it) <= r && sim.canHit(sim.stats(e).w!!, it) }
                 .minByOrNull { pref(e, it) }
+        /** Artillery with nothing better to do shoots at a station they hold, if one is near. */
+        fun shell(e: Ent): Boolean {
+            if (!s.cfg.rules.raze || diff == "easy") return false
+            val n =
+                s.nodes
+                    .filter {
+                        it.owner >= 0 &&
+                            !ally(it) &&
+                            !it.wreck &&
+                            d(e, it) <= sim.stats(e).w!!.range + 1 &&
+                            sim.sees(team, it.body)
+                    }
+                    .minByOrNull { d(e, it) } ?: return false
+            hit(e, n.body)
+            return true
+        }
         fun attack(e: Ent, tg: Ent) {
             picked[tg.id] = (picked[tg.id] ?: 0) + 1
             hit(e, tg)
@@ -360,13 +378,15 @@ class Bot(private val rnd: Random = Random.Default) {
                     else if (mid - d(e.x, e.y, gx, gy) > 3.5)
                         drafts[e.id] =
                             Draft(p = emptyList()) // the fast ones wait for the slow ones
-                    else if (!viaStation) hit(e, foeHq) else go(e, close(e, gx, gy))
+                    else if (e.t in SIEGE && shell(e)) {} else if (!viaStation) hit(e, foeHq)
+                    else go(e, close(e, gx, gy))
                 }
             } else
                 for (e in army) {
                     val tg = best(e, if (e.t in SIEGE) 7 else 4)
                     if (tg != null) attack(e, tg)
-                    else if (d(e.x, e.y, fx, fy) > 3) go(e, close(e, fx, fy))
+                    else if (e.t in SIEGE && shell(e)) {} else if (d(e.x, e.y, fx, fy) > 3)
+                        go(e, close(e, fx, fy))
                 }
         }
         for (e in units) if (
@@ -405,7 +425,22 @@ class Bot(private val rnd: Random = Random.Default) {
                     b = intArrayOf(x, y)
                 }
             }
-            if (b == null) return false
+            if (b == null) {
+                // no pad left there: with energy to spare it buys one, to build on next turn
+                val g =
+                    if (diff == "easy" || pads.isNotEmpty()) null
+                    else
+                        sim.growth(pid)
+                            .filter { it.value.cost <= (if (rich > 0) cash / 3 else 200) }
+                            .minByOrNull { (k, g) ->
+                                g.cost / 10 + d(k % sim.w, k / sim.w, nx, ny) * 10
+                            }
+                if (g != null && cash - g.value.cost >= keep) {
+                    pads.add(g.key % sim.w to g.key / sim.w)
+                    cash -= g.value.cost
+                }
+                return false
+            }
             taken.add(sim.key(b[0], b[1]))
             builds.add(Triple(kind, b[0], b[1]))
             cash -= cost(kind)

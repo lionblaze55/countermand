@@ -62,6 +62,8 @@ object Wire {
         if (o.units.isNotEmpty())
             put("n", buildJsonObject { for ((id, u) in o.units) put(id.toString(), unit(u)) })
         if (o.quit) put("q", 1)
+        if (o.pads.isNotEmpty())
+            put("a", JsonArray(o.pads.map { pt(intArrayOf(it.first, it.second)) }))
     }
 
     fun orders(j: JsonObject): Orders =
@@ -80,6 +82,8 @@ object Wire {
                 id.toInt() to unit(v.jsonObject)
             } ?: emptyMap(),
             j["q"] != null,
+            (j["a"] as? JsonArray)?.take(20)?.map { pt(it).let { p -> p[0] to p[1] } }
+                ?: emptyList(),
         )
 
     /** One turn: every side's orders, by seat. */
@@ -98,6 +102,8 @@ object Wire {
         put("plan", r.plan)
         if (r.siege) put("siege", 1)
         if (r.guard) put("guard", 1)
+        if (r.grow) put("grow", 1)
+        if (r.raze) put("raze", 1)
     }
 
     fun rules(j: JsonObject) =
@@ -110,6 +116,8 @@ object Wire {
             ((j["plan"] as? JsonPrimitive)?.int ?: 0).coerceIn(0, 600),
             j["siege"] != null,
             j["guard"] != null,
+            j["grow"] != null,
+            j["raze"] != null,
         )
 
     fun cfg(c: Cfg): JsonObject = buildJsonObject {

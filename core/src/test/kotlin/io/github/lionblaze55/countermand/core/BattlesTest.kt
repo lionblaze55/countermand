@@ -61,7 +61,10 @@ class BattlesTest {
         assertEquals("old_fords", Battles(dir).list().first { it.id == "again" }.mapId)
         // a battle of today is on the map of today
         File(dir, "n.battle")
-            .writeText(head("fords", 4).replace("\"plan\":0", "\"plan\":0,\"guard\":1") + "\n")
+            .writeText(
+                head("fords", 4)
+                    .replace("\"plan\":0", "\"plan\":0,\"guard\":1,\"grow\":1,\"raze\":1") + "\n"
+            )
         val n = Battles(dir)
         assertEquals("fords", cfg(n, "n").map)
         assertEquals(Rules(), cfg(n, "n").rules)

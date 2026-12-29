@@ -44,6 +44,31 @@ private fun GameScreen.roomHud(n: Session) =
         n.mismatch,
     )
 
+/** What the card of a power station says about it. */
+private fun GameScreen.stationNote(b: Ent): String {
+    val who = if (b.o < 0) "Nobody's" else sim.s.cfg.players[b.o].name
+    return if (!b.dead) who
+    else if (b.o < 0) "Rubble. Take it, and a vehicle beside it repairs it"
+    else "$who. Rubble: a vehicle beside it repairs it"
+}
+
+/** A new pad in the list of what to build, at the price of the cheapest there is. */
+private fun GameScreen.padItem(): Item {
+    val cost = growth().values.minOfOrNull { it.cost }
+    val (a, b, c) = Data.PAD_COSTS
+    return Item(
+        PAD,
+        "New Pad",
+        cost ?: a,
+        if (cost == null) NO_ROOM
+        else
+            "One more place to build, from next turn. $a for the first at a base or station, then $b and $c",
+        cost != null && cost <= energy(),
+        false,
+        "Base",
+    )
+}
+
 internal fun GameScreen.publish() {
     val s = sim.s
     val e = ent(selected)
@@ -57,7 +82,9 @@ internal fun GameScreen.publish() {
                         l.map {
                             val t = Data.T.getValue(it)
                             Item(it, t.name, t.cost, t.desc, energy() >= t.cost, false, g)
-                        }
+                        } +
+                            if (g == "Base" && sim.s.cfg.rules.grow) listOf(padItem())
+                            else emptyList()
                     }
                 "vehicles" ->
                     if (e == null) emptyList()
@@ -165,8 +192,13 @@ internal fun GameScreen.publish() {
                 menu == "" &&
                 placing == null -> net!!.note
             adding -> "Tap tiles in the order to visit them. Tap Stops again when done"
+            placing == PAD ->
+                "Tap a marked tile for the new pad. You can build on it from next turn"
             placing != null -> "Tap a marked pad for the ${Data.T.getValue(placing!!).name}"
-            firing -> "Tap a tile inside the red outline to fire at"
+            firing ->
+                if (e != null && lobber(e) != null)
+                    "Tap a tile inside the red outline to fire at, or any power station"
+                else "Tap the power station to shoot to rubble"
             marking -> "Tap the spot to show your allies"
             boxing -> "Drag a box round the units to pick"
             aiming ->
@@ -227,16 +259,17 @@ internal fun GameScreen.publish() {
             Sel(
                 it.t,
                 type(it).name,
-                if (mine(it))
+                if (mine(it) && it.t != "node")
                     (if (it.id < 0) "Appears when the turn starts"
                     else if (planning) whySpecial(it) ?: "" else "")
-                else s.cfg.players[it.o].name,
+                else if (it.t == "node") stationNote(it) else s.cfg.players[it.o].name,
                 (it.hp / st.hp).toFloat().coerceIn(0f, 1f),
                 if (st.shield > 0 || it.sh > 0) (it.sh / max(1.0, max(st.shield, it.sh))).toFloat()
                 else -1f,
                 chips,
                 mine(it),
-                Data.COLORS[s.cfg.players[it.o].color % Data.COLORS.size],
+                if (it.o < 0) 0x9DB0C2
+                else Data.COLORS[s.cfg.players[it.o].color % Data.COLORS.size],
             )
         }
     hud =
@@ -303,8 +336,9 @@ internal fun GameScreen.publish() {
             found = scan?.list()?.map { it.address to it.name } ?: emptyList(),
             setup = setup?.let(this::roomHud),
             handTo = handTo,
-            canFire = planning && e != null && lobber(e) != null,
-            fireOn = firing || draft?.g != null,
+            canFire = planning && e != null && (lobber(e) != null || razer(e)),
+            fireOn = firing || draft?.g != null || razing() != null,
+            lobs = e != null && lobber(e) != null,
             idle = if (planning) idlers().size else 0,
             tip = tip,
             box =
@@ -345,7 +379,9 @@ internal fun GameScreen.publish() {
                 if (!mini || attract) emptyList()
                 else
                     s.nodes.map {
-                        if (it.owner < 0) -1 else s.cfg.players[it.owner].color % Data.COLORS.size
+                        if (it.wreck) -2
+                        else if (it.owner < 0) -1
+                        else s.cfg.players[it.owner].color % Data.COLORS.size
                     },
             seen =
                 if (!mini || attract || (net != null && !s.players[me].alive)) null

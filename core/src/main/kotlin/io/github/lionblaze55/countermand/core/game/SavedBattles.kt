@@ -64,7 +64,7 @@ fun GameScreen.resume(id: String) {
     if (!net && mission == null) {
         mapId = cfg.map.removePrefix("old_")
         level = s("level")
-        rules = cfg.rules.copy(guard = true)
+        rules = cfg.rules.today()
         again = cfg
     }
     replay(cfg, lines.map { it["b"] as JsonObject }, net)

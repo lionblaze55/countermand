@@ -51,7 +51,20 @@ data class Rules(
      * tiles of it. Off only in battles from before this was so.
      */
     val guard: Boolean = true,
-)
+    /**
+     * More pads can be bought beside those a base or station has: see [Sim.grow]. Off in battles
+     * from before there were any.
+     */
+    val grow: Boolean = true,
+    /**
+     * Power stations can be shot to rubble, and then make nothing until they are repaired: see
+     * [Node.wreck]. Off in battles from before they could.
+     */
+    val raze: Boolean = true,
+) {
+    /** For playing a battle from before [guard] once more: by the rules as they are now. */
+    fun today() = if (guard) this else copy(guard = true, grow = true, raze = true)
+}
 
 class Player(
     var energy: Int,
@@ -65,7 +78,34 @@ class Player(
     var dod: Int = 0,
 )
 
-class Node(val x: Int, val y: Int, var owner: Int = -1, var cap: Int = 0, var by: Int = -1)
+/**
+ * A power station. [owner]: who holds it, or -1. [cap]: how far [by] has got with taking it. Its
+ * [body] is what weapons see of it: a structure of the owner's, or of nobody's, which is not among
+ * the units.
+ */
+class Node(id: Int, val x: Int, val y: Int) {
+    val body = Ent(id, "node", -1, x, y).also { it.hp = Data.T.getValue("node").hp }
+    var owner = -1
+        set(v) {
+            field = v
+            body.o = v
+        }
+
+    var cap = 0
+    var by = -1
+
+    /** Shot to rubble: it makes no energy until it has been repaired all the way. */
+    var wreck
+        get() = body.dead
+        set(v) {
+            body.dead = v
+        }
+
+    companion object {
+        /** The ids of stations begin here, far beyond any that units get to. */
+        const val FIRST_ID = 1_000_000
+    }
+}
 
 /** Final numbers for a unit after its upgrades. */
 class Stats(
@@ -85,7 +125,7 @@ class Stats(
  * A unit or structure. x, y is the tile it counts as standing on; while it moves, fx, fy to nx, ny
  * and [pr] say how far along it is.
  */
-class Ent(val id: Int, val t: String, val o: Int, var x: Int, var y: Int) {
+class Ent(val id: Int, val t: String, var o: Int, var x: Int, var y: Int) {
     var fx = x
     var fy = y
     var nx = -1
@@ -178,13 +218,17 @@ class UnitOrder(
     val first: UnitOrder? = null,
 )
 
-/** One player's orders for a turn. */
+/** One player's orders for a turn. [pads]: the tiles to lay new pads on, x and y. */
 class Orders(
     val ups: List<Pair<Int, String>> = emptyList(),
     val builds: List<Triple<String, Int, Int>> = emptyList(),
     val units: Map<Int, UnitOrder> = emptyMap(),
     val quit: Boolean = false,
+    val pads: List<Pair<Int, Int>> = emptyList(),
 )
+
+/** Where a base or station can have one more pad: whose it would be, and what it costs. */
+class Growth(val zone: Pair<String, Int>, val cost: Int)
 
 class State(val cfg: Cfg, var rng: Int) {
     var turn = 1
@@ -197,4 +241,6 @@ class State(val cfg: Cfg, var rng: Int) {
     var projs = ArrayList<Proj>()
     var strikes = ArrayList<Strike>()
     var fires = ArrayList<Fire>()
+    /** The pads that were bought, by tile, and which base or station each belongs to. */
+    val pads = LinkedHashMap<Int, Pair<String, Int>>()
 }

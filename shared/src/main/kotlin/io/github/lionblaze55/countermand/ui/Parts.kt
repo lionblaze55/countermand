@@ -601,7 +601,8 @@ fun MapPicture(
             drawRect(Color(0xFF10161D), Offset(x - s, y - s), Size(s * 2, s * 2))
             drawRect(
                 over?.owners?.getOrNull(i)?.let {
-                    if (it < 0) Color(0xFFC9D4DE) else ink(Data.COLORS[it])
+                    if (it == -2) Color(0xFF3A434D)
+                    else if (it < 0) Color(0xFFC9D4DE) else ink(Data.COLORS[it])
                 } ?: Look.Energy,
                 Offset(x - s * 0.6f, y - s * 0.6f),
                 Size(s * 1.2f, s * 1.2f),

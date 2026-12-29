@@ -1,8 +1,9 @@
 /*
- * What the game tells the screens. They ask the game to do things but never read its own state; they see
- * these finished pictures of it, made once a frame: [Hud] is a battle as it stands this frame, with everything a button or a list
- * needs worked out already; [NetHud] is a room, [EditHud] the map editor. Nothing here does anything.
- * [Options] is the other way round: what the player chose under Settings.
+ * What the game tells the screens. They ask the game to do things but never read its own state;
+ * they see these finished pictures of it, made once a frame: [Hud] is a battle as it stands this
+ * frame, with everything a button or a list needs worked out already; [NetHud] is a room,
+ * [EditHud] the map editor. Nothing here does anything. [Options] is the other way round: what the
+ * player chose under Settings.
  */
 package io.github.lionblaze55.countermand.core.game
 
@@ -91,9 +92,13 @@ data class Hud(
      */
     val setup: NetHud? = null,
     val handTo: String = "",
-    /** The selected unit can fire at a tile, and whether that tile is being picked or has been. */
+    /**
+     * The selected unit can be told to fire at a place, whether that is being picked or has been,
+     * and whether it can be any tile or only a power station.
+     */
     val canFire: Boolean = false,
     val fireOn: Boolean = false,
+    val lobs: Boolean = false,
     /** How many vehicles have nothing to do. */
     val idle: Int = 0,
     /**
@@ -127,8 +132,9 @@ data class Hud(
     val mapId: String = "",
     val dots: List<Int> = emptyList(),
     /**
-     * More for the overview map: whose each power station is (a colour, or -1), the tiles this side
-     * can see (null: all of them), and the corners of what the screen shows, x and y in turn.
+     * More for the overview map: whose each power station is (a colour, -1 for nobody's, -2 for one
+     * that is rubble), the tiles this side can see (null: all of them), and the corners of what the
+     * screen shows, x and y in turn.
      */
     val owners: List<Int> = emptyList(),
     val seen: java.util.BitSet? = null,

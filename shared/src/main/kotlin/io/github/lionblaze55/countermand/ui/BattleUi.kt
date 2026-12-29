@@ -571,7 +571,7 @@ internal fun BattleScreen(
                                     ) {
                                         if (s.canFire)
                                             TextBtn(
-                                                "Fire at tile",
+                                                if (s.lobs) "Fire at tile" else "Destroy station",
                                                 on = s.fireOn,
                                                 size = 14f,
                                                 minHeight = 44.dp,

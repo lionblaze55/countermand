@@ -300,6 +300,10 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
             sprite(V.of(X, 1.75f, Z), 1.0f + sin(t * 3) * 0.06f, st.team, 0.55f)
             beam(V.of(X, 1.8f, Z), V.of(X, 8f, Z), 0.1f, st.team, 0.35f)
         }
+        "pad" -> {
+            v.y = 0f
+            P("pad", B)
+        }
         "laser" -> {
             v.y = 0f
             P("pad", B)
@@ -597,7 +601,10 @@ private fun Renderer.walker(kind: String, id: Int, v: View, st: St, dt: Float) {
     }
 }
 
-/** A power station: pylons, a glowing core, and rings that turn faster once someone owns it. */
+/**
+ * A power station: pylons, a glowing core, and rings that turn faster once someone owns it. One
+ * that was shot to pieces leans in its own rubble, dark and smoking, until it is whole again.
+ */
 internal fun Renderer.node(n: Node, st: St) {
     val X = wx(Hex.planeX(n.x, n.y))
     val Z = wx(Hex.planeY(n.y))
@@ -607,6 +614,23 @@ internal fun Renderer.node(n: Node, st: St) {
     st.ghost = false
     fun m(y: Float, r: Float, sc: Float = 1f, p: Float = 0f) =
         M.spin(X, y * 1.25f, Z, p, r, sc * 1.25f)
+    if (n.wreck) {
+        st.fx = floatArrayOf(0f, 99f, 0f, 0f)
+        part("node_base", M.spin(X, -0.62f, Z, 0.34f, n.x + n.y * 0.7f, 1.2f), st)
+        for (i in 0 until 7) {
+            val a = i * 0.9f + n.x
+            val r = 0.7f + (i * 37 % 10) * 0.055f
+            part(
+                "chunk",
+                M.spin(X + sin(a) * r, 0.06f, Z + cos(a) * r, i * 1.3f, a, 1.5f + i % 3 * 0.5f),
+                st,
+            )
+        }
+        if (rnd() < 0.08f)
+            puff(X, 0.5f, Z, rand(-0.1f, 0.2f), 0.7f, 0f, 2.4f, 0.45f, Rgb.of(0.16f, 0.16f, 0.17f))
+        if (n.cap > 0 && n.by >= 0) arc(X, Z, 1.4f, n.cap.toFloat() / Data.CAPTURE_TICKS, col(n.by))
+        return
+    }
     val sp = if (n.owner < 0) 0.25f else 1f
     part("node_base", m(0f, 0f), st)
     part("node_core", m(1.1f, t), st)

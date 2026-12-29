@@ -3,6 +3,7 @@ package io.github.lionblaze55.countermand.core.game
 import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.ai.BotMemory
 import io.github.lionblaze55.countermand.core.data.Data
+import io.github.lionblaze55.countermand.core.data.GameMap
 import io.github.lionblaze55.countermand.core.data.MapText
 import io.github.lionblaze55.countermand.core.gfx.Gl
 import io.github.lionblaze55.countermand.core.gfx.Renderer
@@ -416,7 +417,7 @@ class GameScreen(
                 null,
                 false,
                 c.players,
-                c.rules.copy(guard = true),
+                c.rules.today(),
             )
         again = n
         begin(n)
@@ -544,6 +545,7 @@ class GameScreen(
         if (!room) me = here.first() // not always the first base: players choose theirs
         memory = sim.s.players.map { BotMemory() }
         view.load(sim)
+        land = sim.map
         portraits.clear()
         plan = Plan()
         undo.clear()
@@ -705,7 +707,7 @@ class GameScreen(
 
     /** One more picture for the lists of what to build, until they are all there. */
     private fun nextPortrait(color: Int) {
-        (Data.STRUCTURES + Data.VEHICLES + "hq")
+        (Data.STRUCTURES + Data.VEHICLES + "hq" + PAD)
             .firstOrNull { !portraits.containsKey(it) }
             ?.let { portraits[it] = view.portrait(it, color, PORTRAIT_W, PORTRAIT_H) }
     }
@@ -713,6 +715,22 @@ class GameScreen(
     internal fun see(x: Int, y: Int): Boolean {
         val v = sim.vis[team] ?: return true
         return x >= 0 && y >= 0 && x < sim.w && y < sim.h && v[y * sim.w + x].toInt() != 0
+    }
+
+    /**
+     * What the landscape on screen was built from: when a pad was laid, that place is built again.
+     */
+    private var land: GameMap? = null
+
+    private fun keepLand() {
+        val m = sim.map
+        if (land === m) return
+        val more = land?.id == m.id && land?.t?.contentEquals(m.t) == false
+        land = m
+        if (more) {
+            view.land(m)
+            view.fog(if (attract) null else sim.vis[team], 0f, true)
+        }
     }
 
     /** Moves the match on by [dt] seconds and draws. */
@@ -884,6 +902,7 @@ class GameScreen(
         heat +=
             ((if (running) 1f else 0f) - heat) *
                 (1 - kotlin.math.exp(-dt * (if (running) 3f else 1.2f)))
+        keepLand()
         val planning = !running && sim.s.over == null && !waiting()
         val alpha = if (running) acc * Data.TPS else 1f
         if (attract) view.rig.ty += dt * 0.045f
@@ -998,6 +1017,14 @@ class GameScreen(
                         true,
                     )
             "capture" -> if (q.o in here) tell(who(q.o) + "Power station captured", 2.5f)
+            "wreck" ->
+                if (q.o in here)
+                    warn(
+                        who(q.o) + "Power station destroyed: a vehicle beside it repairs it",
+                        q.x,
+                        q.y,
+                    )
+            "mended" -> if (q.o in here) tell(who(q.o) + "Power station repaired", 2.5f)
             "dmg" ->
                 sim.byId[q.id]?.let { e ->
                     if (e.t == "hq" && e.o in here && !hqWarned) {

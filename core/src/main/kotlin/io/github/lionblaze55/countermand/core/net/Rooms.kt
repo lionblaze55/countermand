@@ -26,10 +26,10 @@ object Net {
      * battle out differently. Devices on different numbers cannot share a battle, so a room turns
      * the other kind away.
      */
-    const val RULES = 4
+    const val RULES = 5
     /**
      * The oldest rules whose battles still play out the same: what came after them only added
-     * orders that such a battle does not have.
+     * orders that such a battle does not have, or can be left switched off (see [Rules.guard]).
      */
     const val SAME_SINCE = 2
     /** Public relays. Every one that answers is used at once, so one being down does not matter. */

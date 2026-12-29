@@ -829,6 +829,24 @@ internal fun RulesTab(rules: Rules, change: ((Rules) -> Unit)?) {
             )
         }
     }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
+        Over("New pads can be bought") {
+            Choice(
+                listOf(true to "On", false to "Off"),
+                rules.grow,
+                height = 42.dp,
+                set = on { rules.copy(grow = it) },
+            )
+        }
+        Over("Stations can be destroyed") {
+            Choice(
+                listOf(true to "On", false to "Off"),
+                rules.raze,
+                height = 42.dp,
+                set = on { rules.copy(raze = it) },
+            )
+        }
+    }
     if (change != null && rules != Rules())
         Row { QuietBtn("Back to the standard game") { change(Rules()) } }
 }

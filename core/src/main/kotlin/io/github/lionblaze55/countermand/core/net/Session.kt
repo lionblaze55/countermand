@@ -572,7 +572,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     private fun toLobby() {
         phase = "lobby"
         map = map.removePrefix("old_")
-        rules = rules.copy(guard = true)
+        rules = rules.today()
         over = false
         mended = -1
         epoch = 0

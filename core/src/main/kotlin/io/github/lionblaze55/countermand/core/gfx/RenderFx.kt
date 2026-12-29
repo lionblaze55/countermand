@@ -577,6 +577,21 @@ fun Renderer.events(
                 views.remove(q.id)
                 born.add(q.id)
             }
+            "wreck" ->
+                if (see(q.tx, q.ty)) {
+                    val X = wx(q.x)
+                    val Z = wx(q.y)
+                    boom(X, 0.9f, Z, 2.6f)
+                    wreck(X, 0.8f, Z, col(q.o), 16, 1.4f)
+                    sfx("boom3", X, Z)
+                    sfx("collapse", X, Z)
+                }
+            "mended",
+            "pad" ->
+                if (see(q.tx, q.ty)) {
+                    rings.add(Ring(wx(q.x), 0.2f, wx(q.y), 0.4f, 2.2f, 0.5f, 0.5f, col(q.o)))
+                    sfx("ready", wx(q.x), wx(q.y))
+                }
             "ready" ->
                 if (v != null && e != null && v.vis) {
                     rings.add(Ring(v.x, 0.2f, v.z, 0.3f, 2f, 0.45f, 0.45f, col(e.o)))
@@ -840,7 +855,15 @@ private val BAR_TOP =
         "laser" to 2f,
         "rocket" to 2f,
         "incend" to 2f,
+        "node" to 3f,
     )
+
+/** Where something that never moves stands, for drawing over it. */
+private fun at(x: Int, y: Int) =
+    View().also {
+        it.x = wx(Hex.planeX(x, y))
+        it.z = wx(Hex.planeY(y))
+    }
 
 /**
  * Health and shield bars, and a chevron for each upgrade. [sel] are the selected units, which
@@ -855,9 +878,11 @@ fun Renderer.healthBars(
     mark: Set<Int> = emptySet(),
 ) {
     val k = rig.dist / 30
-    for (e in sim.s.ents) {
-        val v = views[e.id] ?: continue
-        if (!v.vis || v.alpha < 0.5f || v.arr > 0) continue
+    val stations = sim.s.nodes.map { it.body }.filter { it.hp < sim.stats(it).hp || it.id in sel }
+    for (e in sim.s.ents + stations) {
+        val v =
+            if (e.t == "node") at(e.x, e.y)
+            else views[e.id]?.takeIf { it.vis && it.alpha >= 0.5f && it.arr <= 0 } ?: continue
         val t = Data.T.getValue(e.t)
         val s = sim.stats(e)
         val hurt = e.hp < s.hp - 0.5 || (e.hid && e.o >= 0) || e.sh < s.shield - 0.5

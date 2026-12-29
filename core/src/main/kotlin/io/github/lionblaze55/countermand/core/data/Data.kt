@@ -122,6 +122,25 @@ class GameMap(
      */
     val sides: List<Side> = emptyList(),
 ) {
+    /** The same map with more pads on it, each belonging to the base or station it comes with. */
+    fun withPads(more: Map<Int, Pair<String, Int>>) =
+        GameMap(
+            id,
+            name,
+            theme,
+            w,
+            h,
+            t.copyOf().also { for (k in more.keys) it[k] = Tile.PAD },
+            starts,
+            nodes,
+            zone + more,
+            tele,
+            biome,
+            old,
+            units,
+            sides,
+        )
+
     /** The kind of land tile [k] looks like. */
     fun land(k: Int): String =
         biome?.getOrNull(k)?.takeIf { it > 0 }?.let { MapText.LANDS.getOrNull(it - 1) } ?: theme
@@ -164,6 +183,16 @@ object Data {
     val STRUCTURES: List<String> = root["STRUCTURES"]!!.jsonArray.map { it.jsonPrimitive.content }
     val VEHICLE_NEEDS: Map<String, String> =
         root["VEHICLE_NEEDS"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
+    /** How many turns it takes to repair a power station that is rubble. */
+    val STATION_REPAIR = num("STATION_REPAIR")
+    /**
+     * What each further pad of a base or station costs, and so how many there can be; how far from
+     * it they can be; and how far they have to stay from every other base and station, so that
+     * nobody can build right up to one that is not theirs.
+     */
+    val PAD_COSTS: List<Int> = root["PAD_COSTS"]!!.jsonArray.map { it.jsonPrimitive.int }
+    val PAD_REACH = num("PAD_REACH").toInt()
+    val PAD_AWAY = num("PAD_AWAY").toInt()
     val ORBITAL =
         root["ORBITAL"]!!.jsonObject.let {
             Orbital(it.i("cost"), it.i("range"), it.i("radius"), it.d("dmg"), it.d("at"))

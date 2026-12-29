@@ -8,6 +8,7 @@
 package io.github.lionblaze55.countermand.core.gfx
 
 import io.github.lionblaze55.countermand.core.data.Data
+import io.github.lionblaze55.countermand.core.data.GameMap
 import io.github.lionblaze55.countermand.core.sim.Hex
 import io.github.lionblaze55.countermand.core.sim.Sim
 import java.nio.FloatBuffer
@@ -453,8 +454,15 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
     /** Builds the landscape for a battle and forgets everything about the last one. */
     fun load(sim: Sim) {
         recast(sim)
+        land(sim.map)
+        rig.td = 30f
+        rig.dist = 30f
+    }
+
+    /** Builds the landscape, or only what is different from the one that is there. */
+    fun land(m: GameMap) {
         val old = if (blocks.isEmpty()) null else terrain
-        terrain = Terrain(sim.map, quality)
+        terrain = Terrain(m, quality)
         dustC = Rgb.hex(terrain.th.c).times(0.8f)
         val layout = listOf(0 to 3, 1 to 3, 2 to 3)
         // only what looks different is built again: nothing for another battle on the same map, a
@@ -477,7 +485,6 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
                 )
         }
         waterMesh?.delete()
-        val m = sim.map
         val x0 = -Terrain.MARGIN * S
         val x1 = (m.w + Terrain.MARGIN) * S
         val z0 = -Terrain.MARGIN * S
@@ -503,8 +510,6 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
                 terrain.fogPixels,
                 fogTex,
             )
-        rig.td = 30f
-        rig.dist = 30f
         val rnd = Random(7)
         stars =
             if (terrain.th.hard)

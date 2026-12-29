@@ -72,7 +72,7 @@ class GoldenTest {
                         )
                     }
                 },
-                Rules(guard = false),
+                Rules(guard = false, grow = false, raze = false),
             )
         val sim = Sim.create(cfg)
         g["turns"]!!.jsonArray.forEachIndexed { i, turn ->

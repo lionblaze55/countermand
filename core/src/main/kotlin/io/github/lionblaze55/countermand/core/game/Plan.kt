@@ -25,12 +25,13 @@ internal class Draft(
 
 /**
  * Everything planned for the coming turn: orders by unit, structures to place (which, and on which
- * tile) and upgrades to buy (for which unit, and which one).
+ * tile), upgrades to buy (for which unit, and which one) and tiles to lay new pads on.
  */
 internal class Plan(
     val units: HashMap<Int, Draft> = HashMap(),
     val builds: ArrayList<Triple<String, Int, Int>> = ArrayList(),
     val ups: ArrayList<Pair<Int, String>> = ArrayList(),
+    val pads: ArrayList<Pair<Int, Int>> = ArrayList(),
 ) {
     fun copy() =
         Plan(
@@ -48,6 +49,7 @@ internal class Plan(
             ),
             ArrayList(builds),
             ArrayList(ups),
+            ArrayList(pads),
         )
 }
 
@@ -65,6 +67,9 @@ private fun GameScreen.spent(): Int =
         plan.ups.sumOf { (id, u) -> sim.byId[id]?.let { Data.up(it.t, u)?.cost } ?: 0 } +
         plan.units.entries.sumOf { (id, d) ->
             if (d.strike != null) sim.byId[id]?.let { sim.orbitalCost(it) } ?: 0 else 0
+        } +
+        plan.pads.withIndex().sumOf { (i, p) ->
+            sim.grow(me, p.first, p.second, plan.pads.take(i))?.cost ?: 0
         }
 
 internal fun GameScreen.energy() = sim.s.players[me].energy - spent()
@@ -78,6 +83,12 @@ internal fun GameScreen.freePads() =
         .sorted()
         .map { intArrayOf(it % sim.w, it / sim.w) }
         .filter { sim.canPlace(me, "laser", it[0], it[1], takenPads()) }
+
+/** What a new pad is called in the list of what to build, and where it can go at what price. */
+internal const val PAD = "pad"
+internal const val NO_ROOM = "No room beside your pads, or every place has its three new ones"
+
+internal fun GameScreen.growth() = sim.growth(me, plan.pads)
 
 internal fun GameScreen.change(f: () -> Unit) {
     if (toldBad) told = ""
@@ -190,6 +201,7 @@ fun GameScreen.planAs(o: Orders) {
             ),
             ArrayList(o.builds),
             ArrayList(o.ups),
+            ArrayList(o.pads),
         )
 }
 
@@ -210,6 +222,7 @@ internal fun GameScreen.orders() =
                     if (d.make != null) first(id) ?: UnitOrder() else null,
                 )
             },
+        pads = plan.pads.toList(),
     )
 
 internal fun GameScreen.pathOf(e: Ent): List<IntArray> =
