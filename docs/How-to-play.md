@@ -56,7 +56,7 @@ tap the planned structure to take it back.
 | Repair Station | 300 | Repairs what is within two tiles. |
 | Laser Cannon | 250 | Steady defence against ground and air. |
 | Rocket Battery | 300 | One volley of three rockets per turn, with splash. |
-| Incendiary Launcher | 400 | Sets units and the ground on fire. |
+| Incendiary Launcher | 400 | Its shells burst into flames: enemies and the ground within a tile burn. |
 | Missile Silo | 500 | One heavy missile every other turn, across the map. |
 
 **New Pad**, in the same list, buys one more place to build, beside a base or station you hold. The first one there costs
@@ -103,7 +103,7 @@ When something can't be done, tap it anyway: a line on the screen says why.
 
 Some units have an ability for one turn at a time, a few of them only after an upgrade: the Walker Tank's
 Overshield, the Hover Tank's Turbo, the artillery's Barrage, the Giant Mech's Shockwave, the Plasmoid's
-Overcharge and the Striker's Caution. Select the unit and tap **Special**; tap it again to take it back.
+Surge and the Striker's Caution. Select the unit and tap **Special**; tap it again to take it back.
 
 A Drone's special is the orbital strike. Tap **Special**, then a tile inside the blue outline, up to five tiles
 from the drone. It costs 500 (400 with the Uplink upgrade), lands late in the turn on everything within two tiles, friends included, and

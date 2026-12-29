@@ -1318,13 +1318,22 @@ class Sim(val s: State) {
         q.hot = if (heat > 1) 1 else 0
     }
 
+    /** A side's own fires do not burn its buildings, which cannot get out of the way. */
+    private fun fireproof(e: Ent, by: Int) = type(e).cls == "s" && teamOf(e) == s.players[by].team
+
     /** Fires on the ground: anything standing in one catches fire. Flyers are safe. */
     private fun burning() {
         if (s.fires.isEmpty()) return
         for (f in s.fires) {
             f.t--
             if (f.t % 10 == 0)
-                for (e in s.ents) if (!e.dead && e.x == f.x && e.y == f.y && !high(e))
+                for (e in s.ents) if (
+                    !e.dead &&
+                        e.x == f.x &&
+                        e.y == f.y &&
+                        !high(e) &&
+                        !(modern && fireproof(e, f.o))
+                )
                     ignite(e, f.o, f.h)
         }
         s.fires = ArrayList(s.fires.filter { it.t > 0 })
@@ -1341,7 +1350,8 @@ class Sim(val s: State) {
     }
 
     /**
-     * A laser with the Interceptor upgrade shoots down rockets nearby. Silo missiles are too tough.
+     * A laser with the Point Defence upgrade shoots down rockets nearby. Silo missiles are too
+     * tough.
      */
     private fun intercept(e: Ent) {
         if (e.pd > 0) {

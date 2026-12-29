@@ -30,7 +30,6 @@ class Level(
 class BotMemory {
     var seen = 0.0
     var push = false
-    var wait = 0
     /** Sits tight: holds its own half, builds, and attacks late with everything. */
     var calm = false
 }
@@ -192,7 +191,7 @@ class Bot(private val rnd: Random = Random.Default) {
             val c = sim.orbitalCost(e)
             if (cash >= c && sim.specialReady(e)) {
                 var best: Ent? = null
-                var bv = if (diff == "easy") 700.0 else 380.0
+                var bv = c * (if (diff == "easy") 2.3 else 1.3)
                 for (f in foes) if (d(e, f) <= Data.ORBITAL.range) {
                     var v = 0.0
                     for (q in s.ents) {
@@ -542,13 +541,19 @@ class Bot(private val rnd: Random = Random.Default) {
         val total = units.size
         var arm = if (mine.any { type(it).arm }) 1 else 0
         // first decide what kind of factory it is going to be
-        factories.forEachIndexed { i, f ->
+        for (f in factories) {
             if (s.turn > 4 && "hangar" !in f.up && "arm" !in f.up)
                 upgrade(
                     f,
                     listOf(
-                        if (i % 2 != 0) "hangar"
-                        else if (rnd.nextDouble() < 0.7) "arm" else "hangar"
+                        if (
+                            // only one of the big vehicles at a time, so one fabricator will do
+                            factories.none { "arm" in it.up } &&
+                                ups.none { it.second == "arm" } &&
+                                rnd.nextDouble() < 0.6
+                        )
+                            "arm"
+                        else "hangar"
                     ),
                 )
         }
@@ -557,7 +562,7 @@ class Bot(private val rnd: Random = Random.Default) {
             val pending = ups.filter { it.first == f.id }.map { it.second }
             val weight =
                 linkedMapOf(
-                    "tank" to (if (s.turn < 8) 3.0 else 1.6),
+                    "tank" to (if (s.turn < 8) 3.0 else 1.6) + flyers * 1.5,
                     "hover" to 2.0,
                     "spider" to
                         (if (units.count { it.t == "spider" } < 1 + total / 4.0) 2.4 else 0.3),
@@ -578,17 +583,6 @@ class Bot(private val rnd: Random = Random.Default) {
                         cash - cost(it) >= (if (s.turn < 5) 0.0 else keep)
                 }
             if (can.isEmpty()) continue
-            // an A.R.M. unit is worth waiting a turn or two for
-            if (
-                diff != "easy" &&
-                    arm == 0 &&
-                    "arm" in f.up &&
-                    cash < 400 &&
-                    cash > 200 &&
-                    ++mem.wait < 3
-            )
-                continue
-            mem.wait = 0
             var r = rnd.nextDouble() * can.sumOf { weight.getValue(it) }
             var kind = can[0]
             for (q in can) {
