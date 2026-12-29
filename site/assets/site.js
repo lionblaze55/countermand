@@ -29,15 +29,28 @@
   }
 })();
 
-// The silent battle at the top plays by itself, but only while it is on screen, and not for anyone who
-// has asked for less motion or to save data: they get the still picture, with buttons to play it.
+// The silent battle behind the top of the front page. The page comes first: until everything else has
+// loaded there is only its first picture. It plays while it is on screen and the tab is in front, can be
+// paused, and does not start by itself, or load, for anyone who asked for less motion or to save data.
 (function () {
+  var v = document.querySelector(".hero-film video"), b = document.querySelector(".hero-pause");
+  if (!v || !window.IntersectionObserver) return;
   var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
-  document.querySelectorAll("video[data-loop]").forEach(function (v) {
-    if (calm || !window.IntersectionObserver) { v.controls = true; return; }
-    new IntersectionObserver(function (seen) {
-      if (seen[seen.length - 1].isIntersecting) v.play().catch(function () { v.controls = true; });
-      else v.pause();
-    }, { threshold: 0.2 }).observe(v);
-  });
+  var wanted = !calm, seen = true;
+  function update() {
+    b.textContent = wanted ? "Pause" : "Play";
+    b.setAttribute("aria-label", b.textContent + " the background video");
+    if (!wanted || !seen || document.hidden) { v.pause(); return; }
+    if (!v.src) v.src = window.matchMedia("(max-width: 700px)").matches ? v.dataset.small : v.dataset.wide;
+    // a phone saving its battery refuses to start it: then the button does
+    v.play().catch(function (e) { if (e.name === "NotAllowedError") { wanted = false; update(); } });
+  }
+  function start() {
+    b.hidden = false;
+    b.addEventListener("click", function () { wanted = !wanted; update(); });
+    v.addEventListener("playing", function () { v.classList.add("on"); });
+    document.addEventListener("visibilitychange", update);
+    new IntersectionObserver(function (l) { seen = l[l.length - 1].isIntersecting; update(); }).observe(v);
+  }
+  if (document.readyState === "complete") start(); else window.addEventListener("load", start);
 })();

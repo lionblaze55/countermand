@@ -1,5 +1,9 @@
 <section class="hero">
-  <div class="wrap hero-grid">
+  <div class="hero-film" aria-hidden="true">
+    <picture><source media="(max-width: 700px)" srcset="assets/video/battle-small.webp"><img src="assets/video/battle.webp" alt="" width="1280" height="720" fetchpriority="high"></picture>
+    <video data-wide="assets/video/battle.mp4" data-small="assets/video/battle-small.mp4" muted loop playsinline preload="none" tabindex="-1"></video>
+  </div>
+  <div class="wrap">
     <div class="hero-copy">
       <h1>Countermand</h1>
       <p class="lede">A strategy game for Android and Linux. Every side gives its orders at the same time, then the turn plays out
@@ -15,8 +19,8 @@
         <li><span>Price</span>Free and open source</li>
       </ul>
     </div>
-    <div class="hero-shot"><video data-loop muted loop playsinline preload="none" poster="assets/video/battle.webp" width="960" height="540" aria-label="Battles from the game: artillery shells turrets on the ice, hover tanks burn a walker, a giant mech smashes a factory, strikers attack over a space station, and missiles land among tanks."><source src="assets/video/battle.mp4" type="video/mp4"></video></div>
   </div>
+  <button class="hero-pause" type="button" hidden>Pause</button>
 </section>
 
 <section id="trailer" class="wrap section">

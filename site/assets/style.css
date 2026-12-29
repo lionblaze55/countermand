@@ -34,7 +34,7 @@ h1, h2, h3, .brand, .btn { font-weight: 700; letter-spacing: .005em; }
 }
 
 /* header and footer */
-.top { position: sticky; top: 0; z-index: 5; background: rgba(10, 16, 22, .82); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top { position: sticky; top: 0; z-index: 5; background: rgba(10, 16, 22, .96); border-bottom: 1px solid var(--line); }
 .top-row { display: flex; align-items: center; justify-content: space-between; height: 62px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 19px; letter-spacing: .08em; }
 .brand img { border-radius: 7px; box-shadow: 0 0 18px rgba(47, 155, 255, .35); }
@@ -63,14 +63,30 @@ h1, h2, h3, .brand, .btn { font-weight: 700; letter-spacing: .005em; }
 .btn small { white-space: nowrap; font-size: 13px; font-weight: 500; opacity: .75; margin-left: 8px; }
 .btn.ghost { background: rgba(255, 255, 255, .04); }
 
-/* landing page: the title beside a picture of the game as it looks on a phone held sideways */
-.hero { padding: 72px 0 64px; border-bottom: 1px solid var(--line); }
-.hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 44px; align-items: center; }
+/* landing page: the text over a silent battle, darkened most where the words are. The bar at the top lies over it too */
+.hero { position: relative; overflow: hidden; margin-top: -63px; padding: 150px 0 84px; border-bottom: 1px solid var(--line); isolation: isolate; }
+.hero-film, .hero-film img, .hero-film video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-film { z-index: -1; background: var(--bg); }
+.hero-film img, .hero-film video { object-fit: cover; }
+.hero-film video { opacity: 0; transition: opacity .4s; }
+.hero-film video.on { opacity: 1; }
+.hero-film::after { content: ""; position: absolute; inset: 0; background:
+  linear-gradient(rgba(10, 16, 22, .5), transparent 22%, transparent 70%, rgba(10, 16, 22, .75)),
+  linear-gradient(90deg, rgba(10, 16, 22, .9), rgba(10, 16, 22, .84) 42%, rgba(10, 16, 22, .42) 78%); }
 .hero h1 { font-size: clamp(40px, 6.2vw, 72px); line-height: .98; margin: 0 0 18px; letter-spacing: -.015em; color: #fff; }
-.hero-shot video { display: block; width: 100%; height: auto; border-radius: var(--r); border: 1px solid var(--line); }
+.hero-copy { max-width: 560px; }
+.hero .btn:not(.primary) { background: #1b2631; }
+.hero .btn:not(.primary):hover { background: #2a3a4a; }
+.hero .facts span { color: #b9c8d7; }
+.hero-pause { position: absolute; right: 18px; bottom: 16px; min-width: 76px; min-height: 44px; font: 500 14px Saira, sans-serif; color: var(--text);
+  background: rgba(10, 16, 22, .7); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
+.hero-pause[hidden] { display: none; }
 .facts { list-style: none; padding: 0; margin: 18px 0 0; display: flex; gap: 18px; flex-wrap: wrap; font-size: 14.5px; }
 .facts span { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); margin-right: 5px; }
-@media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr; gap: 30px; } .hero { padding: 44px 0 44px; } }
+@media (max-width: 700px) {
+  .hero { padding: 112px 0 84px; }
+  .hero-film::after { background: linear-gradient(rgba(10, 16, 22, .74), rgba(10, 16, 22, .86) 30%, rgba(10, 16, 22, .84)); }
+}
 .lede { font-size: 18px; color: #c9d8ea; max-width: 31em; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 12px; }
 @media (max-width: 460px) { .cta .btn { flex: 1 1 100%; text-align: center; } section h2 { font-size: 24px; } }

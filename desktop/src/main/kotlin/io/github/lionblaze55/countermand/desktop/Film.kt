@@ -461,20 +461,27 @@ private class Studio(val w: Int, val h: Int, val draft: Boolean) {
                 "-ar 48000 -c:a aac -b:a 160k -movflags +faststart ${SITE.path}/trailer.mp4"
         )
         println("trailer: ${total / rate} s, ${File(SITE, "trailer.mp4").length() / 1024} KB")
-        // the silent loop at the top of the page: the shots without words, small
+        // the silent loop behind the top of the page: the shots without words, for wide screens and
+        // for phones, each with its first picture to show until it plays. It is seen darkened, so
+        // it can be packed tightly
         val loop = SHOTS.filter { it.caption == "" && !it.card && it.hand == null }
         list.writeText(loop.joinToString("\n") { "file '${it.name}.mp4'" })
-        run(
-            "ffmpeg -y -loglevel error -f concat -safe 0 -i ${list.path} -an -vf scale=960:-2 " +
-                "-c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p -movflags +faststart ${SITE.path}/battle.mp4"
-        )
-        // what shows before they play
-        val still = "-frames:v 1 -c:v libwebp -quality 82"
-        run("ffmpeg -y -loglevel error -i ${SITE.path}/battle.mp4 $still ${SITE.path}/battle.webp")
-        run(
-            "ffmpeg -y -loglevel error -ss 1.75 -i ${DIR.path}/mech.mp4 -vf scale=1600:-2 $still ${SITE.path}/trailer.webp"
-        )
+        for ((name, wide, crf) in
+            listOf(Triple("battle", 1280, 31), Triple("battle-small", 854, 32))) {
+            run(
+                "ffmpeg -y -loglevel error -f concat -safe 0 -i ${list.path} -an -vf scale=$wide:-2 " +
+                    "-c:v libx264 -preset veryfast -crf $crf -pix_fmt yuv420p -movflags +faststart ${SITE.path}/$name.mp4"
+            )
+            still("-i ${SITE.path}/$name.mp4", 60, name)
+        }
+        still("-ss 1.75 -i ${DIR.path}/mech.mp4 -vf scale=1600:-2", 82, "trailer")
     }
+
+    /** One picture for the page. */
+    private fun still(from: String, quality: Int, name: String) =
+        run(
+            "ffmpeg -y -loglevel error $from -frames:v 1 -c:v libwebp -quality $quality ${SITE.path}/$name.webp"
+        )
 
     private fun run(command: String) {
         val p = ProcessBuilder(command.split(" ")).inheritIO().start()
