@@ -1135,248 +1135,249 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
 
     private fun take(f: String, m: JsonObject) {
         val k = (m["k"] as? JsonPrimitive)?.content ?: return
-        if (host)
-            when (k) {
-                "hello" -> {
-                    // a device whose rules are another version's would work the battle out
-                    // differently, and the two would drift apart: it is told so instead of being
-                    // let in
-                    if (((m["v"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 1) != Net.RULES) {
-                        room.send(
-                            f,
-                            buildJsonObject {
-                                put("k", "full")
-                                put("v", Net.RULES)
-                                put(
-                                    "x",
-                                    "That battle is on another version of the game. Update both devices and try again.",
-                                )
-                            },
-                        )
-                        return
-                    }
-                    // someone looking for a battle they were in, where this is another one: not a
-                    // new player for this room
-                    val b = (m["b"] as? JsonPrimitive)?.content?.toLongOrNull()
-                    if (b != null && b != cfg?.seed) {
-                        room.send(
-                            f,
-                            buildJsonObject {
-                                put("k", "full")
-                                put("x", "They are in another battle right now.")
-                            },
-                        )
-                        return
-                    }
-                    val known = slots.firstOrNull { it.id == f }
-                    // someone who was in this battle is back: send them everything, and the bot
-                    // steps aside
-                    if (phase != "lobby") {
-                        val seat = ids.indexOf(f)
-                        if (seat < 0 || phase != "play") {
-                            room.send(
-                                f,
-                                buildJsonObject {
-                                    put("k", "full")
-                                    put("x", "That battle has already started.")
-                                },
-                            )
-                            return
-                        }
-                        // they have played further than this device has: theirs is the battle to go
-                        // on with
-                        if (((m["t"] as? JsonPrimitive)?.int ?: 0) > history.size) {
-                            room.send(f, buildJsonObject { put("k", "more") })
-                            return
-                        }
-                        welcome(f, seat)
-                        return
-                    }
-                    val s =
-                        known
-                            ?: slots.firstOrNull { it.kind == "open" }
-                            ?: run {
-                                room.send(
-                                    f,
-                                    buildJsonObject {
-                                        put("k", "full")
-                                        put("x", "That room is full.")
-                                    },
-                                )
-                                return
-                            }
-                    s.kind = "human"
-                    s.id = f
-                    s.name =
-                        (m["n"] as? JsonPrimitive)?.content?.take(16)?.ifBlank { null } ?: "Player"
-                    changed()
+        if (host) fromGuest(f, k, m) else fromHost(k, m)
+    }
+
+    // --- what the host does with a guest's message ---
+
+    private fun fromGuest(f: String, k: String, m: JsonObject) {
+        when (k) {
+            "hello" -> hello(f, m)
+            "orders" -> ordersFrom(f, m)
+            "done" -> {
+                val t = m["t"]!!.jsonPrimitive.int
+                val h = m["h"]!!.jsonPrimitive.long
+                if (current(m)) {
+                    claims[f] = t to h
+                    compare(f, t, h)
                 }
-                "orders" -> {
-                    val seat = ids.indexOf(f)
-                    val t = m["t"]!!.jsonPrimitive.int
-                    if (
-                        seat < 0 ||
-                            !current(m) ||
-                            phase != "play" ||
-                            t != turn() + (if (busy) 1 else 0)
-                    )
-                        return
-                    got[seat] = t to Wire.orders(m["o"]!!.jsonObject)
-                    tellLocked()
-                    check()
-                }
-                "done" -> {
-                    val t = m["t"]!!.jsonPrimitive.int
-                    val h = m["h"]!!.jsonPrimitive.long
-                    if (current(m)) {
-                        claims[f] = t to h
-                        compare(f, t, h)
-                    }
-                }
-                "ready" -> {
-                    if (phase != "lobby") return
-                    slots
-                        .firstOrNull { it.id == f }
-                        ?.let {
-                            it.ready = m["r"]!!.jsonPrimitive.int != 0
-                            changed()
-                        }
-                }
-                "unlock" ->
-                    if (m["t"]!!.jsonPrimitive.int == turn() && !busy) {
-                        got.remove(ids.indexOf(f))
-                        tellLocked()
-                    }
-                "color" -> color(slots.indexOfFirst { it.id == f }, f)
-                "move" -> move(slots.indexOfFirst { it.id == f }, m["b"]!!.jsonPrimitive.int, f)
-                "talk" -> {
-                    val seat = ids.indexOf(f)
-                    val c = m["c"]!!.jsonPrimitive.content
-                    if (seat >= 0 && c in TALK) pass(c, seat, m["d"]!!.jsonObject, f)
-                }
-                "leave" ->
-                    left(f, if ((m["x"] as? JsonPrimitive)?.content == "end") "end" else "pause")
-                "mine" -> {
-                    val seat = ids.indexOf(f)
-                    val t = m["turns"]!!.jsonArray.map { it.jsonObject }
-                    if (seat < 0 || phase != "play" || busy || t.size <= history.size) return
-                    t.forEach(Wire::bundle)
-                    adopt(t)
-                    room.send(null, resumeMsg())
-                    welcome(f, seat)
-                }
-                "keep" -> {
-                    asked.remove(ids.indexOf(f))
-                    check()
-                }
-                "playon" -> if (ids.indexOf(f) >= 0) playOn()
             }
-        else
-            when (k) {
-                "lobby" -> {
-                    if (phase == "play" && over) {
-                        toLobby()
-                        onAgain()
+            "ready" -> {
+                if (phase != "lobby") return
+                slots
+                    .firstOrNull { it.id == f }
+                    ?.let {
+                        it.ready = m["r"]!!.jsonPrimitive.int != 0
+                        changed()
                     }
-                    if (phase != "lobby") return
-                    hostId = (m["h"] as? JsonPrimitive)?.content ?: ""
-                    useMap(m)
-                    rules = Wire.rules(m["rules"]!!.jsonObject)
-                    slots.clear()
-                    for (e in m["slots"]!!.jsonArray.take(6)) {
-                        val s = e.jsonObject
-                        slots.add(
-                            Slot(
-                                s["k"]!!.jsonPrimitive.content,
-                                s["id"]!!.jsonPrimitive.content,
-                                s["n"]!!.jsonPrimitive.content.take(16),
-                                s["t"]!!.jsonPrimitive.int,
-                                s["l"]!!.jsonPrimitive.content,
-                                (s["r"] as? JsonPrimitive)?.int == 1,
-                                ((s["c"] as? JsonPrimitive)?.int ?: 0).coerceIn(
-                                    0,
-                                    Data.COLORS.size - 1,
-                                ),
-                            )
-                        )
-                    }
-                    teamSet = runCatching { teamsNow() }.getOrDefault("")
-                    greeted = slots.any { it.id == myId }
-                } // a lobby without this player in it is not an answer to their hello: keep asking
-                "full" -> {
-                    note = (m["x"] as? JsonPrimitive)?.content ?: "That room is full."
-                    mismatch = m["v"] != null
-                    phase = "closed"
+            }
+            "unlock" ->
+                if (m["t"]!!.jsonPrimitive.int == turn() && !busy) {
+                    got.remove(ids.indexOf(f))
+                    tellLocked()
                 }
-                "resume" -> {
-                    if (phase == "closed") return
-                    val c = seated(m)
-                    greeted = true
-                    note = ""
-                    redo = m["redo"] != null
-                    epoch = (m["e"] as? JsonPrimitive)?.int ?: 0
-                    onResume(c, me, m["turns"]!!.jsonArray.map { it.jsonObject })
-                    redo = false
+            "color" -> color(slots.indexOfFirst { it.id == f }, f)
+            "move" -> move(slots.indexOfFirst { it.id == f }, m["b"]!!.jsonPrimitive.int, f)
+            "talk" -> {
+                val seat = ids.indexOf(f)
+                val c = m["c"]!!.jsonPrimitive.content
+                if (seat >= 0 && c in TALK) pass(c, seat, m["d"]!!.jsonObject, f)
+            }
+            "leave" -> left(f, if ((m["x"] as? JsonPrimitive)?.content == "end") "end" else "pause")
+            "mine" -> theirs(f, m)
+            "keep" -> {
+                asked.remove(ids.indexOf(f))
+                check()
+            }
+            "playon" -> if (ids.indexOf(f) >= 0) playOn()
+        }
+    }
+
+    /** A device asks to come in: a new player, or one who was in this battle. */
+    private fun hello(f: String, m: JsonObject) {
+        // a device whose rules are another version's would work the battle out
+        // differently, and the two would drift apart: it is told so instead of being
+        // let in
+        if (((m["v"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 1) != Net.RULES) {
+            refuse(
+                f,
+                "That battle is on another version of the game. Update both devices and try again.",
+                Net.RULES,
+            )
+            return
+        }
+        // someone looking for a battle they were in, where this is another one: not a
+        // new player for this room
+        val b = (m["b"] as? JsonPrimitive)?.content?.toLongOrNull()
+        if (b != null && b != cfg?.seed) {
+            refuse(f, "They are in another battle right now.")
+            return
+        }
+        val known = slots.firstOrNull { it.id == f }
+        // someone who was in this battle is back: send them everything, and the bot
+        // steps aside
+        if (phase != "lobby") {
+            val seat = ids.indexOf(f)
+            if (seat < 0 || phase != "play") {
+                refuse(f, "That battle has already started.")
+                return
+            }
+            // they have played further than this device has: theirs is the battle to go
+            // on with
+            if (((m["t"] as? JsonPrimitive)?.int ?: 0) > history.size) {
+                room.send(f, buildJsonObject { put("k", "more") })
+                return
+            }
+            welcome(f, seat)
+            return
+        }
+        val s =
+            known
+                ?: slots.firstOrNull { it.kind == "open" }
+                ?: run {
+                    refuse(f, "That room is full.")
+                    return
+                }
+        s.kind = "human"
+        s.id = f
+        s.name = (m["n"] as? JsonPrimitive)?.content?.take(16)?.ifBlank { null } ?: "Player"
+        changed()
+    }
+
+    /** A guest has locked in their turn. */
+    private fun ordersFrom(f: String, m: JsonObject) {
+        val seat = ids.indexOf(f)
+        val t = m["t"]!!.jsonPrimitive.int
+        if (seat < 0 || !current(m) || phase != "play" || t != turn() + (if (busy) 1 else 0)) return
+        got[seat] = t to Wire.orders(m["o"]!!.jsonObject)
+        tellLocked()
+        check()
+    }
+
+    /** A guest has played further than this device has: their battle is the one to go on with. */
+    private fun theirs(f: String, m: JsonObject) {
+        val seat = ids.indexOf(f)
+        val t = m["turns"]!!.jsonArray.map { it.jsonObject }
+        if (seat < 0 || phase != "play" || busy || t.size <= history.size) return
+        t.forEach(Wire::bundle)
+        adopt(t)
+        room.send(null, resumeMsg())
+        welcome(f, seat)
+    }
+
+    /** Tells a device why it cannot come in. */
+    private fun refuse(f: String, why: String, version: Int? = null) =
+        room.send(
+            f,
+            buildJsonObject {
+                put("k", "full")
+                version?.let { put("v", it) }
+                put("x", why)
+            },
+        )
+
+    // --- what a guest does with the host's message ---
+
+    private fun fromHost(k: String, m: JsonObject) {
+        when (k) {
+            "lobby" -> lobby(m)
+            "full" -> {
+                note = (m["x"] as? JsonPrimitive)?.content ?: "That room is full."
+                mismatch = m["v"] != null
+                phase = "closed"
+            }
+            "resume" -> resume(m)
+            "start" -> {
+                val c = seated(m)
+                over = false
+                onStart(c, me)
+            }
+            "turn" -> turnFrom(m)
+            "more" ->
+                back?.let { b ->
                     room.send(
                         null,
                         buildJsonObject {
-                            put("k", "done")
-                            put("t", turn())
-                            put("e", epoch)
-                            put("h", hash())
+                            put("k", "mine")
+                            put("turns", JsonArray(b.turns))
                         },
                     )
                 }
-                "start" -> {
-                    val c = seated(m)
-                    over = false
-                    onStart(c, me)
-                }
-                "turn" -> {
-                    if (phase != "play") return
-                    val t = m["t"]!!.jsonPrimitive.int
-                    if (t < turn())
-                        return // a turn this device already has, from before it rejoined
-                    if (t != turn()) {
-                        note = "This device is out of step with the host."
-                        return
-                    }
-                    onTurn(Wire.bundle(m["b"]!!.jsonObject))
-                }
-                "more" ->
-                    back?.let { b ->
-                        room.send(
-                            null,
-                            buildJsonObject {
-                                put("k", "mine")
-                                put("turns", JsonArray(b.turns))
-                            },
+            "left" -> {
+                val x = m["x"]!!.jsonPrimitive.content
+                if (x != "out" && alive(me))
+                    notice =
+                        Notice(
+                            x,
+                            m["by"]!!.jsonPrimitive.content.take(16),
+                            m["s"]!!.jsonPrimitive.int,
                         )
-                    }
-                "left" -> {
-                    val x = m["x"]!!.jsonPrimitive.content
-                    if (x != "out" && alive(me))
-                        notice =
-                            Notice(
-                                x,
-                                m["by"]!!.jsonPrimitive.content.take(16),
-                                m["s"]!!.jsonPrimitive.int,
-                            )
-                    if (m["h"] != null) phase = "closed"
-                }
-                "absent" -> absent = m["p"]!!.jsonArray.map { it.jsonPrimitive.int }
-                "talk" -> {
-                    val c = m["c"]!!.jsonPrimitive.content
-                    val seat = m["s"]!!.jsonPrimitive.int
-                    if (c == "chat" || (c in TALK && ally(seat)))
-                        onTalk(seat, c, m["d"]!!.jsonObject)
-                }
-                "locked" -> lockedSeats = m["p"]!!.jsonArray.map { it.jsonPrimitive.int }.toSet()
-                "note" -> note = (m["x"] as? JsonPrimitive)?.content?.take(120) ?: ""
+                if (m["h"] != null) phase = "closed"
             }
+            "absent" -> absent = m["p"]!!.jsonArray.map { it.jsonPrimitive.int }
+            "talk" -> {
+                val c = m["c"]!!.jsonPrimitive.content
+                val seat = m["s"]!!.jsonPrimitive.int
+                if (c == "chat" || (c in TALK && ally(seat))) onTalk(seat, c, m["d"]!!.jsonObject)
+            }
+            "locked" -> lockedSeats = m["p"]!!.jsonArray.map { it.jsonPrimitive.int }.toSet()
+            "note" -> note = (m["x"] as? JsonPrimitive)?.content?.take(120) ?: ""
+        }
     }
 
-    /** A map the host made comes along as text; everything else is known by its id. */
+    /** The lobby as the host has it now. */
+    private fun lobby(m: JsonObject) {
+        if (phase == "play" && over) {
+            toLobby()
+            onAgain()
+        }
+        if (phase != "lobby") return
+        hostId = (m["h"] as? JsonPrimitive)?.content ?: ""
+        useMap(m)
+        rules = Wire.rules(m["rules"]!!.jsonObject)
+        slots.clear()
+        for (e in m["slots"]!!.jsonArray.take(6)) {
+            val s = e.jsonObject
+            slots.add(
+                Slot(
+                    s["k"]!!.jsonPrimitive.content,
+                    s["id"]!!.jsonPrimitive.content,
+                    s["n"]!!.jsonPrimitive.content.take(16),
+                    s["t"]!!.jsonPrimitive.int,
+                    s["l"]!!.jsonPrimitive.content,
+                    (s["r"] as? JsonPrimitive)?.int == 1,
+                    ((s["c"] as? JsonPrimitive)?.int ?: 0).coerceIn(0, Data.COLORS.size - 1),
+                )
+            )
+        }
+        teamSet = runCatching { teamsNow() }.getOrDefault("")
+        // a lobby without this player in it is not an answer to their hello: keep asking
+        greeted = slots.any { it.id == myId }
+    }
+
+    /** A battle that is already going on, from its first turn to now. */
+    private fun resume(m: JsonObject) {
+        if (phase == "closed") return
+        val c = seated(m)
+        greeted = true
+        note = ""
+        redo = m["redo"] != null
+        epoch = (m["e"] as? JsonPrimitive)?.int ?: 0
+        onResume(c, me, m["turns"]!!.jsonArray.map { it.jsonObject })
+        redo = false
+        room.send(
+            null,
+            buildJsonObject {
+                put("k", "done")
+                put("t", turn())
+                put("e", epoch)
+                put("h", hash())
+            },
+        )
+    }
+
+    /** Everybody's orders are in: this is the turn to play. */
+    private fun turnFrom(m: JsonObject) {
+        if (phase != "play") return
+        val t = m["t"]!!.jsonPrimitive.int
+        if (t < turn()) return // a turn this device already has, from before it rejoined
+        if (t != turn()) {
+            note = "This device is out of step with the host."
+            return
+        }
+        onTurn(Wire.bundle(m["b"]!!.jsonObject))
+    }
+
     /**
      * The host says a battle is on, new or picked up again: who sits where, on which map and by
      * which rules.
@@ -1393,6 +1394,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         return c
     }
 
+    /** A map the host made comes along as text; everything else is known by its id. */
     private fun useMap(m: JsonObject) {
         val text = (m["mt"] as? JsonPrimitive)?.content
         map =
