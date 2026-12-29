@@ -291,8 +291,8 @@ internal fun MenuBtn(
         modifier,
         enabled,
         main,
-        minHeight = 48.dp,
-        pad = PaddingValues(horizontal = 14.dp, vertical = 3.dp),
+        minHeight = LocalTap.current,
+        pad = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
         onClick = onClick,
     ) {
         Column {

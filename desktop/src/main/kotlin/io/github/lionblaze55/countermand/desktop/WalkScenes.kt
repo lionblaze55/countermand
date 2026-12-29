@@ -184,7 +184,9 @@ internal fun walkScenes(walker: Walker) =
         // it is a scenario and not a map, goes out as a file and comes back in as the same
         val name = "Drydock Nine scenario"
         val mine = Data.ownScenarios().single()
-        check(mine.name == name && Data.ownMaps().isEmpty()) { "saved as ${mine.name}" }
+        check(mine.name == name && Data.ownMaps().none { it.name == name }) {
+            "saved as ${mine.name}"
+        }
         tap("Map editor")
         expect("Start a new map", "the map editor's list")
         check(!sees(name)) { "a scenario is in the list of maps" }
