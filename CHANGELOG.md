@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 3.6.1
 
 - **Lava on any map.** The map editor has a Lava tool next to Water, and both work on every landscape, also side by side.
   On a Space map lava fills the pits. The dark ground under Paint that was called Lava is called Ash now.
