@@ -46,8 +46,8 @@ It still belongs to whoever held it. To bring it back:
 ## Building
 
 Structures go on the concrete pads around your headquarters and around stations you hold. Tap **Build**, pick
-a structure, then tap one of the pads marked in yellow. It is built the moment you press Execute. Until then,
-tap the planned structure to take it back.
+a structure, then tap one of the pads marked in yellow. On a phone, hold a structure or a vehicle in its list to see
+what it does. It is built the moment you press Execute. Until then, tap the planned structure to take it back.
 
 | Structure | Cost | What it does |
 |---|---|---|

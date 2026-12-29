@@ -254,7 +254,8 @@ internal fun GameScreen.publish() {
             adding -> "Tap tiles in the order to visit them. Tap Stops again when done"
             placing == PAD ->
                 "Tap a marked tile for the new pad. You can build on it from next turn"
-            placing != null -> "Tap a marked pad for the ${Data.T.getValue(placing!!).name}"
+            placing != null ->
+                Data.T.getValue(placing!!).let { "${it.name}: ${it.desc} Tap a marked pad" }
             firing ->
                 if (e != null && lobber(e) != null)
                     "Tap a tile inside the red outline to fire at, or any power station"

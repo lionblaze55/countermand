@@ -385,7 +385,7 @@ internal fun walk(walker: Walker) =
             "the player is not at base B: ${game.sim.s.cfg.players.map { it.name }}"
         }
         tap("Build")
-        expect("Base", "the build list has no groups")
+        expect("Vehicle Factory", "the build list is empty")
         check(game.hud.menu.map { it.group }.distinct() == listOf("Base", "Support", "Weapons")) {
             "the groups of the build list: ${game.hud.menu.map { it.group }}"
         }

@@ -36,6 +36,10 @@ Units
 - The Plasmoid's special is called Surge, and the laser's upgrade against rockets Point Defence: two things each had
   the names Overcharge and Interceptor.
 
+Screens
+- On a phone, the lists of structures and vehicles show everything at once. Hold one to see what it does; before, one or
+  two fitted and the rest had to be scrolled to.
+
 Looks
 - **Damage shows on everything the same way:** sparks at the first knocks, smoke and a lean at half health, fire and
   failing lights at a quarter. Buildings and heavy machines come down in pieces instead of vanishing, and aircraft fall

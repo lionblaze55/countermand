@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.countermand.core.data.Data
@@ -115,6 +117,10 @@ internal fun BattleScreen(
                 // vehicles with nothing to do are asked for every turn, so that button is down
                 // there too, unless a low screen is full already
                 val below = s.guide == "" && !(s.mini && over && maxHeight < 356.dp)
+                // a phone on its side has no height for a long list: what can be built is shown as
+                // small tiles there, all at once, over most of the width. Not while a mission is
+                // explaining something on the left
+                val low = maxHeight < 440.dp && s.guide == "" && s.menuKind != ""
                 val high = 1 + (if (over) 1 else 0) + (if (below) 1 else 0)
                 val idle: @Composable () -> Unit = {
                     if (s.planning && s.idle > 0)
@@ -193,7 +199,7 @@ internal fun BattleScreen(
                         Arrangement.spacedBy(6.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (!below) idle()
+                            if (!below && !low) idle()
                             if (room != null)
                                 IconBtn(Icons.CHAT, "Say something", size = 46.dp, glyph = 21.dp) {
                                     typed = ""
@@ -328,6 +334,8 @@ internal fun BattleScreen(
                 // on a narrow screen that is too little, and it goes under the buttons on the left
                 // instead
                 val side = s.menuKind != "" || (s.sel != null && !s.boxing)
+                val tiles = low && s.menuKind != "upgrades"
+                val listWidth = if (low) (maxWidth - 130.dp).coerceIn(300.dp, 560.dp) else 300.dp
                 val left = if (side || !roomy) 170.dp else 0.dp
                 val wait =
                     room != null && s.result == "" && (room.looking || room.missing.isNotEmpty())
@@ -335,7 +343,8 @@ internal fun BattleScreen(
                     Modifier.align(Alignment.TopStart)
                         .fillMaxWidth()
                         .then(
-                            if (side && !roomy) Modifier.padding(top = tap + 56.dp, end = 310.dp)
+                            if (side && (low || !roomy))
+                                Modifier.padding(top = tap + 56.dp, end = listWidth + 10.dp)
                             else
                                 Modifier.padding(
                                     top = tap + 10.dp,
@@ -706,8 +715,8 @@ internal fun BattleScreen(
                         }
                     }
                     Column(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(8.dp)) {
-                        if (below) idle()
-                        if (over) saved()
+                        if (below && !low) idle()
+                        if (over && !low) saved()
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TextBtn("Army", minHeight = tap, sound = null) {
                                 host.game { it.selectArmy() }
@@ -725,42 +734,56 @@ internal fun BattleScreen(
                         Column(
                             Modifier.align(Alignment.BottomEnd)
                                 .padding(top = tap + 8.dp, bottom = 58.dp)
-                                .width(300.dp)
+                                .width(listWidth)
                                 .panel()
                                 .padding(10.dp),
                             Arrangement.spacedBy(8.dp),
                         ) {
+                            // what the tile that is held down does
+                            var told by remember(s.menuKind) { mutableStateOf("") }
+                            val drag = "Drag from the factory to set where its vehicles go."
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 8.dp),
-                                Arrangement.SpaceBetween,
+                                Arrangement.spacedBy(14.dp),
                                 Alignment.CenterVertically,
                             ) {
                                 Txt(s.menuTitle, 17f, bold = true)
+                                Box(Modifier.weight(1f)) {
+                                    if (tiles)
+                                        Txt(
+                                            told.ifEmpty {
+                                                "Hold one to see what it does." +
+                                                    if (s.menuKind == "vehicles") " $drag" else ""
+                                            },
+                                            Type.Small,
+                                            if (told == "") Look.Dim else Look.Ink,
+                                            lineHeight = 1.2f,
+                                        )
+                                }
                                 IconBtn(
                                     Icons.X,
                                     "Close",
                                     key = "Esc",
-                                    size = 46.dp,
+                                    size = if (tiles) 40.dp else 46.dp,
                                     glyph = 18.dp,
                                 ) {
                                     host.game { it.closeMenu() }
                                 }
                             }
-                            ScrollList(Modifier.clip(Look.shape), 6.dp) {
-                                if (s.menuKind == "vehicles")
+                            val choose = { id: String -> host.game { g -> g.choose(id) } }
+                            ScrollList(Modifier.clip(Look.shape), if (tiles) 4.dp else 6.dp) {
+                                if (s.menuKind == "vehicles" && !tiles)
                                     Txt(
-                                        "Drag from the factory to set where its vehicles go by themselves.",
+                                        drag,
                                         Type.Small,
                                         Look.Dim,
                                         lineHeight = 1.3f,
                                         modifier = Modifier.padding(horizontal = 8.dp),
                                     )
-                                for ((i, it) in s.menu.withIndex()) {
-                                    if (
-                                        it.group != "" && it.group != s.menu.getOrNull(i - 1)?.group
-                                    )
+                                for ((i, of) in s.menu.groupBy { it.group }.entries.withIndex()) {
+                                    if (of.key != "" && !tiles)
                                         Txt(
-                                            it.group,
+                                            of.key,
                                             Type.Small,
                                             Look.Dim,
                                             bold = true,
@@ -771,8 +794,16 @@ internal fun BattleScreen(
                                                     top = if (i > 0) 6.dp else 0.dp,
                                                 ),
                                         )
-                                    Card(host, it, s.menuKind != "upgrades") { id ->
-                                        host.game { g -> g.choose(id) }
+                                    // each group begins a row of its own
+                                    val across = if (tiles) 4 else if (low) 2 else 1
+                                    for (row in of.value.chunked(across)) Row(
+                                        Modifier.height(IntrinsicSize.Max),
+                                        Arrangement.spacedBy(if (tiles) 4.dp else 6.dp),
+                                    ) {
+                                        for (it in row) if (tiles)
+                                            Tile(host, it, { told = it.note }, choose)
+                                        else Card(host, it, s.menuKind != "upgrades", choose)
+                                        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                             }
@@ -1107,9 +1138,16 @@ private fun Seg(
     }
 }
 
-/** One thing to build or buy: its picture, its name and what it does, and its price. */
+/** The frame of one thing to build or buy, in a row of them. [held]: what holding it down does. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun Card(host: Host, it: Item, picture: Boolean, choose: (String) -> Unit) {
+private fun RowScope.Offer(
+    it: Item,
+    tall: Dp,
+    held: (() -> Unit)?,
+    choose: (String) -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
     val src = remember { MutableInteractionSource() }
     val down by src.collectIsPressedAsState()
     val c = LocalAccent.current
@@ -1118,8 +1156,9 @@ private fun Card(host: Host, it: Item, picture: Boolean, choose: (String) -> Uni
     Row(
         Modifier.scale(if (down) 0.98f else 1f)
             .alpha(if (!it.enabled && !owned) 0.45f else 1f)
-            .fillMaxWidth()
-            .heightIn(min = if (picture) 62.dp else 56.dp)
+            .weight(1f)
+            .fillMaxHeight()
+            .heightIn(min = tall)
             .clip(Look.shape)
             .background(
                 if (on) c.copy(alpha = 0.22f)
@@ -1130,20 +1169,64 @@ private fun Card(host: Host, it: Item, picture: Boolean, choose: (String) -> Uni
                 if (on) c else if (owned) Look.Ok.copy(alpha = 0.45f) else Look.CardLine,
                 Look.shape,
             )
-            .clickable(src, null, !owned) { choose(it.id) }
-            .padding(start = if (picture) 6.dp else 13.dp, top = 6.dp, bottom = 6.dp, end = 12.dp),
-        Arrangement.spacedBy(10.dp),
-        Alignment.CenterVertically,
-    ) {
-        if (picture) Portrait(host, it.id, 60, 50)
-        Column(Modifier.weight(1f)) {
-            Txt(it.name, 15f, bold = true, lineHeight = 1.2f)
-            if (it.note != "") Txt(it.note, 13f, Look.Dim)
-        }
-        if (owned) Txt("✓", 15.5f, Look.Ok, bold = true)
-        else Txt("${it.cost}", 16f, Look.Energy, bold = true)
-    }
+            .combinedClickable(src, null, !owned, onLongClick = held) { choose(it.id) },
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
+
+/** One thing to build or buy: its picture, its name and what it does, and its price. */
+@Composable
+private fun RowScope.Card(host: Host, it: Item, picture: Boolean, choose: (String) -> Unit) =
+    Offer(it, if (picture) 62.dp else 56.dp, null, choose) {
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(
+                    start = if (picture) 6.dp else 13.dp,
+                    top = 6.dp,
+                    bottom = 6.dp,
+                    end = 12.dp,
+                ),
+            Arrangement.spacedBy(10.dp),
+            Alignment.CenterVertically,
+        ) {
+            if (picture) Portrait(host, it.id, 60, 50)
+            Column(Modifier.weight(1f)) {
+                Txt(it.name, 15f, bold = true, lineHeight = 1.2f)
+                if (it.note != "") Txt(it.note, 13f, Look.Dim)
+            }
+            if (it.on && !it.enabled) Txt("✓", 15.5f, Look.Ok, bold = true)
+            else Txt("${it.cost}", 16f, Look.Energy, bold = true)
+        }
+    }
+
+/** The same without what it does, for a screen with little height. */
+@Composable
+private fun RowScope.Tile(host: Host, it: Item, held: () -> Unit, choose: (String) -> Unit) =
+    Offer(it, 46.dp, held, choose) {
+        Row(
+            Modifier.fillMaxWidth().padding(3.dp),
+            Arrangement.spacedBy(6.dp),
+            Alignment.CenterVertically,
+        ) {
+            Box {
+                Portrait(host, it.id, 40, 40)
+                Txt(
+                    "${it.cost}",
+                    12f,
+                    Look.Energy,
+                    bold = true,
+                    lineHeight = 1.1f,
+                    modifier =
+                        Modifier.align(Alignment.BottomCenter)
+                            .width(40.dp)
+                            .background(Look.Sheet.copy(alpha = 0.5f))
+                            .wrapContentWidth(),
+                )
+            }
+            Txt(it.name, 12.5f, bold = true, lineHeight = 1.1f)
+        }
+    }
 
 /** The small picture of a unit type, on its faint tile. Empty until the game has drawn it. */
 @Composable
