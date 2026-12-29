@@ -21,8 +21,7 @@ private val MEND = Data.REPAIR_TURNS * Data.ACTION * Data.TPS
  *   each other.
  *
  * GoldenTest replays recorded matches and compares checksums turn by turn, so a change to the rules
- * shows there at once. Battles saved by older versions are played back from their orders: a new
- * rule has to be one they can leave switched off (see [Rules]).
+ * shows there at once. Any such change raises Net.RULES.
  */
 class Sim(val s: State) {
     /** The map as it is now: with the pads that have been bought. */

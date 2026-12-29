@@ -130,7 +130,7 @@ internal fun LeftPrompt(room: NetHud, keep: () -> Unit, leave: (Boolean) -> Unit
             footer = { TextBtn("Main menu", main = true) { leave(false) } },
         ) {
             Txt(
-                "The other players have another version of the game. Update every device, then continue. The battle stays saved.",
+                "The other players have another version of the game, and everybody needs the same one. A battle can't go on after an update that changes the rules.",
                 Type.Body,
                 Look.Dim,
                 lineHeight = 1.4f,
