@@ -1,11 +1,12 @@
 # Changelog
 
-## Next
+## 3.9.0
 
 - **Mini Reactors can stand at power stations** you hold, not just at your base. They cost 250 now (was 200).
 - **Turrets are sturdier.** They used to lose to vehicles of the same price. The Laser Cannon and the Rocket Battery have 240
   health (was 150) and hit a little harder, and the Incendiary Launcher has 250 and costs 300 (was 400). Artillery and the
   Plasmoid still outrange them.
+- From turn 26 on, buildings take extra damage a little faster than before, so that battles between two walls still end.
 - To play together, every device needs this version. Battles saved with an older one are cleared.
 
 ## 3.8.0
