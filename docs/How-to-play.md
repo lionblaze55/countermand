@@ -85,7 +85,7 @@ you send one somewhere else, until you drag again. **Stop** on the factory's car
 |---|---|---|
 | Walker Tank | 100 | Solid all-rounder. |
 | Repair Droid | 100 | Repairs vehicles and buildings beside it, and rebuilds power stations. Small, weak and unarmed. |
-| Hover Tank | 125 | Fast flamethrower that crosses water and lava. Buildings and vehicles are in its way like in any other's. |
+| Hover Tank | 125 | Fast flamethrower that crosses water and lava. Buildings and enemy vehicles block its way. |
 | Mobile Artillery | 200 | Six legs, long range. Stands still to fire. |
 | Drone | 100 | Fast scout that calls the orbital strike. |
 | Striker | 150 | Fast gunship. Needs a factory with the Hangar upgrade. |

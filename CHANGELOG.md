@@ -3,8 +3,8 @@
 ## 3.7.0
 
 - **Nothing on the ground goes through buildings any more.** Hover tanks used to pass straight through buildings,
-  headquarters and power stations. Now they go round them, and round other vehicles, like everyone else. They still cross
-  water and lava.
+  headquarters and power stations. Now they go round them, and enemy vehicles block their way, as for everyone else. They
+  still cross water and lava.
 - Vehicles that pass close to a headquarters or a power station no longer sink into its walls.
 - To play together, every device needs this version. Battles saved with an older one are cleared, because they would play
   out differently.
