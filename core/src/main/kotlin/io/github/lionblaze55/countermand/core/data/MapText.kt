@@ -16,8 +16,12 @@ import io.github.lionblaze55.countermand.core.sim.Hex
  * Units that are there from the start are listed after the rows, one a line: the letter of their
  * side's base, what they are, and where.
  *
- * A map made for certain teams or with sides for bots says so last, one line a side: its letter,
- * the letter of the first side on its team, and "bot" or "player".
+ * A map made for certain teams or with sides for bots says so after that, one line a side: its
+ * letter, the letter of the first side on its team, "bot" or "player", and what it starts with if
+ * that is not what the rules say.
+ *
+ * A scenario has its story last: see [Plot]. A map with units or teams is a scenario too, one with
+ * nothing in its story yet.
  *
  * Every base and station gets building pads on the open tiles round it. A pad belongs to the base
  * or station it is closest to. Where two are as close, it is the one with the shorter drive (so a
@@ -48,6 +52,7 @@ object MapText {
         old: Boolean = false,
         units: List<String> = emptyList(),
         sides: List<String> = emptyList(),
+        story: List<String>? = null,
     ): GameMap {
         val h = rows.size
         val w = rows.maxOf { it.length }
@@ -106,7 +111,7 @@ object MapText {
         }
         // who the sides are for. With everyone for themselves and nobody left to bots there is
         // nothing to say
-        val own = sides.map { it.split(' ') }.filter { it.size == 3 }.associateBy { it[0] }
+        val own = sides.map { it.split(' ') }.filter { it.size in 3..4 }.associateBy { it[0] }
         fun number(letter: String?) = seated.indexOfFirst { it.first.toString() == letter }
         val teams =
             starts.indices.map { i ->
@@ -118,10 +123,14 @@ object MapText {
                 Side(
                     firsts.indexOf(teams[i]),
                     own[seated.getOrNull(i)?.first?.toString()]?.get(2) == "bot",
+                    own[seated.getOrNull(i)?.first?.toString()]
+                        ?.getOrNull(3)
+                        ?.toIntOrNull()
+                        ?.coerceIn(0, 9999) ?: -1,
                 )
             }
         val said =
-            plan.withIndex().any { (i, s) -> s.team != i || s.bot } &&
+            plan.withIndex().any { (i, s) -> s.team != i || s.bot || s.energy >= 0 } &&
                 plan.map { it.team }.distinct().size > 1
         val taken = (starts + nodes).map { it[1] * w + it[0] }.toSet()
         for (p in starts + nodes) for (n in Hex.around(p[0], p[1])) if (
@@ -180,22 +189,26 @@ object MapText {
                         if (i >= 0 && LANDS[i] != theme && t[k] != Tile.OUT) i + 1 else 0
                     }
                     .takeIf { b -> b.any { it != 0 } }
-        return GameMap(
-            id,
-            name,
-            theme,
-            w,
-            h,
-            t,
-            starts,
-            nodes,
-            zone,
-            tele,
-            biome,
-            old,
-            put.values.toList(),
-            if (said) plan else emptyList(),
-        )
+        val m =
+            GameMap(
+                id,
+                name,
+                theme,
+                w,
+                h,
+                t,
+                starts,
+                nodes,
+                zone,
+                tele,
+                biome,
+                old,
+                put.values.toList(),
+                if (said) plan else emptyList(),
+            )
+        return if (story != null || m.units.isNotEmpty() || said)
+            m.with(plot = Plot.read(story ?: emptyList(), m))
+        else m
     }
 
     /** The largest map there can be, in tiles either way, and the most units it can start with. */
@@ -218,13 +231,28 @@ object MapText {
             (c == "a" && tile == '~')
     }
 
+    /** The same for a tile of a map that has been read. */
+    fun fits(kind: String, tile: Int) =
+        fits(
+            kind,
+            when (tile) {
+                Tile.OPEN,
+                Tile.PAD -> '.'
+                Tile.TREES,
+                Tile.COVER -> 't'
+                Tile.WATER -> '~'
+                else -> ' '
+            },
+        )
+
     /** A map's units the way [parse] reads them. */
     fun units(m: GameMap) = m.units.map { "${'A' + it.side} ${it.kind} ${it.x} ${it.y}" }
 
     /** Who a map's sides are for, the way [parse] reads it. */
     fun sides(m: GameMap) =
         m.sides.mapIndexed { i, s ->
-            "${'A' + i} ${'A' + m.sides.indexOfFirst { it.team == s.team }} ${if (s.bot) "bot" else "player"}"
+            "${'A' + i} ${'A' + m.sides.indexOfFirst { it.team == s.team }} ${if (s.bot) "bot" else "player"}" +
+                if (s.energy >= 0) " ${s.energy}" else ""
         }
 
     /** How far a ground vehicle drives from a tile to every other; 999 where it can't. */
@@ -259,7 +287,15 @@ object MapText {
 
     /** A whole map as one piece of text. */
     fun text(m: GameMap) =
-        write(m.name, m.theme + (if (m.old) OLD else ""), format(m), lands(m), units(m), sides(m))
+        write(
+            m.name,
+            m.theme + (if (m.old) OLD else ""),
+            format(m),
+            lands(m),
+            units(m),
+            sides(m),
+            m.plot?.lines(),
+        )
 
     /** After the theme in a map's text: its pads are given out the old way. */
     private const val OLD = "!"
@@ -325,19 +361,21 @@ object MapText {
         lands: List<String>? = null,
         units: List<String> = emptyList(),
         sides: List<String> = emptyList(),
+        story: List<String>? = null,
     ): String {
         val mixed = lands != null && lands.any { r -> r.any { it in LAND_CHARS } }
         return (listOf("name=${name.replace("\n", " ")}", "theme=$theme") +
                 rows.map { it.replace(' ', '_') } +
-                (if (mixed || units.isNotEmpty() || sides.isNotEmpty())
+                (if (mixed || units.isNotEmpty() || sides.isNotEmpty() || story != null)
                     listOf("lands") + (lands ?: rows.map { ".".repeat(it.length) })
                 else emptyList()) +
                 (if (units.isNotEmpty()) listOf("units") + units else emptyList()) +
-                (if (sides.isNotEmpty()) listOf("sides") + sides else emptyList()))
+                (if (sides.isNotEmpty()) listOf("sides") + sides else emptyList()) +
+                (if (story != null) listOf("story") + story else emptyList()))
             .joinToString("\n")
     }
 
-    private val PARTS = setOf("lands", "units", "sides")
+    private val PARTS = setOf("lands", "units", "sides", "story")
 
     /** Reads what [write] wrote. Null if it is not a map. */
     fun read(id: String, text: String): GameMap? {
@@ -361,6 +399,7 @@ object MapText {
                     lines[1].endsWith(OLD),
                     part("units"),
                     part("sides"),
+                    part("story").takeIf { "story" in body },
                 )
             }
             .getOrNull()

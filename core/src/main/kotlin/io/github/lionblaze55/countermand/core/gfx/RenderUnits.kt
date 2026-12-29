@@ -8,6 +8,7 @@ import io.github.lionblaze55.countermand.core.sim.Ent
 import io.github.lionblaze55.countermand.core.sim.Hex
 import io.github.lionblaze55.countermand.core.sim.Node
 import io.github.lionblaze55.countermand.core.sim.Sim
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -219,10 +220,11 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
     val t = time
     val X = v.x
     val Z = v.z
-    val type = Data.T.getValue(kind)
+    // everything that stands on a pad, and the pad alone, for its picture in the list
+    val building = Data.T[kind]?.cls.let { it == null || it == "s" }
     fun P(k: String, m: FloatArray) = part(k, m, st)
     val B =
-        if (type.cls == "s") M.at(X, 0.1f, Z, 0f, 0f, 0f, if (kind == "hq") 0.62f else 1.2f)
+        if (building) M.at(X, 0.1f, Z, 0f, 0f, 0f, if (kind == "hq") 0.62f else 1.2f)
         else M.at(X, 0f, Z)
     fun L(x: Float, y: Float, z: Float, yaw: Float = 0f, pi: Float = 0f, ro: Float = 0f) =
         M.mul(B, M.at(x, y, z, yaw, pi, ro))
@@ -257,6 +259,35 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
                 val p = M.pt(b, s * 0.52f, -0.16f, -0.24f)
                 val q = floor(p[0], p[1], p[2], 0.44f)
                 glow.quad(q[0], q[1], q[2], q[3], st.team, f, 1f)
+            }
+        }
+        "droid" -> {
+            v.y = 0f
+            val b =
+                M.at(
+                    X,
+                    h(X, Z) + abs(sin(v.t * 11f)) * 0.015f * min(v.spd, 3f),
+                    Z,
+                    v.yaw,
+                    0f,
+                    0f,
+                    1.15f,
+                )
+            P("droid_body", b)
+            // it looks round while it has nothing to do, and at its work when it does
+            val busy = min(1f, v.rec)
+            P(
+                "droid_head",
+                M.mul(
+                    b,
+                    M.at(0f, 0.68f, 0.14f, sin(t * 0.9f + id) * 0.5f * (1 - busy), 0.25f * busy),
+                ),
+            )
+            for (sd in intArrayOf(-1, 1)) {
+                val a =
+                    sin(t * (if (busy > 0.1f) 9f else 1.3f) + sd * 1.4f + id) *
+                        (0.08f + 0.2f * busy)
+                P("droid_arm", M.mul(b, M.at(sd * 0.27f, 0.52f, 0.2f, sd * -0.12f, a - 0.1f)))
             }
         }
         "striker" -> {
@@ -338,6 +369,24 @@ internal fun Renderer.draw(kind: String, id: Int, v: View, st: St, dt: Float, sp
             P("repair_base", L(0f, 0f, 0f, t * 0.15f))
             P("repair_core", L(0f, 1.0f + sin(t * 2) * 0.07f, 0f, t * 1.3f))
             sprite(V.of(X, 1.3f, Z), 1f, Renderer.HEAL, 0.35f + v.rec)
+        }
+        "aegis" -> {
+            v.y = 0f
+            P("pad", B)
+            P("aegis_base", B)
+            P("aegis_core", L(0f, 1.62f + sin(t * 1.7f) * 0.06f, 0f, t * 0.9f))
+            P(
+                "aegis_ring",
+                L(0f, 1.62f, 0f, -t * 0.7f, 0.22f * sin(t * 0.8f), 0.22f * cos(t * 0.8f)),
+            )
+            sprite(V.of(X, 1.95f, Z), 1.1f + sin(t * 2.4f) * 0.1f, Renderer.ORB, 0.4f)
+        }
+        "reactor" -> {
+            v.y = 0f
+            P("pad", B)
+            P("reactor_base", B)
+            P("reactor_core", L(0f, 0.85f, 0f, t * 0.6f))
+            sprite(V.of(X, 1.05f, Z), 0.9f + sin(t * 5f) * 0.07f, Renderer.YELLOW, 0.4f)
         }
         "factory" -> {
             val y = (v.yaw / (PIf / 3)).roundToInt() * PIf / 3
@@ -615,19 +664,7 @@ internal fun Renderer.node(n: Node, st: St) {
     fun m(y: Float, r: Float, sc: Float = 1f, p: Float = 0f) =
         M.spin(X, y * 1.25f, Z, p, r, sc * 1.25f)
     if (n.wreck) {
-        st.fx = floatArrayOf(0f, 99f, 0f, 0f)
-        part("node_base", M.spin(X, -0.62f, Z, 0.34f, n.x + n.y * 0.7f, 1.2f), st)
-        for (i in 0 until 7) {
-            val a = i * 0.9f + n.x
-            val r = 0.7f + (i * 37 % 10) * 0.055f
-            part(
-                "chunk",
-                M.spin(X + sin(a) * r, 0.06f, Z + cos(a) * r, i * 1.3f, a, 1.5f + i % 3 * 0.5f),
-                st,
-            )
-        }
-        if (rnd() < 0.08f)
-            puff(X, 0.5f, Z, rand(-0.1f, 0.2f), 0.7f, 0f, 2.4f, 0.45f, Rgb.of(0.16f, 0.16f, 0.17f))
+        ruin(n, st, X, Z)
         if (n.cap > 0 && n.by >= 0) arc(X, Z, 1.4f, n.cap.toFloat() / Data.CAPTURE_TICKS, col(n.by))
         return
     }
@@ -647,4 +684,69 @@ internal fun Renderer.node(n: Node, st: St) {
     sprite(V.of(X, 1.2f, Z), 1.1f, st.team, if (n.owner < 0) 0.12f else 0.4f)
     if (n.owner >= 0) beam(V.of(X, 1.6f, Z), V.of(X, 6f, Z), 0.09f, st.team, 0.28f)
     if (n.cap > 0 && n.by >= 0) arc(X, Z, 1.4f, n.cap.toFloat() / Data.CAPTURE_TICKS, col(n.by))
+}
+
+/**
+ * A power station that was shot to pieces. The power in it is loose: arcs jump over the rubble and
+ * the core flares up. It is rebuilt in stages that look different from afar: first the frame stands
+ * again, then the coils turn, then the core stutters on. The further along it is, the less is left
+ * lying about and the calmer it gets.
+ */
+private fun Renderer.ruin(n: Node, st: St, X: Float, Z: Float) {
+    val t = time
+    val stage = n.stage
+    val wild = 1f - stage * 0.22f
+    // nearly dark, with sudden flares: two waves that rarely meet, so it does not look regular
+    val flare = max(0f, sin(t * 7.3f + n.x) * sin(t * 2.9f + n.y * 2)).let { it * it }
+    st.fx = floatArrayOf(0f, 99f, if (stage < 2) flare * 0.5f else 0.25f + flare * 0.5f, 0f)
+    if (stage == 0) part("node_base", M.spin(X, -0.62f, Z, 0.34f, n.x + n.y * 0.7f, 1.2f), st)
+    else part("node_base", M.spin(X, if (stage == 1) -0.3f else 0f, Z, 0f, 0f, 1.25f), st)
+    for (i in 0 until 7 - stage * 2) {
+        val a = i * 0.9f + n.x
+        val r = (if (stage == 0) 0.7f else 1.15f) + (i * 37 % 10) * 0.055f
+        part(
+            "chunk",
+            M.spin(X + sin(a) * r, 0.06f, Z + cos(a) * r, i * 1.3f, a, 1.5f + i % 3 * 0.5f),
+            st,
+        )
+    }
+    for (i in 0 until stage - 1) part(
+        "node_ring",
+        M.spin(
+            X,
+            (0.75f + i * 0.4f) * 1.25f + rand(-0.02f, 0.02f),
+            Z,
+            0.16f * sin(t * 1.3f + i),
+            t * (if (i == 0) 0.5f else -0.4f),
+            (1 - i * 0.14f) * 1.25f,
+        ),
+        st,
+    )
+    val top = if (stage == 0) 0.55f else 1.1f
+    if (stage == 3 && flare > 0.04f) part("node_core", M.spin(X, 1.375f, Z, 0f, t, 1.25f), st)
+    sprite(V.of(X, top, Z), 0.8f + flare * 1.3f, Renderer.ORB, 0.12f + flare * 0.55f)
+    // arcs from the core to the ground, and now and then right across
+    if (rnd() < 0.16f * wild) {
+        val a = rand(0f, 6.28f)
+        val r = rand(0.7f, 1.5f)
+        val far = V.of(X + sin(a) * r, 0.1f, Z + cos(a) * r)
+        val near =
+            if (rnd() < 0.3f) V.of(X - sin(a) * r, 0.15f, Z - cos(a) * r) else V.of(X, top, Z)
+        beams.add(Beam(near, far, Renderer.ORB, 0.13f, 0.13f, 0.07f, zap = true))
+        spark(far[0], 0.15f, far[2], 0f, 0f, 0f, 0.16f, 0.4f, Renderer.ORB)
+    }
+    if (rnd() < 0.12f * wild)
+        spark(
+            X + rand(-0.8f, 0.8f),
+            0.2f,
+            Z + rand(-0.8f, 0.8f),
+            rand(-0.3f, 0.3f),
+            rand(0.8f, 1.9f),
+            rand(-0.3f, 0.3f),
+            rand(0.7f, 1.4f),
+            0.13f,
+            Renderer.ORB,
+        )
+    if (rnd() < 0.08f * wild)
+        puff(X, 0.5f, Z, rand(-0.1f, 0.2f), 0.7f, 0f, 2.4f, 0.45f, Rgb.of(0.16f, 0.16f, 0.17f))
 }

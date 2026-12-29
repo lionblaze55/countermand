@@ -1,0 +1,52 @@
+name=The Prototype
+theme=desert
+..t.....#......t...#...
+.......##...N.......##.
+..c..........#........c
+.....#...t........o....
+..o........##....c..o..
+.A....c....##...t.....B
+..o........##....c..o..
+.....#...t........o....
+..c..........#........c
+.......##...N.......##.
+..t.....#......t...#...
+lands
+.......................
+.......................
+.......................
+.......................
+.......................
+.......................
+.......................
+.......................
+.......................
+.......................
+.......................
+units
+A mech 4 5
+A tank 4 4
+A tank 4 6
+A spider 3 5
+A tank 2 4
+B laser 19 4
+B tank 18 7
+sides
+A A player 700
+B B bot 200
+story
+brief=One side has to walk a prototype Giant Mech across the pan and hold the landing field in the east. The other has to see that it never gets there.
+rules={"len":5.0,"start":500,"base":100,"node":100,"orb":1,"plan":0,"siege":1,"guard":1,"grow":1,"raze":1,"now":1}
+goal=protect A 4 5
+goal=area A 17 5 2 2
+goal=destroy B 4 5
+when=turn 1 0
+then=say A The mech is worth more than anything else here. If it falls, it is over.
+then=say B Find the Giant Mech and destroy it. Your headquarters can wait.
+when=enter A 11 5 2
+then=say * The mech escort has passed the ridge.
+then=bring B striker 2 20 5
+when=turn 4 0
+then=say A A second escort is through. Keep the mech behind it.
+then=bring A tank 2 2 3
+then=bring A hover 2 2 7

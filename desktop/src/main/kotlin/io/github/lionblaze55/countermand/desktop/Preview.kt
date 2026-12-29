@@ -16,6 +16,7 @@ import io.github.lionblaze55.countermand.core.data.Tile
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.MapEdit
+import io.github.lionblaze55.countermand.core.game.SceneEdit
 import io.github.lionblaze55.countermand.core.game.addStop
 import io.github.lionblaze55.countermand.core.game.backToEdit
 import io.github.lionblaze55.countermand.core.game.boxSelect
@@ -25,7 +26,6 @@ import io.github.lionblaze55.countermand.core.game.closeEdit
 import io.github.lionblaze55.countermand.core.game.closeMenu
 import io.github.lionblaze55.countermand.core.game.deselect
 import io.github.lionblaze55.countermand.core.game.editBrush
-import io.github.lionblaze55.countermand.core.game.editMap
 import io.github.lionblaze55.countermand.core.game.editMirror
 import io.github.lionblaze55.countermand.core.game.editSide
 import io.github.lionblaze55.countermand.core.game.editUndo
@@ -38,6 +38,7 @@ import io.github.lionblaze55.countermand.core.game.keepPlaying
 import io.github.lionblaze55.countermand.core.game.leaveNet
 import io.github.lionblaze55.countermand.core.game.lookAt
 import io.github.lionblaze55.countermand.core.game.nextIdle
+import io.github.lionblaze55.countermand.core.game.openEdit
 import io.github.lionblaze55.countermand.core.game.pickGroup
 import io.github.lionblaze55.countermand.core.game.pointerCancel
 import io.github.lionblaze55.countermand.core.game.pointerDown
@@ -55,6 +56,7 @@ import io.github.lionblaze55.countermand.core.game.stop
 import io.github.lionblaze55.countermand.core.game.stopReplay
 import io.github.lionblaze55.countermand.core.game.takeBack
 import io.github.lionblaze55.countermand.core.game.takeOver
+import io.github.lionblaze55.countermand.core.game.tryEdit
 import io.github.lionblaze55.countermand.core.game.upgrades
 import io.github.lionblaze55.countermand.core.game.zoom
 import io.github.lionblaze55.countermand.core.gfx.wx
@@ -123,7 +125,7 @@ fun main(args: Array<String>) {
         GameScreen(
             gfx.gl,
             args.firstOrNull()?.takeIf {
-                it !in listOf("walk", "screens", "planning", "scenario", "monkey")
+                it !in listOf("walk", "scenes", "screens", "planning", "scenario", "monkey")
             } ?: "fords",
             "easy",
             2,
@@ -218,6 +220,12 @@ fun main(args: Array<String>) {
         scene.close()
         return ImageIO.read(ByteArrayInputStream(png))
     }
+    // pictures of another size of screen are kept apart
+    val sized =
+        if (System.getenv("SHOT_W") != null) {
+            File("desktop/out/sizes").mkdirs()
+            "sizes/${wDp}x$hDp-"
+        } else ""
     fun shot(name: String, paused: Boolean = false, menu: String? = null) {
         game.hold = paused
         if (menu == "bots" || menu == "here") {
@@ -241,9 +249,34 @@ fun main(args: Array<String>) {
         game.pointerUp(1, x, y)
         frames(1)
     }
-    // only the walk through the screens, which is quick: ./gradlew :desktop:run --args="walk"
+    fun walker() =
+        Walker(
+            w,
+            h,
+            density,
+            host,
+            game,
+            { host.typer?.invoke(it) },
+            { host.sentOut },
+            { name, png ->
+                val file = File("desktop/out/${sized}walk-$name.png")
+                gfx.save(file)
+                val board = ImageIO.read(file)
+                val g = board.createGraphics()
+                g.drawImage(ImageIO.read(ByteArrayInputStream(png)), 0, 0, null)
+                g.dispose()
+                ImageIO.write(board, "png", file)
+            },
+        ) {
+            frames(it)
+        }
+    // only the walks through the screens: ./gradlew :desktop:run --args="walk" (or "scenes")
     if (args.firstOrNull() == "walk") {
-        walk(w, h, density, host, game, { host.typer?.invoke(it) }, { host.sentOut }) { frames(it) }
+        walk(walker())
+        return
+    }
+    if (args.firstOrNull() == "scenes") {
+        walkScenes(walker())
         return
     }
     if (args.firstOrNull() == "monkey") {
@@ -589,18 +622,11 @@ fun main(args: Array<String>) {
      * --args="scenario"
      */
     fun scenario() {
-        val sized =
-            if (System.getenv("SHOT_W") != null) {
-                File("desktop/out/sizes").mkdirs()
-                "sizes/${wDp}x$hDp-"
-            } else ""
-        val e = MapEdit.blank("Last stand", "ice", 21, 15)
-        game.editMap(e)
-        frames(3)
-        game.editUnit("")
-        frames(16)
-        check(!e.paints && game.hud.edit!!.all.map { it.key } == listOf('A', 'B')) {
-            "the sides offered are ${game.hud.edit!!.all}"
+        val e = SceneEdit(MapEdit.blank("Last stand", "ice", 21, 15).map())
+        game.openEdit(e)
+        frames(19)
+        check(!e.paints && game.hud.edit!!.sides.size == 2) {
+            "the sides offered are ${game.hud.edit!!.sides}"
         }
         shot("${sized}60-units", menu = "edit")
         game.editUnit("tank")
@@ -610,7 +636,7 @@ fun main(args: Array<String>) {
         tapTile(6, 9)
         game.editUnit("laser")
         tapTile(10, 6)
-        game.editSide('B')
+        game.editSide(1)
         game.editUnit("mech")
         tapTile(14, 5)
         game.editMirror()
@@ -619,10 +645,10 @@ fun main(args: Array<String>) {
         game.editMirror()
         frames(16)
         check(
-            e.unitCount == 7 &&
-                e.unitAt(14, 5)?.side == 'B' &&
+            e.scene.units.size == 7 &&
+                e.unitAt(14, 5)?.side == 1 &&
                 e.unitAt(6, 4)?.kind == "tank" &&
-                e.opposite(13, 9).let { e.unitAt(it[0], it[1]) }?.side == 'A'
+                e.opposite(13, 9).let { e.unitAt(it[0], it[1]) }?.side == 0
         ) {
             "units placed: ${e.map().units.map { "${it.kind} ${it.side} ${it.x},${it.y}" }}"
         }
@@ -650,19 +676,17 @@ fun main(args: Array<String>) {
         ) {
             "the view did not go back: ${rig.x} ${rig.dist} ${rig.yaw}"
         }
-        // a building can't stand in a wood, and the editor says why
-        game.editBrush('t')
-        tapTile(11, 12)
+        // a building can't stand on a station, and the editor says why
         game.editUnit("silo")
-        tapTile(11, 12)
+        tapTile(10, 7)
         frames(1)
-        check(e.unitCount == 7 && game.hud.edit!!.refused != "" && e.canUndo) {
-            "a silo in the trees: ${game.hud.edit!!.refused}"
+        check(e.scene.units.size == 7 && game.hud.edit!!.refused != "" && e.canUndo) {
+            "a silo on the station: ${game.hud.edit!!.refused}"
         }
         shot("${sized}62-units-refused", menu = "edit")
         game.editUnit("-")
         tapTile(6, 6)
-        check(e.unitCount == 6) { "Remove did not take a unit off" }
+        check(e.scene.units.size == 6) { "Remove did not take a unit off" }
         // it is saved with its units and played with them
         val m = host.maps.save(e)
         Data.register(m)
@@ -687,7 +711,7 @@ fun main(args: Array<String>) {
         // the largest map there can be: painted and zoomed out until all of it shows
         val (_, bw, bh) = MapEdit.SIZES.last()
         val big = MapEdit.blank("Huge", "desert", bw, bh)
-        game.editMap(big)
+        game.openEdit(big)
         frames(3)
         repeat(30) { game.zoom(1.3f) }
         frames(60)
@@ -740,7 +764,8 @@ fun main(args: Array<String>) {
                 "campaign",
                 "multi",
                 "battles",
-                "editor",
+                "maps",
+                "scenes",
                 "settings",
                 "help",
             )) at("menu-$m", menu = m)
@@ -789,7 +814,7 @@ fun main(args: Array<String>) {
         frames(340)
         at("result")
         val e = MapEdit.blank("My map", "desert", 21, 15)
-        game.editMap(e)
+        game.openEdit(e)
         frames(5)
         at("edit", menu = "edit")
         game.closeEdit()
@@ -809,17 +834,9 @@ fun main(args: Array<String>) {
         frames(5)
         at("room-teams", menu = "multi")
         game.leaveNet()
-        val two = MapEdit.from(Data.map("keep"), "Two on two")
-        two.nextTeam('C')
-        two.nextTeam('C')
-        two.nextTeam('D')
-        two.nextTeam('D')
-        two.forBot('D', true)
-        game.editMap(two)
-        frames(5)
-        game.editUnit("")
-        frames(20)
-        at("edit-sides", menu = "edit")
+        game.openEdit(SceneEdit(Data.map("s_causeway")))
+        frames(25)
+        at("edit-scene", menu = "edit")
         game.closeEdit()
         game.attract = true
         game.newMatch("fords", "easy")
@@ -1132,7 +1149,7 @@ fun main(args: Array<String>) {
     // the map editor: paint a wall of cliff with one stroke, see the problem it causes, take it
     // back, save
     val draft = MapEdit.blank("My map", "desert", 21, 15)
-    game.editMap(draft)
+    game.openEdit(draft)
     frames(20)
     shot("15-editor", menu = "edit")
     check(game.hud.edit?.problems?.isEmpty() == true) {
@@ -1195,8 +1212,8 @@ fun main(args: Array<String>) {
     frames(4)
     shot("17c-editor-land", menu = "edit")
     Data.register(host.maps.save(draft))
-    shot("18-editor-list", menu = "editor")
-    game.newMatch("u_edit", "easy")
+    shot("18-editor-list", menu = "maps")
+    game.tryEdit()
     frames(10)
     check(game.hud.edit == null && game.hud.energy > 0) {
         "trying the map out did not start a battle"
@@ -1710,5 +1727,6 @@ fun main(args: Array<String>) {
     frames(200)
     check(game.hud.planLeft == -1 && game.hud.turn == 1) { "without a timer the game should wait" }
     println("losing and the planning timer: ok")
-    walk(w, h, density, host, game, { host.typer?.invoke(it) }, { host.sentOut }) { frames(it) }
+    walk(walker())
+    walkScenes(walker())
 }

@@ -22,7 +22,7 @@ object Backup {
                 put("countermand", 1)
                 put("name", player)
                 put("cleared", cleared)
-                put("maps", JsonArray(Data.ownMaps().map { JsonPrimitive(MapText.text(it)) }))
+                put("maps", JsonArray(Data.own().map { JsonPrimitive(MapText.text(it)) }))
                 put(
                     "files",
                     buildJsonObject {
@@ -57,7 +57,7 @@ object Backup {
         File(dir, "battles").mkdirs()
         for ((n, t) in files) File(dir, n).writeText(t.jsonPrimitive.content)
         // a map that is there already, tile for tile, is not added again
-        val have = Data.ownMaps().map { MapText.text(it) }.toSet()
+        val have = Data.own().map { MapText.text(it) }.toSet()
         val maps =
             (j["maps"] as? JsonArray)
                 ?.map { it.jsonPrimitive.content }

@@ -13,7 +13,6 @@ import io.github.lionblaze55.countermand.core.gfx.events
 import io.github.lionblaze55.countermand.core.gfx.healthBars
 import io.github.lionblaze55.countermand.core.gfx.projectiles
 import io.github.lionblaze55.countermand.core.gfx.units
-import io.github.lionblaze55.countermand.core.gfx.wx
 import io.github.lionblaze55.countermand.core.net.LanScan
 import io.github.lionblaze55.countermand.core.net.Net
 import io.github.lionblaze55.countermand.core.net.Session
@@ -369,13 +368,13 @@ class GameScreen(
 
     internal fun now() = live ?: sim
 
-    // --- the map editor (Editing.kt) ---
-    /** The map being made, while the editor is on screen. */
-    var edit: MapEdit? = null
+    // --- the editors (Editing.kt) ---
+    /** The map or scenario being made, while its editor is on screen. */
+    var edit: Edit? = null
         internal set
 
-    /** The editor's map, kept while it is being tried out in a battle, to go back to. */
-    internal var draft: MapEdit? = null
+    /** The same, kept while it is being tried out in a battle, to go back to. */
+    internal var draft: Edit? = null
     // tiles changed by the stroke in progress, shown as flat colour until the landscape is rebuilt
     internal val painted = HashMap<Int, Rgb>()
     internal var painting = false
@@ -398,6 +397,10 @@ class GameScreen(
         internal set
 
     internal var step = 0
+
+    /** A scenario's briefing is up, or the last thing it said, until the player has read it. */
+    internal var opening = false
+    internal var unread = false
 
     /**
      * The battle on screen once more from the start: the same map, sides and rules. If it began in
@@ -528,6 +531,8 @@ class GameScreen(
         told = ""
         toldFor = 0f
         sim = work(cfg, emptyList())
+        opening = sim.story?.plot?.let { it.brief != "" || it.goals.isNotEmpty() } == true
+        unread = true
         planLeft = cfg.rules.plan.toFloat()
         held.clear()
         handTo = ""
@@ -543,7 +548,16 @@ class GameScreen(
                 cfg.players.indices.filter { cfg.players[it].kind == "human" }.ifEmpty { listOf(0) }
             else listOf(me)
         if (!room) me = here.first() // not always the first base: players choose theirs
-        memory = sim.s.players.map { BotMemory() }
+        // about one bot in three would rather sit tight, the same ones whenever this battle is
+        // opened again. In a scenario they all follow its goals
+        memory =
+            sim.s.players.indices.map { i ->
+                BotMemory().also {
+                    it.calm =
+                        sim.story == null &&
+                            kotlin.random.Random(cfg.seed + 31L * i).nextInt(3) == 0
+                }
+            }
         view.load(sim)
         land = sim.map
         portraits.clear()
@@ -622,6 +636,7 @@ class GameScreen(
             sim.s.over == null &&
             !waiting() &&
             handTo == "" &&
+            !(opening && net == null) &&
             sim.s.players[me].alive &&
             mission?.steps.isNullOrEmpty() &&
             (net == null || (net!!.phase == "play" && net!!.missing().isEmpty()))
@@ -641,6 +656,8 @@ class GameScreen(
         sim.begin(bundle)
         log.add(bundle)
         plan = Plan()
+        opening = false
+        unread = false
         undo.clear()
         allied.clear()
         lastTold = ""
@@ -706,7 +723,7 @@ class GameScreen(
     // --- every frame ---
 
     /** One more picture for the lists of what to build, until they are all there. */
-    private fun nextPortrait(color: Int) {
+    internal fun nextPortrait(color: Int) {
         (Data.STRUCTURES + Data.VEHICLES + "hq" + PAD)
             .firstOrNull { !portraits.containsKey(it) }
             ?.let { portraits[it] = view.portrait(it, color, PORTRAIT_W, PORTRAIT_H) }
@@ -748,80 +765,9 @@ class GameScreen(
         if (live != null && netTurns.isNotEmpty()) stopReplay()
         if (!running && edit == null && netTurns.isNotEmpty() && net?.phase == "play")
             run(netTurns.removeFirst())
-        // the editor: the whole map in view with no fog, and the stroke in progress as flat colour
-        edit?.let { e ->
+        edit?.let {
             heat += (0f - heat) * (1 - kotlin.math.exp(-dt * 1.2f))
-            view.updateCam(dt)
-            view.fog(null, dt)
-            view.grid = 0.55f
-            view.units(sim, 1f, dt, 0, true) { null }
-            for ((k, c) in painted) view.tile(k % e.w, k / e.w, c, 0.8f)
-            if (e.brush == '!') nextPortrait(sideColor())
-            view.effects(dt)
-            view.frame(dt)
-            val col = editColors(e)
-            val m = sim.map
-            val sides =
-                e.sides().mapIndexed { i, s ->
-                    val p =
-                        m.starts.getOrNull(i)?.let {
-                            view.project(wx(Hex.planeX(it[0], it[1])), 2.6f, wx(Hex.planeY(it[1])))
-                        }
-                    EditSide(
-                        s,
-                        "${'A' + i}",
-                        Data.COLORS[col[i]],
-                        e.whoIs(s).bot,
-                        e.teamOf(s),
-                        e.unitsOf(s),
-                        p?.let { Math.round(it[0] / view.vw * 500) / 500f } ?: -1f,
-                        p?.let { Math.round(it[1] / view.vh * 500) / 500f } ?: -1f,
-                    )
-                }
-            hud =
-                Hud(
-                    0,
-                    0,
-                    0,
-                    true,
-                    0f,
-                    5f,
-                    false,
-                    false,
-                    false,
-                    false,
-                    "",
-                    emptyList(),
-                    "",
-                    false,
-                    "",
-                    0,
-                    e.name,
-                    "",
-                    false,
-                    edit =
-                        EditHud(
-                            e.name,
-                            e.theme,
-                            e.w,
-                            e.h,
-                            e.bases(),
-                            e.brush,
-                            e.canUndo,
-                            e.changed,
-                            e.problems(),
-                            e.mirror,
-                            e.canMix,
-                            e.unit,
-                            e.side,
-                            e.unitCount,
-                            e.refused,
-                            sides,
-                            view.offWhole(),
-                        ),
-                    opt = opt,
-                    color = if (e.brush == '!') Data.COLORS[sideColor()] else 0x2f9bff,
-                )
+            editFrame(it, dt)
             return
         }
         // one picture for the build list per frame until they are all there
@@ -853,7 +799,11 @@ class GameScreen(
                 if (sim.s.over != null || done >= sim.ticks)
                     if (live != null) stopReplay()
                     else {
-                        if (sim.s.over == null) sim.end()
+                        if (sim.s.over == null) {
+                            sim.end()
+                            view.events(sim.ev, sim, this::see, this::world)
+                            unread = true
+                        }
                         running = false
                         acc = 0f
                         before.clear()
@@ -921,7 +871,10 @@ class GameScreen(
             else 0.1f // the tile lines: there to plan by, nearly gone while the turn plays
         if (handTo == "") view.units(sim, alpha, dt * pace, team, watching) { before[it] }
         view.projectiles(sim, alpha, this::see)
-        if (planning && !attract && handTo == "") marks()
+        if (!attract && handTo == "") {
+            if (planning) marks()
+            goals()
+        }
         if (!attract)
             ent(selected)?.let { e ->
                 if (mine(e) || sim.shown(team, e)) {
@@ -934,10 +887,12 @@ class GameScreen(
                         if (mine(e)) Renderer.YELLOW else Renderer.RED,
                         1f,
                     )
-                    sim.stats(e).w?.let { w ->
-                        if (planning)
-                            view.reach(e.x, e.y, w.range, w.min, Renderer.RED, 0.75f, 0.08f)
-                    }
+                    val st = sim.stats(e)
+                    val w = st.w
+                    if (planning && w != null)
+                        view.reach(e.x, e.y, w.range, w.min, Renderer.RED, 0.75f, 0.08f)
+                    else if (planning && st.healR > 0) // what it repairs or shields
+                     view.reach(e.x, e.y, st.healR, 0, Renderer.GREEN, 0.75f, 0.08f)
                 }
             }
         // spots marked for this side: rings that run outwards for a few seconds

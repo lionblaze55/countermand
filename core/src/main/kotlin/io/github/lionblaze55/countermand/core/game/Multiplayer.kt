@@ -196,6 +196,7 @@ fun GameScreen.setUp(name: String, people: Boolean) {
                 if (was != null && runCatching { Data.map(was.map) }.isSuccess) {
                     n.setMap(was.map)
                     n.setRules(was.rules)
+                    n.plain = was.plain
                     was.slots.forEachIndexed { i, o ->
                         n.slots.getOrNull(i)?.let {
                             it.kind = o.kind

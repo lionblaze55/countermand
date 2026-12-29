@@ -8,11 +8,14 @@
 // desktop/out/look/<map>-<what>.png)
 //   ./gradlew :desktop:run --args="look slag keep"  (only these maps)
 //   ./gradlew :desktop:run --args="look far keep"   (zoomed out instead of close)
+//   ./gradlew :desktop:run --args="look buildings"  (every building, and a station at each stage of
+// being rebuilt)
 package io.github.lionblaze55.countermand.desktop
 
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.Tile
 import io.github.lionblaze55.countermand.core.game.GameScreen
+import io.github.lionblaze55.countermand.core.game.execute
 import io.github.lionblaze55.countermand.core.gfx.wx
 import io.github.lionblaze55.countermand.core.sim.Hex
 import java.awt.image.BufferedImage
@@ -20,6 +23,10 @@ import java.io.File
 import javax.imageio.ImageIO
 
 fun look(args: List<String>) {
+    if ("buildings" in args) {
+        buildings()
+        return
+    }
     val far = "far" in args
     val maps = args - "far"
     val w = 800
@@ -80,5 +87,69 @@ fun look(args: List<String>) {
             ImageIO.write(sheet, "png", File(dir, "$id-$name${if (far) "-far" else ""}.png"))
             println("$id-$name: ${m.theme} around ${at[0]},${at[1]}")
         }
+    }
+}
+
+private fun buildings() {
+    val gfx = Headless(1000, 560)
+    val dir = File("desktop/out/look").apply { mkdirs() }
+    val game = GameScreen(gfx.gl, "gulch", "easy", 2, seed = 5L)
+    game.view.screenFbo = gfx.target
+    game.resize(1000, 560)
+    game.attract = true
+    val sim = game.sim
+    fun picture(x: Int, y: Int, dist: Float, name: String) {
+        repeat(40) {
+            game.view.rig.let {
+                it.tx = wx(Hex.planeX(x, y))
+                it.tz = wx(Hex.planeY(y))
+                it.td = dist
+                it.ty = 0.2f
+            }
+            game.view.jump()
+            gfx.bindTarget()
+            game.frame(0.016f)
+        }
+        gfx.save(File(dir, "$name.png"))
+        println(name)
+    }
+    val open =
+        Hex.disc(sim.w / 2, sim.h / 2, 7)
+            .filter { (x, y) -> sim.free("tank", x, y) }
+            .sortedBy { it[1] * 100 + it[0] }
+    Data.STRUCTURES.forEachIndexed { i, kind ->
+        val at = open[i * 2]
+        sim.spawn(kind, i % 2, at[0], at[1])
+    }
+    sim.occupancy()
+    sim.refresh()
+    val mid = open[Data.STRUCTURES.size]
+    picture(mid[0], mid[1], 24f, "buildings")
+    for ((k, i) in Data.STRUCTURES.withIndex()) if (i in Data.SINCE)
+        open[k * 2].let { picture(it[0], it[1], 11f, "building-$i") }
+    val n = sim.s.nodes[0]
+    n.owner = 0
+    // a droid at work on a turret, in the middle of a turn
+    val post = open[open.size - 4]
+    val gun = sim.spawn("laser", 0, post[0], post[1])
+    val beside = Hex.around(post[0], post[1]).first { (x, y) -> sim.free("droid", x, y) }
+    sim.spawn("droid", 0, beside[0], beside[1])
+    gun.hp = 40.0
+    sim.occupancy()
+    sim.refresh()
+    game.attract = false
+    game.execute()
+    repeat(70) {
+        game.view.look(post[0], post[1], 9f)
+        game.view.jump()
+        gfx.bindTarget()
+        game.frame(0.016f)
+    }
+    gfx.save(File(dir, "droid.png"))
+    game.attract = true
+    n.wreck = true
+    for (stage in 0..3) {
+        n.body.hp = stage * 75.0 + 1
+        picture(n.x, n.y, 11f, "station-$stage")
     }
 }

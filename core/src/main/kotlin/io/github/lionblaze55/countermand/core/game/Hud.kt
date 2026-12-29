@@ -2,11 +2,12 @@
  * What the game tells the screens. They ask the game to do things but never read its own state;
  * they see these finished pictures of it, made once a frame: [Hud] is a battle as it stands this
  * frame, with everything a button or a list needs worked out already; [NetHud] is a room,
- * [EditHud] the map editor. Nothing here does anything. [Options] is the other way round: what the
+ * [EditHud] the editors. Nothing here does anything. [Options] is the other way round: what the
  * player chose under Settings.
  */
 package io.github.lionblaze55.countermand.core.game
 
+import io.github.lionblaze55.countermand.core.data.GameMap
 import io.github.lionblaze55.countermand.core.net.Session
 import io.github.lionblaze55.countermand.core.sim.*
 import kotlinx.serialization.json.Json
@@ -78,7 +79,7 @@ data class Hud(
     val stops: Int = 0,
     val adding: Boolean = false,
     val groups: List<Int> = emptyList(),
-    /** Set while the map editor is open; everything else is then empty. */
+    /** Set while an editor is open; everything else is then empty. */
     val edit: EditHud? = null,
     /**
      * The multiplayer room, while this device is in one; and the hosts heard on the local network
@@ -145,7 +146,27 @@ data class Hud(
     val coming: Boolean = false,
     /** This player's side is gone, and the others play on. */
     val out: Boolean = false,
+    /** What a scenario asks for and says, or null in an ordinary battle. */
+    val story: StoryHud? = null,
 )
+
+/**
+ * A scenario being played. [goals] are this player's and their team's; [others] what the rest are
+ * after, each with who. [note]: what it says this turn, or "". [brief] is shown before the first
+ * turn, while [opening]. [end]: in an ending that a goal brought about, which one it was.
+ */
+data class StoryHud(
+    val name: String,
+    val brief: String,
+    val goals: List<GoalHud>,
+    val others: List<Pair<String, GoalHud>>,
+    val note: String,
+    val opening: Boolean,
+    val end: String,
+)
+
+/** One goal: what it is, how far along it is ("2 of 5", or ""), and whether it is done. */
+data class GoalHud(val text: String, val at: String, val done: Boolean)
 
 /**
  * What the player has chosen under Settings; kept between runs. [quality]: 0 low, 1 medium, 2 high.
@@ -265,47 +286,50 @@ data class NetHud(
 )
 
 /**
- * One side of a map in the editor: its letter as players will see it, the colour it is shown in
- * here (in a battle every player has their own), whom it is for, how many units it starts with, and
- * where on the screen its base is, as parts of the width and height.
+ * One side in an editor: the colour it is shown in there (in a battle every player has their own),
+ * and where on the screen its base is, as parts of the width and height.
  */
-data class EditSide(
-    val key: Char,
-    val letter: String,
-    val color: Int,
-    val bot: Boolean,
-    val team: Int,
-    val units: Int,
-    val x: Float,
-    val y: Float,
-)
+data class EditSide(val color: Int, val x: Float, val y: Float)
 
-/** The map editor's state, for its buttons. */
+/**
+ * The state of the map editor or the scenario editor, for its buttons: what they have in common,
+ * and then one of [land] and [scene].
+ */
 data class EditHud(
     val name: String,
-    val theme: String,
     val w: Int,
     val h: Int,
-    val bases: Int,
-    val brush: Char,
     val canUndo: Boolean,
     val changed: Boolean,
     val problems: List<String>,
-    val mirror: Boolean = false,
-    /** Whether single tiles can be given another land's look (not on a station). */
-    val canMix: Boolean = true,
-    /**
-     * For placing units: which is picked, whose they are, how many are placed, and why the last one
-     * was not.
-     */
-    val unit: String = "",
-    val side: Char = 'A',
-    val units: Int = 0,
-    val refused: String = "",
-    /** Every side there is. */
-    val all: List<EditSide> = emptyList(),
+    val mirror: Boolean,
+    /** Why the last tap changed nothing, or "". */
+    val refused: String,
+    /** Every side there is, in seating order. */
+    val sides: List<EditSide>,
     /** The view has been moved, zoomed or turned. */
-    val viewMoved: Boolean = false,
+    val viewMoved: Boolean,
+    val land: LandHud?,
+    val scene: SceneHud?,
+)
+
+/** The map editor: what is painted with, and whether the land is a scenario's. */
+data class LandHud(
+    val theme: String,
+    val brush: Char,
+    /** Whether single tiles can be given another land's look (not on a station). */
+    val canMix: Boolean,
+    val forScene: Boolean,
+)
+
+/** The scenario editor: which unit is placed for which side, and the scenario itself. */
+data class SceneHud(
+    val unit: String,
+    val side: Int,
+    val scene: Scene,
+    val map: GameMap,
+    /** A place is being picked on the board. */
+    val picking: Picking?,
 )
 
 /**

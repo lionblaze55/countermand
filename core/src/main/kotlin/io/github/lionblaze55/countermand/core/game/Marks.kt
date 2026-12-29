@@ -5,6 +5,8 @@
 package io.github.lionblaze55.countermand.core.game
 
 import io.github.lionblaze55.countermand.core.data.Data
+import io.github.lionblaze55.countermand.core.data.Kind
+import io.github.lionblaze55.countermand.core.data.Part
 import io.github.lionblaze55.countermand.core.gfx.Renderer
 import io.github.lionblaze55.countermand.core.gfx.Rgb
 import io.github.lionblaze55.countermand.core.gfx.ghost
@@ -102,6 +104,31 @@ internal fun GameScreen.marks() {
             else if (dragStop >= 0) pathOf(from).mapIndexed { i, w -> if (i == dragStop) to else w }
             else if (adding && !old.isNullOrEmpty()) old + to else listOf(to)
         draw(from, way(from, p, t, 0), Renderer.ORB, 0.95f, 0.22f)
+    }
+}
+
+/**
+ * What a scenario is about, marked on the ground: areas to hold, and what has to be destroyed or
+ * protected. Green is ours to look after, red is theirs. An enemy vehicle shows only while it is
+ * seen; buildings stay where they are, so those always do.
+ */
+internal fun GameScreen.goals() {
+    val story = sim.story ?: return
+    for ((i, g) in story.plot.goals.withIndex()) {
+        if (story.done[i] || sim.s.over != null) continue
+        if (g.kind == Kind.AREA)
+            place(g, if (story.team(g) == team) Renderer.YELLOW else Renderer.RED, 0.8f)
+        val e = story.mark(g).takeIf { Part.UNIT in g.kind.parts } ?: continue
+        val ours = sim.teamOf(e) == team
+        if (e.dead || !(ours || type(e).cls == "s" || sim.shown(team, e))) continue
+        view.reticle(
+            wx(px(e)),
+            0.2f,
+            wx(pz(e)),
+            1.5f,
+            if (ours) Renderer.GREEN else Renderer.RED,
+            0.8f,
+        )
     }
 }
 

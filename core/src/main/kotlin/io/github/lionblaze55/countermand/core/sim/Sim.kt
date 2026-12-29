@@ -9,6 +9,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+/** How many steps it takes to repair a structure from nothing. */
+private val MEND = Data.REPAIR_TURNS * Data.ACTION * Data.TPS
+
 /**
  * The battle simulation. Every player's device runs this same code on the same orders and gets the
  * same result, so only orders travel over the network. Rules that keep it that way:
@@ -44,6 +47,10 @@ class Sim(val s: State) {
     /** Per team: 1 for every tile it can see right now. */
     val vis = HashMap<Int, ByteArray>()
 
+    /** What is to be done in this battle, if it is a scenario. */
+    var story: Story? = null
+        private set
+
     init {
         refresh()
     }
@@ -52,7 +59,10 @@ class Sim(val s: State) {
         fun create(cfg: Cfg): Sim {
             val st = State(cfg, (cfg.seed and 0xffffffffL).toInt().let { if (it == 0) 1 else it })
             val m = Data.map(cfg.map)
-            cfg.players.forEach { st.players.add(Player(cfg.rules.start, true, it.team)) }
+            for (p in cfg.players) {
+                val own = m.sides.getOrNull(p.seat)?.energy ?: -1
+                st.players.add(Player(if (own >= 0) own else cfg.rules.start, true, p.team))
+            }
             m.nodes.forEachIndexed { i, it -> st.nodes.add(Node(Node.FIRST_ID + i, it[0], it[1])) }
             val sim = Sim(st)
             cfg.players.forEachIndexed { i, p ->
@@ -74,6 +84,10 @@ class Sim(val s: State) {
                     st.nodes[z.second].owner = pid
             }
             sim.refresh()
+            m.plot?.let {
+                sim.story = Story(sim, it)
+                sim.refresh()
+            }
             return sim
         }
     }
@@ -106,6 +120,7 @@ class Sim(val s: State) {
         for (n in s.nodes) {
             add(n.owner + 2)
             if (n.body.hp != stats(n.body).hp) add(Hex.round(n.body.hp * 100))
+            if (n.wreck) add(-7)
         }
         for (e in s.ents) {
             add(e.id)
@@ -115,6 +130,7 @@ class Sim(val s: State) {
             add(e.up.size)
         }
         for (k in s.pads.keys) add(k)
+        story?.let { for (p in it.progress) add(p) }
         return x.toLong() and 0xffffffffL
     }
 
@@ -138,7 +154,7 @@ class Sim(val s: State) {
     /** The team something belongs to; -1 for a power station nobody holds. */
     fun teamOf(e: Ent) = if (e.o < 0) -1 else s.players[e.o].team
 
-    private fun type(e: Ent) = Data.T.getValue(e.t)
+    private fun type(e: Ent) = (if (modern) null else Data.BEFORE[e.t]) ?: Data.T.getValue(e.t)
 
     private fun high(e: Ent) = type(e).cls == "a" && !type(e).low
 
@@ -187,6 +203,8 @@ class Sim(val s: State) {
                 b.sight,
                 b.heal,
                 b.healR,
+                b.ward,
+                b.make,
                 b.w?.copy(),
                 null,
                 HashSet(),
@@ -201,6 +219,8 @@ class Sim(val s: State) {
             st.sight += v("sight").toInt()
             st.heal += v("heal")
             st.healR += v("healR").toInt()
+            st.ward += v("ward")
+            st.make += v("make").toInt()
             st.speed += v("speed")
             st.w?.let { w ->
                 if (v("dmg") != 0.0) w.dmg *= v("dmg")
@@ -218,18 +238,35 @@ class Sim(val s: State) {
         return st
     }
 
+    /** Whether this is played by the numbers of today: see [Rules.modern]. */
+    private val modern = s.cfg.rules.modern
+
+    /** What can be built, and which upgrades there are for a kind of unit, in this battle. */
+    val structures = Data.STRUCTURES.filter { modern || it !in Data.SINCE }
+    val vehicles = Data.VEHICLES.filter { modern || it !in Data.SINCE }
+
+    fun upgrades(kind: String) =
+        Data.upgrades(kind).filter { !modern || kind to it.id !in Data.GONE }
+
     // --- costs and permissions (the interface asks these too) ---
     fun income(pid: Int): Int {
         val p = s.players[pid]
         if (!p.alive) return 0
-        var v = s.cfg.rules.base + s.cfg.rules.node * s.nodes.count { it.owner == pid && !it.wreck }
-        for (e in s.ents) if (e.o == pid && "react" in e.up) v += if (e.t == "hq") 75 else 50
+        val n = s.nodes.count { it.owner == pid && !it.wreck }
+        // a side that has a lot of them gets less out of each further one
+        val full = if (modern) min(n, Data.NODES_FULL) else n
+        var v = s.cfg.rules.base + s.cfg.rules.node * full + s.cfg.rules.node / 2 * (n - full)
+        for (e in s.ents) if (e.o == pid && !e.dead) {
+            if ("react" in e.up) v += if (e.t == "hq") 75 else 50
+            v += stats(e).make
+        }
         return Hex.round(v * (1 + s.cfg.players[pid].bonus))
     }
 
     fun canUpgrade(e: Ent, id: String, extra: List<String> = emptyList()): Boolean {
         val u = Data.up(e.t, id) ?: return false
         val have = e.up + extra
+        if (u !in upgrades(e.t)) return false
         if (id in have || (u.req != null && u.req !in have)) return false
         return Data.UP.getValue(e.t).none { o -> o.id in have && (o.ex == id || u.ex == o.id) }
     }
@@ -242,11 +279,11 @@ class Sim(val s: State) {
      * station keeps working when it is shot to rubble, but nothing is added until it is repaired.
      */
     fun canPlace(pid: Int, kind: String, x: Int, y: Int, taken: Set<Int>? = null): Boolean {
-        if (!inside(x, y) || Data.T[kind]?.cls != "s" || kind == "hq") return false
+        if (!inside(x, y) || kind !in structures) return false
         val k = key(x, y)
         val z = map.zone[k] ?: return false
         if (gnd[k] != 0 || (taken != null && k in taken)) return false
-        return if (z.first == "node") builds(pid, z.second)
+        return if (z.first == "node") Data.T.getValue(kind).make == 0 && builds(pid, z.second)
         else s.cfg.players[pid].seat == z.second && s.players[pid].alive
     }
 
@@ -338,7 +375,8 @@ class Sim(val s: State) {
         return ""
     }
 
-    fun orbitalCost(e: Ent) = Data.ORBITAL.cost - if ("link" in e.up) 100 else 0
+    fun orbitalCost(e: Ent) =
+        (if (modern) Data.ORBITAL.cost else Data.BEFORE_ORBITAL) - if ("link" in e.up) 100 else 0
 
     fun specialReady(e: Ent, extra: List<String> = emptyList()): Boolean {
         val sp = Data.SPECIALS[e.t] ?: return false
@@ -486,7 +524,7 @@ class Sim(val s: State) {
                 if ((u.special || u.strike != null) && specialReady(e)) startSpecial(e, u.strike, p)
                 if (
                     u.make != null &&
-                        u.make in Data.VEHICLES &&
+                        u.make in vehicles &&
                         whyNot(pid, e, u.make) == "" &&
                         p.energy >= Data.T.getValue(u.make).cost
                 ) {
@@ -603,7 +641,8 @@ class Sim(val s: State) {
         for (k in s.strikes) orbital(k)
         applyHits()
         capture()
-        if (s.cfg.rules.raze) repair()
+        repair()
+        story?.step()
         if (s.tick % 3 == 0) updateVision()
         s.tick++
         return ev
@@ -611,6 +650,7 @@ class Sim(val s: State) {
 
     /** After the last step: income, cooldowns, clean-up. */
     fun end() {
+        ev = ArrayList()
         s.players.forEachIndexed { i, p -> p.energy += income(i) }
         s.strikes = ArrayList()
         for (e in s.ents) {
@@ -621,10 +661,42 @@ class Sim(val s: State) {
             if (e.tgt != 0 && !byId.containsKey(e.tgt)) e.tgt = 0
             if (e.g != null && type(e).speed != 0.0) e.g = null
         }
+        wards()
         s.turn++
         s.tick = 0
         occupancy()
+        story?.end()
         updateVision()
+    }
+
+    /**
+     * Shield generators put a shield on the buildings around them, their own included, on top of
+     * what those have. More than one do no more than the strongest.
+     */
+    private fun wards() {
+        val on = s.ents.filter { !it.dead && it.stun == 0 && stats(it).ward > 0 }
+        if (on.isNotEmpty())
+            for (q in s.ents) if (!q.dead && type(q).cls == "s")
+                q.sh +=
+                    on.filter { teamOf(it) == teamOf(q) && dist(it, q) <= stats(it).healR }
+                        .maxOfOrNull { stats(it).ward } ?: 0.0
+    }
+
+    /** Whether a vehicle of this kind could be put on a tile right now. */
+    fun free(kind: String, x: Int, y: Int): Boolean {
+        val fly = Data.T.getValue(kind).cls == "a"
+        return inside(x, y) && walk(key(x, y), fly) && gnd[key(x, y)] == 0 && air[key(x, y)] == 0
+    }
+
+    /** A vehicle that a scenario brings in. */
+    fun arrive(kind: String, pid: Int, x: Int, y: Int) {
+        ev.add(Ev("arrive", spawn(kind, pid, x, y).id, planeX(x, y), planeY(y), x, y, pid))
+    }
+
+    /** A team is out of the battle: everything it has goes with it. */
+    fun out(team: Int) {
+        s.players.indices.filter { s.players[it].team == team }.forEach(::eliminate)
+        s.ents = ArrayList(s.ents.filter { !it.dead })
     }
 
     // --- movement ---
@@ -1091,10 +1163,10 @@ class Sim(val s: State) {
             ty = tg.y
         }
         val reload =
-            if (wp.cd >= 90) ticks - s.tick
+            if (wp.cd >= 90) ticks * (wp.cd.toInt() / 100 + 1) - s.tick
             else
                 Hex.round(wp.cd * Data.TPS * (if (e.sp != 0 && e.t == "spider") 0.5 else 1.0)) -
-                    1 // 90 and up means once per turn
+                    1 // 90 and up means once per turn, 190 every other turn, and so on
         if (second) e.cd2 = reload else e.cd = reload
         e.rev = 24
         var dmg = wp.dmg
@@ -1235,7 +1307,7 @@ class Sim(val s: State) {
     /** What a shot landing on this tile does to a power station on it. */
     private fun hitStation(x: Int, y: Int, dmg: Double, o: Int, any: Boolean = false) {
         if (!s.cfg.rules.raze) return
-        for (n in s.nodes) if (n.x == x && n.y == y && !n.wreck)
+        for (n in s.nodes) if (n.x == x && n.y == y && !n.body.dead)
             if (any || n.owner < 0 || s.players[n.owner].team != s.players[o].team)
                 hits.add(Hit(n.body, dmg, o, false))
     }
@@ -1420,7 +1492,12 @@ class Sim(val s: State) {
         val team = teamOf(e)
         for (q in s.ents) {
             if (
-                q.dead || teamOf(q) != team || dist(e, q) > st.healR || (q === e && e.t != "repair")
+                q.dead ||
+                    teamOf(q) != team ||
+                    dist(e, q) > st.healR ||
+                    (q === e && e.t != "repair") ||
+                    // structures are repaired by their own rule: see [repair]
+                    (modern && type(q).cls == "s")
             )
                 continue
             val m = stats(q).hp
@@ -1428,7 +1505,7 @@ class Sim(val s: State) {
             val was = q.hp
             q.hp = min(m, q.hp + st.heal / 4 * (if (q === e) 2 else 1))
             s.players[e.o].rep += q.hp - was
-            if (s.tick % 10 < 5) ev.add(Ev("heal", q.id))
+            if (s.tick % 10 < 5) weld(e, q)
         }
     }
 
@@ -1472,8 +1549,10 @@ class Sim(val s: State) {
             }
         }
         for (q in s.ents) if (!q.dead && q.hp <= 0) kill(q, q.last)
-        for (n in s.nodes) if (!n.wreck && n.body.hp <= 0) {
+        for (n in s.nodes) if (!n.body.dead && n.body.hp <= 0) {
+            // rubble with nothing rebuilt on it is nothing to shoot at any more
             n.wreck = true
+            n.body.dead = true
             n.body.hp = 0.0
             ev.add(Ev("wreck", n.body.id, planeX(n.x, n.y), planeY(n.y), n.x, n.y, n.owner))
         }
@@ -1572,29 +1651,60 @@ class Sim(val s: State) {
     }
 
     /**
-     * A damaged station gets better while a vehicle of the side that holds it stands beside it, or
-     * one of their repair stations reaches it, and no enemy vehicle is beside it. One that is
-     * rubble works again once it is whole.
+     * Every structure is repaired at the same pace whatever it is: a quarter of its full health a
+     * turn for each thing of its side that repairs and has it in reach, more if that is upgraded
+     * for it.
      */
     private fun repair() {
-        for (n in s.nodes) {
-            val full = stats(n.body).hp
-            if (n.owner < 0 || n.body.hp >= full) continue
-            val team = s.players[n.owner].team
-            var helped = false
-            var held = false
-            for (e in s.ents) if (!e.dead) {
-                val d = dist(e.x, e.y, n.x, n.y)
-                if (type(e).cls == "s")
-                    helped = helped || (e.t == "repair" && teamOf(e) == team && d <= stats(e).healR)
-                else if (d <= 1) if (teamOf(e) == team) helped = true else held = true
-            }
-            if (!helped || held) continue
-            n.body.hp = min(full, n.body.hp + full / (Data.STATION_REPAIR * Data.ACTION * Data.TPS))
-            if (n.wreck && n.body.hp >= full) {
-                n.wreck = false
-                ev.add(Ev("mended", n.body.id, planeX(n.x, n.y), planeY(n.y), n.x, n.y, n.owner))
-            }
+        if (modern)
+            for (q in s.ents) if (!q.dead && type(q).cls == "s" && q.hp < stats(q).hp)
+                mend(q, menders(q))
+        if (s.cfg.rules.raze) for (n in s.nodes) rebuild(n)
+    }
+
+    /** How fast a structure is being repaired: 1 for each at work on it, as they come. */
+    private fun menders(q: Ent): Double {
+        var pace = 0.0
+        for (e in s.ents) {
+            val st = stats(e)
+            if (st.heal == 0.0 || e.dead || e.stun > 0 || teamOf(e) != teamOf(q)) continue
+            if (dist(e, q) > st.healR) continue
+            val one = st.heal / type(e).heal
+            pace += one
+            s.players[e.o].rep += one * stats(q).hp / MEND
+            if (s.tick % 10 == 0) weld(e, q)
+        }
+        return pace
+    }
+
+    private fun weld(e: Ent, q: Ent) {
+        ev.add(Ev("heal", q.id))
+        if (e.t == "droid") ev.add(Ev("weld", e.id, posX(q), posY(q), q.x, q.y, tg = q.id))
+    }
+
+    /** However many work on it, nothing is made whole in less than a turn. */
+    private fun mend(q: Ent, pace: Double) {
+        val full = stats(q).hp
+        q.hp = min(full, q.hp + min(pace, Data.REPAIR_TURNS) * full / MEND)
+    }
+
+    /**
+     * A power station is repaired the same way, and at half the pace by any other vehicle of the
+     * side that holds it that stands beside it; but not while an enemy vehicle does. One that was
+     * shot to rubble works again once it is whole.
+     */
+    private fun rebuild(n: Node) {
+        val q = n.body
+        if (n.owner < 0 || q.hp >= stats(q).hp) return
+        val near = s.ents.filter { !it.dead && type(it).cls != "s" && dist(it, q) <= 1 }
+        if (near.any { teamOf(it) != teamOf(q) }) return
+        val pace = menders(q) + near.count { stats(it).heal == 0.0 } * 0.5
+        if (pace == 0.0) return
+        mend(q, pace)
+        q.dead = false
+        if (n.wreck && q.hp >= stats(q).hp) {
+            n.wreck = false
+            ev.add(Ev("mended", q.id, planeX(n.x, n.y), planeY(n.y), n.x, n.y, n.owner))
         }
     }
 

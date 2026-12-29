@@ -50,6 +50,28 @@ object Campaign {
 
     private fun ally(n: Int, level: String = "normal") = Seat("Ally $n", "bot", 0, level)
 
+    /** One of the scenarios that come with the game, against bots of a [level]. */
+    private fun scenario(id: String, level: String): Mission {
+        val m = Data.SCENARIOS.getValue("s_$id")
+        val mine = m.sides.indexOfFirst { !it.bot }
+        var n = 0
+        return Mission(
+            id,
+            m.name,
+            m.plot!!.brief,
+            m.id,
+            m.sides.mapIndexed { i, s ->
+                if (i == mine) Seat("You", "you", s.team)
+                else {
+                    n++
+                    val name = if (s.team == m.sides[mine].team) "Ally $n" else "Bot $n"
+                    Seat(name, "bot", s.team, level)
+                }
+            },
+            m.plot.rules,
+        )
+    }
+
     val MISSIONS: List<Mission> =
         listOf(
             Mission(
@@ -168,6 +190,9 @@ object Campaign {
                     foe(5, "hard", 1),
                 ),
             ),
+            scenario("holdout", "normal"),
+            scenario("convoy", "normal"),
+            scenario("causeway", "hard"),
         )
 
     /** The battle a mission starts as. */

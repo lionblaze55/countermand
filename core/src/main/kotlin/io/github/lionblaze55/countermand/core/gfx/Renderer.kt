@@ -691,7 +691,7 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         val t = 2 * tan(fov * PIf / 360)
         return max(
                 max(sim.map.h * Hex.ROW.toFloat() * S / t, sim.map.w * S / t * vh / vw) * 1.02f,
-                92f,
+                105f,
             )
             .coerceAtMost(190f)
     }
@@ -729,7 +729,7 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
             m.w / 2,
             m.h / 2,
             max(m.w * S / (t * vw / vh * 0.55f), m.h * Hex.ROW.toFloat() * S / (t * 0.7f))
-                .coerceIn(30f, 85f),
+                .coerceIn(30f, 105f),
         )
         rig.tx -= rig.td * t * vw / vh * 0.19f
         clampCam()
@@ -1177,6 +1177,8 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
                 "laser",
                 "rocket",
                 "incend",
+                "aegis",
+                "reactor",
                 "repair" -> 0.8f to 7.2f
                 "silo" -> 0.7f to 7.2f
                 "striker" -> 2.6f to 6.2f

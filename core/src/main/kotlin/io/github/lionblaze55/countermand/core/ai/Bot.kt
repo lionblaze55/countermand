@@ -1,6 +1,7 @@
 package io.github.lionblaze55.countermand.core.ai
 
 import io.github.lionblaze55.countermand.core.data.Data
+import io.github.lionblaze55.countermand.core.data.covers
 import io.github.lionblaze55.countermand.core.sim.*
 import kotlin.math.ceil
 import kotlin.math.max
@@ -30,6 +31,8 @@ class BotMemory {
     var seen = 0.0
     var push = false
     var wait = 0
+    /** Sits tight: holds its own half, builds, and attacks late with everything. */
+    var calm = false
 }
 
 /**
@@ -56,8 +59,11 @@ class Bot(private val rnd: Random = Random.Default) {
          */
         val BONUS = mapOf("easy" to -0.4, "normal" to -0.15, "hard" to 0.0, "insane" to 0.5)
         private val SIEGE = setOf("spider", "plasma")
+        /** Vehicles that do not fight. */
+        private val SUPPORT = setOf("drone", "droid")
         private val WANTED =
             mapOf( // upgrades in the order a bot buys them
+                "droid" to listOf("arms"),
                 "tank" to listOf("gun", "plate", "gun2", "over", "servo"),
                 "hover" to listOf("shield", "nap", "turbo"),
                 "spider" to listOf("he", "barrel", "plate"),
@@ -67,6 +73,8 @@ class Bot(private val rnd: Random = Random.Default) {
                 "incend" to listOf("clust", "nap", "shield"),
                 "repair" to listOf("boost", "reach"),
                 "silo" to listOf("heavy", "boost"),
+                "reactor" to listOf("over"),
+                "aegis" to listOf("cap", "reach"),
             )
     }
 
@@ -224,11 +232,28 @@ class Bot(private val rnd: Random = Random.Default) {
             } // watch their base from a distance
         }
 
+        // droids: to the wreck or the building that needs it most, or along behind the army
+        val sick = HashSet<Int>()
+        for (e in units.filter { it.t == "droid" && it.id !in busy }) {
+            val job =
+                (held.filter { it.wreck || it.body.hp < 200 }.map { it.body } +
+                        mine.filter { it !== e && it.hp < sim.stats(it).hp * 0.7 })
+                    .filter { it.id !in sick && threat(it.x, it.y, 3) < 250 }
+                    .minByOrNull { d(e, it) + (if (it.t == "node") -4 else 0) }
+            if (job != null) sick.add(job.id)
+            val x = job?.x ?: fx
+            val y = job?.y ?: fy
+            if (d(e.x, e.y, x, y) > 1) go(e, close(e, x, y)) else busy.add(e.id)
+        }
+
         // take power stations: enough force for what is known to be there
-        fun spare() = units.filter { it.id !in busy && it.t !in SIEGE && it.t != "drone" }
+        fun spare() = units.filter { it.id !in busy && it.t !in SIEGE && it.t !in SUPPORT }
         class Goal(val n: Node, val th: Double, val far: Int)
+        val calm = mem.calm && diff != "easy"
+        fun ours(n: Node) = d(hq, n) <= d(foeHq, n)
         val goals =
             s.nodes
+                .filter { !calm || ours(it) || s.turn > 14 }
                 .filter { !ally(it) || (it.wreck && it.owner == pid) } // rubble needs repairing
                 .map { Goal(it, threat(it.x, it.y, 4), d(hq, it)) }
                 .sortedBy { it.far + it.th / 80 }
@@ -297,13 +322,30 @@ class Bot(private val rnd: Random = Random.Default) {
             }
         }
 
+        // in a scenario, an area somebody has to hold wants vehicles in it, whoever's goal it is
+        for (a in sim.story?.areas() ?: emptyList()) {
+            val there = units.count { a.covers(it.x, it.y) }
+            for (e in spare().sortedBy { d(it.x, it.y, a.x, a.y) }.take(4)) {
+                val tg =
+                    armed
+                        .filter { a.covers(it.x, it.y) && sim.canHit(sim.stats(e).w!!, it) }
+                        .minByOrNull { d(it, e) }
+                if (tg != null) hit(e, tg)
+                else if (a.covers(e.x, e.y)) {
+                    ord(e).p = emptyList()
+                    busy.add(e.id)
+                } else if (there < 4) go(e, close(e, a.x, a.y))
+            }
+        }
+
         // the army: defend, hold a line, or push together
-        val army = units.filter { it.id !in busy && it.t != "drone" }
+        val army = units.filter { it.id !in busy && it.t !in SUPPORT }
         val power = army.sumOf { value(it) }
         mem.seen = max(armed.filter { type(it).speed != 0.0 }.sumOf { value(it) }, mem.seen * 0.8)
         val need =
             max(250.0 + 45 * min(s.turn, 14), mem.seen) *
                 lv.push *
+                (if (calm) (if (s.turn < 16) 2.2 else 1.3) else 1.0) *
                 (if (s.turn > 16) max(0.5, 1 - (s.turn - 16) * 0.03) else 1.0) *
                 (1 - rich * 0.08)
         // agreeing on targets brings them down before they can shoot back
@@ -328,7 +370,7 @@ class Bot(private val rnd: Random = Random.Default) {
                     .filter {
                         it.owner >= 0 &&
                             !ally(it) &&
-                            !it.wreck &&
+                            !it.body.dead &&
                             d(e, it) <= sim.stats(e).w!!.range + 1 &&
                             sim.sees(team, it.body)
                     }
@@ -340,6 +382,10 @@ class Bot(private val rnd: Random = Random.Default) {
             picked[tg.id] = (picked[tg.id] ?: 0) + 1
             hit(e, tg)
         }
+        // what the army is after: their base, unless a scenario asks for something else
+        val prey =
+            sim.story?.targets(team)?.filter { sim.shown(team, it) }?.minByOrNull { d(it, hq) }
+                ?: foeHq
         if (homeThreat > 80) {
             mem.push = false
             for (e in army) if (d(e, hq) < 13) {
@@ -359,8 +405,8 @@ class Bot(private val rnd: Random = Random.Default) {
                         .filter { it.owner >= 0 && !ally(it) && d(hq, it) < d(foeHq, hq) }
                         .minByOrNull { d(hq, it) }
                 val viaStation = step != null && power < need * 1.4 && s.turn < 25
-                val gx = if (viaStation) step!!.x else foeHq.x
-                val gy = if (viaStation) step!!.y else foeHq.y
+                val gx = if (viaStation) step!!.x else prey.x
+                val gy = if (viaStation) step!!.y else prey.y
                 val mid =
                     army
                         .map { d(it.x, it.y, gx, gy) }
@@ -378,7 +424,7 @@ class Bot(private val rnd: Random = Random.Default) {
                     else if (mid - d(e.x, e.y, gx, gy) > 3.5)
                         drafts[e.id] =
                             Draft(p = emptyList()) // the fast ones wait for the slow ones
-                    else if (e.t in SIEGE && shell(e)) {} else if (!viaStation) hit(e, foeHq)
+                    else if (e.t in SIEGE && shell(e)) {} else if (!viaStation) hit(e, prey)
                     else go(e, close(e, gx, gy))
                 }
             } else
@@ -390,7 +436,7 @@ class Bot(private val rnd: Random = Random.Default) {
                 }
         }
         for (e in units) if (
-            e.t != "drone" &&
+            e.t !in SUPPORT &&
                 sim.specialReady(e) &&
                 rnd.nextDouble() < lv.specials &&
                 armed.any { d(it, e) <= (if (e.t == "spider") 7 else 4) } &&
@@ -417,8 +463,7 @@ class Bot(private val rnd: Random = Random.Default) {
                 val q =
                     d(x, y, nx, ny) * 10 +
                         d(x, y, foeHq.x, foeHq.y) *
-                            (if (kind == "silo" || kind == "repair" || kind == "factory") -1
-                            else 1) +
+                            (if (Data.T.getValue(kind).w == null || kind == "silo") -1 else 1) +
                         rnd.nextDouble() * 4
                 if (q < bs) {
                     bs = q
@@ -464,6 +509,35 @@ class Bot(private val rnd: Random = Random.Default) {
             return done()
         }
         if (homeThreat > 120 && has("laser") < 3) place("laser", hq.x, hq.y)
+        // reactors where few stations are to be had, or for a side that means to sit it out
+        if (
+            diff != "easy" &&
+                s.cfg.rules.modern &&
+                homeThreat < 80 &&
+                units.size >= 3 &&
+                has("reactor") <
+                    (if (calm) (if (units.size >= 5 && cash >= 350) 3 else 0)
+                    else if (held.size < 3 && s.turn > 7 && units.size >= 5) 1 else 0)
+        )
+            place("reactor", 2 * hq.x - foeHq.x, 2 * hq.y - foeHq.y)
+        if (calm && s.turn > 11 && has("silo") == 0) place("silo", hq.x, hq.y)
+        // a shield generator once there is something around it to shield
+        if (diff != "easy" && s.cfg.rules.modern && s.turn > (if (calm) 5 else 9)) {
+            fun walls(x: Int, y: Int) =
+                mine
+                    .filter { type(it).cls == "s" && d(it.x, it.y, x, y) <= 2 }
+                    .sumOf { if (it.t == "hq") 400 else type(it).cost }
+            val at =
+                (held.map { it.x to it.y } + (hq.x to hq.y))
+                    .filter { (x, y) -> mine.none { it.t == "aegis" && d(it.x, it.y, x, y) <= 3 } }
+                    .maxByOrNull { (x, y) -> walls(x, y) }
+            if (
+                at != null &&
+                    walls(at.first, at.second) >= (if (calm) 500 else 900) &&
+                    (cash >= cost("aegis") + (if (calm) 100 else 200))
+            )
+                place("aegis", at.first, at.second)
+        }
         val flyers = foes.count { high(it) }
         val total = units.size
         var arm = if (mine.any { type(it).arm }) 1 else 0
@@ -489,13 +563,18 @@ class Bot(private val rnd: Random = Random.Default) {
                         (if (units.count { it.t == "spider" } < 1 + total / 4.0) 2.4 else 0.3),
                     "drone" to
                         (if (units.any { it.t == "drone" }) 0.1 else if (s.turn > 2) 2.0 else 0.5),
+                    "droid" to
+                        (if (!s.cfg.rules.modern || units.any { it.t == "droid" } || total < 5) 0.0
+                        else if (held.any { it.wreck }) 4.0
+                        else if (mine.any { it.hp < sim.stats(it).hp * 0.6 }) 0.8 else 0.0),
                     "striker" to 2.0 + flyers,
                     "mech" to 9.0,
                     "plasma" to 5.0,
                 )
             val can =
                 weight.keys.filter {
-                    sim.whyNot(pid, f, it, pending, arm) == "" &&
+                    weight.getValue(it) > 0 &&
+                        sim.whyNot(pid, f, it, pending, arm) == "" &&
                         cash - cost(it) >= (if (s.turn < 5) 0.0 else keep)
                 }
             if (can.isEmpty()) continue
@@ -545,11 +624,21 @@ class Bot(private val rnd: Random = Random.Default) {
         if (
             s.turn > 4 &&
                 held.isNotEmpty() &&
-                rnd.nextDouble() < 0.5 &&
-                has("laser") + has("rocket") + has("incend") < min(5.0, 1 + s.turn / 8.0)
+                rnd.nextDouble() < (if (calm) 0.9 else 0.5) &&
+                has("laser") + has("rocket") + has("incend") <
+                    (if (calm) 2 + s.turn / 3.0 else min(5.0, 1 + s.turn / 8.0))
         ) {
             val g =
                 held
+                    // a side that sits tight puts something at every station first
+                    .sortedBy { n ->
+                        if (!calm) 0
+                        else
+                            mine.count {
+                                type(it).w != null && type(it).cls == "s" && d(it, n) <= 2
+                            }
+                    }
+                    .take(if (calm) 2 else held.size)
                     .sortedWith(
                         compareByDescending<Node> { threat(it.x, it.y, 6) }.thenBy { d(foeHq, it) }
                     )[0] // the station in most danger
@@ -560,7 +649,8 @@ class Bot(private val rnd: Random = Random.Default) {
                 g.y,
             )
         }
-        if (s.turn > 12 && has("silo") < 1 + s.turn / 20) place("silo", hq.x, hq.y)
+        if (s.turn > (if (calm) 9 else 12) && has("silo") < 1 + s.turn / (if (calm) 10 else 20))
+            place("silo", hq.x, hq.y)
         for (e in mine.sortedByDescending { type(it).cost }) {
             if (
                 rnd.nextDouble() > lv.ups * (if (rich > 0) 1.0 else 0.6) ||
@@ -573,7 +663,7 @@ class Bot(private val rnd: Random = Random.Default) {
                 when (e.t) {
                     "striker" -> listOf("twin", "shield", if (flyers > 0) "hunt" else "plate")
                     "rocket" -> listOf("shield", "n1", "n2", if (flyers > 0) "aa" else "conc")
-                    "drone" -> if (s.turn > 8) listOf("mend", "link") else emptyList()
+                    "drone" -> if (s.turn > 8) listOf("link") else emptyList()
                     "factory" -> if (s.turn > 7) listOf("react") else emptyList()
                     "hq" -> if (s.turn > 9) listOf("react", "shield") else emptyList()
                     else -> WANTED[e.t] ?: emptyList()

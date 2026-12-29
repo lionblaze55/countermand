@@ -22,12 +22,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.Campaign
+import io.github.lionblaze55.countermand.core.game.GoalHud
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.Item
 import io.github.lionblaze55.countermand.core.game.Mission
 import io.github.lionblaze55.countermand.core.game.Stat
+import io.github.lionblaze55.countermand.core.game.StoryHud
 import io.github.lionblaze55.countermand.core.game.addStop
 import io.github.lionblaze55.countermand.core.game.boxSelect
+import io.github.lionblaze55.countermand.core.game.briefed
 import io.github.lionblaze55.countermand.core.game.build
 import io.github.lionblaze55.countermand.core.game.changeOrders
 import io.github.lionblaze55.countermand.core.game.choose
@@ -41,6 +44,7 @@ import io.github.lionblaze55.countermand.core.game.mark
 import io.github.lionblaze55.countermand.core.game.nextIdle
 import io.github.lionblaze55.countermand.core.game.nextSpeed
 import io.github.lionblaze55.countermand.core.game.pickGroup
+import io.github.lionblaze55.countermand.core.game.readNote
 import io.github.lionblaze55.countermand.core.game.replayTurn
 import io.github.lionblaze55.countermand.core.game.resetView
 import io.github.lionblaze55.countermand.core.game.saveGroup
@@ -75,6 +79,7 @@ internal fun BattleScreen(
     val tap = LocalTap.current
     val room = s.net
     var saying by remember { mutableStateOf(false) }
+    var goals by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     // a mission won opens the next one
     val won = s.result == "You won"
@@ -205,6 +210,9 @@ internal fun BattleScreen(
                                 ) {
                                     host.game { it.mark() }
                                 }
+                        }
+                        s.story?.let { st ->
+                            Ltr { StoryPanel(st, { goals = true }) { host.game { it.readNote() } } }
                         }
                         for ((who, text) in s.chat) Ltr {
                             Row(
@@ -650,7 +658,8 @@ internal fun BattleScreen(
                         (roomy || !side || (s.hint == "" && !wait)) &&
                         s.result == "" &&
                         s.menuKind == "" &&
-                        s.guide == ""
+                        s.guide == "" &&
+                        s.story?.note.isNullOrEmpty()
                 )
                     Data.map(s.mapId).let { m ->
                         MapPicture(
@@ -837,6 +846,7 @@ internal fun BattleScreen(
                         TextBtn("Next: ${next.name}", main = true, sound = "execute") { play(next) }
                 },
             ) {
+                s.story?.end?.takeIf { it != "" }?.let { Txt(it, Type.Body) }
                 ScoreTable(s.stats, full = true)
                 if (room != null && !room.host)
                     Txt(
@@ -896,6 +906,13 @@ internal fun BattleScreen(
                 host.game { it.say(t) }
                 saying = false
             }
+        s.story?.let { st ->
+            if ((st.opening || goals) && s.result == "" && !nav.paused)
+                Briefing(st) {
+                    goals = false
+                    host.game { it.briefed() }
+                }
+        }
         // one device, several players: the board stays covered until the next one has it
         if (s.handTo != "")
             Sheet(
@@ -923,6 +940,80 @@ internal fun BattleScreen(
             LeftPrompt(room, { host.game { it.keepPlaying() } }, leave)
     }
 }
+
+/**
+ * In a scenario, under the turn: what this player has to do and how far along it is. A tap opens
+ * the [Briefing]. What the scenario says this turn stands under it until it is put away.
+ */
+@Composable
+private fun StoryPanel(st: StoryHud, open: () -> Unit, read: () -> Unit) {
+    val play = LocalSound.current
+    if (st.goals.isNotEmpty())
+        Column(
+            Modifier.width(286.dp)
+                .panel(Look.small)
+                .clickable {
+                    play("click")
+                    open()
+                }
+                .padding(horizontal = 11.dp, vertical = 7.dp),
+            Arrangement.spacedBy(3.dp),
+        ) {
+            for (g in st.goals.take(3)) GoalLine(g, Type.Small + 0.5f, 1)
+            if (st.goals.size > 3)
+                Txt("and ${st.goals.size - 3} more", Type.Tiny, Look.Dim, lines = 1)
+        }
+    if (st.note != "")
+        Row(
+            Modifier.width(286.dp).panel(Look.small).padding(start = 11.dp),
+            Arrangement.spacedBy(4.dp),
+        ) {
+            Txt(
+                st.note,
+                13.5f,
+                lineHeight = 1.3f,
+                modifier = Modifier.weight(1f).padding(vertical = 9.dp),
+            )
+            QuietBtn("OK", LocalAccent.current, onClick = read)
+        }
+}
+
+@Composable
+private fun GoalLine(g: GoalHud, size: Float, lines: Int) =
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Txt(
+            g.text,
+            size,
+            if (g.done) Look.Dim else Look.Ink,
+            lines = lines,
+            modifier = Modifier.weight(1f),
+        )
+        if (g.done) Txt("Done", size, Look.Ok, bold = true, lines = 1)
+        else if (g.at != "") Txt(g.at, size, LocalAccent.current, bold = true, lines = 1)
+    }
+
+/** What a scenario is about: before its first turn, and whenever the goals are tapped. */
+@Composable
+private fun Briefing(st: StoryHud, close: () -> Unit) =
+    Sheet(
+        600,
+        close,
+        st.name,
+        note = "Destroying every enemy headquarters wins too.",
+        footer = { TextBtn(if (st.opening) "Begin" else "Back", main = true) { close() } },
+    ) {
+        if (st.brief != "") Txt(st.brief, Type.Body, lineHeight = 1.4f)
+        if (st.goals.isNotEmpty()) {
+            Rule()
+            Txt("Your goals", Type.Small, Look.Dim)
+            for (g in st.goals) GoalLine(g, Type.Body, 2)
+        }
+        for ((who, l) in st.others.groupBy({ it.first }, { it.second })) {
+            Rule()
+            Txt("Goals of $who", Type.Small, Look.Dim)
+            for (g in l) GoalLine(g, Type.Body, 2)
+        }
+    }
 
 /** How each side is doing or did. [full]: every column; without it only what fits beside a menu. */
 @Composable

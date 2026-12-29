@@ -199,6 +199,24 @@ export const PARTS = {
   repair_base: () => { const g = G().cyl(0.5, 0.4, 0.3, 6, { y: 0.35, c: M }).cyl(0.52, 0.52, 0.08, 6, { y: 0.3, ...TEAM });
     for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3, s = Math.sin(a), c = Math.cos(a); g.box(0.16, 0.7, 0.18, { x: s * 0.62, z: c * 0.62, y: 0.52, ry: a, rx: 0.25, c: D, ch: 0.04 }).box(0.13, 0.6, 0.14, { x: s * 0.52, z: c * 0.52, y: 1.05, ry: a, rx: -0.5, ...TEAM, ch: 0.04 }).box(0.08, 0.05, 0.1, { x: s * 0.36, z: c * 0.36, y: 1.32, ry: a, ...GLOW }); } return g; },
   repair_core: () => G().box(0.13, 0.44, 0.13, { c: 0x9dffc4, e: 0.35, ch: 0.02 }).box(0.44, 0.13, 0.13, { c: 0x9dffc4, e: 0.35, ch: 0.02 }).box(0.13, 0.13, 0.44, { c: 0x9dffc4, e: 0.35, ch: 0.02 }),
+  // --- Repair Droid: a squat body on treads, one eye, and two long arms with a clamp and a torch ---
+  droid_body: () => G().box(0.24, 0.3, 1.06, { x: 0.36, y: 0.2, c: K, mx: 1, ch: 0.12 }).box(0.26, 0.14, 0.62, { x: 0.36, y: 0.2, c: D, mx: 1, ch: 0.05 }).box(0.27, 0.06, 0.8, { x: 0.36, y: 0.385, ...TEAM, mx: 1, ch: 0.02 })
+    .box(0.05, 0.04, 0.1, { x: 0.36, y: 0.37, z: 0.42, c: L, mx: 1 }).box(0.5, 0.26, 0.76, { y: 0.34, c: M, ch: 0.07, tw: 0.86, td: 0.86 }).box(0.44, 0.3, 0.24, { y: 0.56, z: -0.24, ...TEAM, ch: 0.05 }).box(0.3, 0.05, 0.05, { y: 0.6, z: -0.37, c: 0x5affa0, e: 1 }).cyl(0.11, 0.11, 0.12, 8, { y: 0.52, z: 0.12, c: K }),
+  droid_head: () => G().box(0.34, 0.24, 0.3, { c: L, ch: 0.07 }).box(0.36, 0.08, 0.2, { y: 0.08, z: -0.03, ...TEAM, ch: 0.02 }).cyl(0.085, 0.085, 0.06, 10, { ax: 'z', z: 0.16, y: -0.01, c: K }).cyl(0.055, 0.055, 0.03, 10, { ax: 'z', z: 0.195, y: -0.01, c: 0x5affa0, e: 1 }).cyl(0.01, 0.01, 0.26, 5, { x: 0.12, y: 0.22, z: -0.08, c: K }),
+  // the arms start at the shoulder, where they turn
+  droid_arm: () => G().cyl(0.085, 0.085, 0.12, 8, { ax: 'x', c: K }).box(0.09, 0.1, 0.46, { z: 0.22, y: 0.09, rx: -0.42, c: M, ch: 0.03 }).cyl(0.065, 0.065, 0.12, 8, { ax: 'x', z: 0.42, y: 0.19, c: K }).box(0.07, 0.08, 0.36, { z: 0.57, y: 0.1, rx: 0.55, ...TEAM, ch: 0.02 }).box(0.13, 0.06, 0.07, { z: 0.72, y: 0.0, c: K, ch: 0.02 })
+    .box(0.035, 0.05, 0.16, { x: 0.055, z: 0.81, y: -0.03, c: L, mx: 1, ch: 0.01 }).cyl(0.022, 0.022, 0.03, 6, { ax: 'z', z: 0.76, y: -0.01, c: 0x5affa0, e: 1 }),
+  // --- Shield Generator: a coil between three swept fins, with a ring that floats over it ---
+  aegis_base: () => { const g = G().cyl(0.62, 0.5, 0.26, 8, { y: 0.33, c: M }).cyl(0.52, 0.52, 0.08, 8, { y: 0.46, ...TEAM }).cyl(0.2, 0.15, 0.9, 8, { y: 0.92, c: D }).cyl(0.26, 0.26, 0.07, 10, { y: 0.72, c: O }).cyl(0.24, 0.24, 0.07, 10, { y: 0.9, c: O }).cyl(0.22, 0.22, 0.07, 10, { y: 1.08, c: O });
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 6, s = Math.sin(a), c = Math.cos(a); g.box(0.2, 0.66, 0.3, { x: s * 0.62, z: c * 0.62, y: 0.6, ry: a, rx: 0.2, c: L, td: 0.6, ch: 0.05 }).box(0.13, 0.62, 0.17, { x: s * 0.66, z: c * 0.66, y: 1.12, ry: a, rx: -0.28, ...TEAM, td: 0.5, ch: 0.04 }).box(0.09, 0.09, 0.12, { x: s * 0.56, z: c * 0.56, y: 1.44, ry: a, c: 0x7fdcff, e: 1, ch: 0.02 }); } return g; },
+  aegis_core: () => G().cyl(0.0, 0.21, 0.2, 8, { y: -0.1, c: 0xbff0ff, e: 1 }).cyl(0.21, 0.0, 0.2, 8, { y: 0.1, c: 0xbff0ff, e: 1 }),
+  aegis_ring: () => G().ring(0.42, 0.07, 0.06, 12, { c: 0x7fdcff, e: 0.8, gap: 0.55 }),
+  // --- Mini Reactor: a glass core in a cage, with cooling fins on both sides ---
+  reactor_base: () => { const g = G().box(1.02, 0.24, 0.86, { y: 0.32, c: M, tw: 0.9, td: 0.9, ch: 0.06 }).cyl(0.4, 0.36, 0.14, 10, { y: 0.5, c: K }).cyl(0.36, 0.42, 0.16, 10, { y: 1.12, ...TEAM }).cyl(0.2, 0.3, 0.12, 10, { y: 1.26, c: D }).cyl(0.08, 0.08, 0.2, 8, { y: 1.4, c: K });
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.box(0.07, 0.56, 0.09, { x: Math.sin(a) * 0.37, z: Math.cos(a) * 0.37, y: 0.82, ry: a, c: L, ch: 0.02 }); }
+    for (let i = 0; i < 4; i++) g.box(0.06, 0.4, 0.5, { x: 0.52 + i * 0.09, y: 0.56 - i * 0.03, c: i % 2 ? D : O, ch: 0.02, mx: 1 });
+    return g.box(0.5, 0.05, 0.05, { y: 0.34, z: 0.44, c: 0xffc85a, e: 1 }); },
+  reactor_core: () => G().cyl(0.2, 0.27, 0.2, 8, { y: -0.14, c: 0xffd98a, e: 1 }).cyl(0.27, 0.2, 0.2, 8, { y: 0.06, c: 0xfff0c0, e: 1 }),
   // --- Vehicle Factory ---
   factory: () => G().box(1.86, 0.14, 1.86, { y: 0.07, c: D, ch: 0.05 })
     .prof([[0.62, 0.1], [0.62, 0.66], [0.36, 0.98], [-0.6, 0.98], [-0.86, 0.7], [-0.86, 0.1]], 1.5, { c: M, ch: 0.07 }).prof([[0.42, 0.72], [0.26, 1.04], [-0.44, 1.04], [-0.6, 0.72]], 1.1, { ...TEAM, ch: 0.05 })

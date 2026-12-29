@@ -49,7 +49,12 @@ class UnitType(
     val speed: Double,
     val shield: Double,
     val heal: Double,
+    /** How far it repairs, or shields. */
     val healR: Int,
+    /** The shield it gives the buildings around it at the end of every turn. */
+    val ward: Double,
+    /** The energy it makes each turn. It only goes on the pads of a base then. */
+    val make: Int,
     val low: Boolean,
     val arm: Boolean,
     val still: Boolean,
@@ -84,13 +89,14 @@ class Special(
 class Orbital(val cost: Int, val range: Int, val radius: Int, val dmg: Double, val at: Double)
 
 /** A unit that is on a map from the start, for the side whose base has number [side]. */
-class Placed(val kind: String, val side: Int, val x: Int, val y: Int)
+data class Placed(val kind: String, val side: Int, val x: Int, val y: Int)
 
 /**
  * Who a side of a map is meant for: a player or a [bot], and the number of its team: sides with the
  * same number fight together. Teams are numbered from 0 in the order of their first sides.
+ * [energy]: what it starts with, or -1 for what the rules say.
  */
-data class Side(val team: Int, val bot: Boolean)
+data class Side(val team: Int, val bot: Boolean, val energy: Int = -1)
 
 /**
  * A map, ready to play on. [zone]: for every pad, the base ("hq") or station ("node") it belongs
@@ -121,25 +127,23 @@ class GameMap(
      * any other. The host can change it.
      */
     val sides: List<Side> = emptyList(),
+    /** What is to be done on it, if it is a scenario and not only a map. */
+    val plot: Plot? = null,
 ) {
+    /** The same map with something about it changed. */
+    fun with(
+        id: String = this.id,
+        name: String = this.name,
+        t: IntArray = this.t,
+        zone: Map<Int, Pair<String, Int>> = this.zone,
+        units: List<Placed> = this.units,
+        sides: List<Side> = this.sides,
+        plot: Plot? = this.plot,
+    ) = GameMap(id, name, theme, w, h, t, starts, nodes, zone, tele, biome, old, units, sides, plot)
+
     /** The same map with more pads on it, each belonging to the base or station it comes with. */
     fun withPads(more: Map<Int, Pair<String, Int>>) =
-        GameMap(
-            id,
-            name,
-            theme,
-            w,
-            h,
-            t.copyOf().also { for (k in more.keys) it[k] = Tile.PAD },
-            starts,
-            nodes,
-            zone + more,
-            tele,
-            biome,
-            old,
-            units,
-            sides,
-        )
+        with(t = t.copyOf().also { for (k in more.keys) it[k] = Tile.PAD }, zone = zone + more)
 
     /** The kind of land tile [k] looks like. */
     fun land(k: Int): String =
@@ -183,8 +187,8 @@ object Data {
     val STRUCTURES: List<String> = root["STRUCTURES"]!!.jsonArray.map { it.jsonPrimitive.content }
     val VEHICLE_NEEDS: Map<String, String> =
         root["VEHICLE_NEEDS"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
-    /** How many turns it takes to repair a power station that is rubble. */
-    val STATION_REPAIR = num("STATION_REPAIR")
+    /** How many turns it takes to repair any structure from nothing, power stations included. */
+    val REPAIR_TURNS = num("REPAIR_TURNS")
     /**
      * What each further pad of a base or station costs, and so how many there can be; how far from
      * it they can be; and how far they have to stay from every other base and station, so that
@@ -198,44 +202,61 @@ object Data {
             Orbital(it.i("cost"), it.i("range"), it.i("radius"), it.d("dmg"), it.d("at"))
         }
 
+    /** What an orbital strike cost before [Rules.modern]. */
+    val BEFORE_ORBITAL = root["BEFORE"]!!.jsonObject.i("orbital")
+    /** How many stations make all they can; further ones make half. */
+    val NODES_FULL = num("NODES_FULL").toInt()
+    /** What came with [Rules.modern], and the upgrades that went with it. */
+    val SINCE = setOf("reactor", "aegis", "droid")
+    val GONE = setOf("factory" to "react", "hq" to "react", "drone" to "mend")
+
     val T: Map<String, UnitType> =
-        root["T"]!!.jsonObject.mapValues { (id, v) ->
-            val o = v.jsonObject
-            val w =
-                (o["w"] as? JsonObject)?.let {
-                    Weapon(
-                        it.s("kind")!!,
-                        it.d("dmg"),
-                        it.i("range"),
-                        it.i("min"),
-                        it.d("cd"),
-                        it.i("n"),
-                        it.i("area"),
-                        it.d("cone"),
-                        it.i("hi") != 0,
-                        it.i("lo") != 0,
-                        it.i("ind") != 0,
-                    )
-                }
-            UnitType(
-                id,
-                o.s("name")!!,
-                o.s("cls")!!,
-                o.i("cost"),
-                o.d("hp"),
-                o.d("armor"),
-                o.i("sight"),
-                o.d("speed"),
-                o.d("shield"),
-                o.d("heal"),
-                o.i("healR"),
-                o.i("low") != 0,
-                o.i("arm") != 0,
-                o.i("still") != 0,
-                w,
-                o.s("desc") ?: "",
-            )
+        root["T"]!!.jsonObject.mapValues { (id, v) -> unit(id, v.jsonObject) }
+    /** The units whose numbers were others before [Rules.modern], as they were. */
+    val BEFORE: Map<String, UnitType> =
+        root["BEFORE"]!!.jsonObject["T"]!!.jsonObject.mapValues { (id, v) ->
+            unit(id, JsonObject(root["T"]!!.jsonObject[id]!!.jsonObject + v.jsonObject))
         }
+
+    private fun unit(id: String, o: JsonObject): UnitType {
+        val w =
+            (o["w"] as? JsonObject)?.let {
+                Weapon(
+                    it.s("kind")!!,
+                    it.d("dmg"),
+                    it.i("range"),
+                    it.i("min"),
+                    it.d("cd"),
+                    it.i("n"),
+                    it.i("area"),
+                    it.d("cone"),
+                    it.i("hi") != 0,
+                    it.i("lo") != 0,
+                    it.i("ind") != 0,
+                )
+            }
+        return UnitType(
+            id,
+            o.s("name")!!,
+            o.s("cls")!!,
+            o.i("cost"),
+            o.d("hp"),
+            o.d("armor"),
+            o.i("sight"),
+            o.d("speed"),
+            o.d("shield"),
+            o.d("heal"),
+            o.i("healR"),
+            o.d("ward"),
+            o.i("make"),
+            o.i("low") != 0,
+            o.i("arm") != 0,
+            o.i("still") != 0,
+            w,
+            o.s("desc") ?: "",
+        )
+    }
+
     val UP: Map<String, List<Upgrade>> =
         root["UP"]!!.jsonObject.mapValues { (_, l) ->
             l.jsonArray.map { e ->
@@ -260,13 +281,13 @@ object Data {
      */
     val VEHICLE_GROUPS =
         listOf(
-            "Main" to listOf("tank", "hover", "spider"),
+            "Main" to listOf("tank", "droid", "hover", "spider"),
             "Air" to listOf("drone", "striker"),
             "Heavy" to listOf("mech", "plasma"),
         )
     val STRUCTURE_GROUPS =
         listOf(
-            "Base" to listOf("factory", "repair"),
+            "Base" to listOf("reactor", "aegis", "factory", "repair"),
             "Weapons" to listOf("laser", "rocket", "incend", "silo"),
         )
 
@@ -361,49 +382,22 @@ object Data {
                 t[k(11, 9)] = Tile.OPEN
                 t[k(5, 7)] = Tile.PAD
                 t[k(13, 7)] = Tile.PAD
-                GameMap(
-                    m.id,
-                    m.name,
-                    m.theme,
-                    m.w,
-                    m.h,
-                    t,
-                    m.starts,
-                    m.nodes,
-                    m.zone - k(7, 5) - k(11, 9) +
-                        (k(5, 7) to ("node" to 1)) +
-                        (k(13, 7) to ("node" to 3)),
-                    m.tele,
+                m.with(
+                    t = t,
+                    zone =
+                        m.zone - k(7, 5) - k(11, 9) +
+                            (k(5, 7) to ("node" to 1)) +
+                            (k(13, 7) to ("node" to 3)),
                 )
             }
-            "keep" ->
-                GameMap(
-                    m.id,
-                    m.name,
-                    m.theme,
-                    m.w,
-                    m.h,
-                    m.t,
-                    m.starts,
-                    m.nodes,
-                    m.zone + (k(14, 9) to ("node" to 5)),
-                    m.tele,
-                )
+            "keep" -> m.with(zone = m.zone + (k(14, 9) to ("node" to 5)))
             "slag" ->
-                GameMap(
-                    m.id,
-                    m.name,
-                    m.theme,
-                    m.w,
-                    m.h,
-                    m.t,
-                    m.starts,
-                    m.nodes,
-                    m.zone +
-                        (k(16, 8) to ("node" to 5)) +
-                        (k(10, 12) to ("node" to 6)) +
-                        (k(16, 12) to ("node" to 3)),
-                    m.tele,
+                m.with(
+                    zone =
+                        m.zone +
+                            (k(16, 8) to ("node" to 5)) +
+                            (k(10, 12) to ("node" to 6)) +
+                            (k(16, 12) to ("node" to 3))
                 )
             else -> null
         }
@@ -425,21 +419,7 @@ object Data {
     private val OLD: Map<String, GameMap> =
         ORIGINAL.values
             .filter { changed(it) != null }
-            .associate { m ->
-                "old_${m.id}" to
-                    GameMap(
-                        "old_${m.id}",
-                        m.name,
-                        m.theme,
-                        m.w,
-                        m.h,
-                        m.t,
-                        m.starts,
-                        m.nodes,
-                        m.zone,
-                        m.tele,
-                    )
-            }
+            .associate { m -> "old_${m.id}" to m.with(id = "old_${m.id}") }
 
     /** The map a battle from before the changes was on. */
     fun oldId(id: String) = "old_$id".takeIf { it in OLD } ?: id
@@ -447,8 +427,16 @@ object Data {
     /** Whether every device has this map, so that its id is enough to name it. */
     fun known(id: String) = id in MAPS || id in OLD
 
-    /** Every map there is: the ones for ordinary battles and the campaign's own. */
-    val MAPS: Map<String, GameMap> = BATTLE_MAPS + MapText.CAMPAIGN.associateBy { it.id }
+    /** The scenarios that come with the game, easiest first. */
+    val SCENARIOS: Map<String, GameMap> =
+        listOf("holdout", "convoy", "causeway").associate { id ->
+            val text = Data::class.java.getResource("/countermand/maps/$id.map")!!.readText()
+            "s_$id" to MapText.read("s_$id", text)!!
+        }
+
+    /** Every map there is: for ordinary battles, scenarios, and the campaign's own. */
+    val MAPS: Map<String, GameMap> =
+        BATTLE_MAPS + SCENARIOS + MapText.CAMPAIGN.associateBy { it.id }
     /**
      * Maps made in the editor, or sent by the host of a multiplayer battle. Their ids start with
      * "u_".
@@ -464,13 +452,20 @@ object Data {
     }
 
     /**
-     * The player's own maps that are ready to play on, by name. The map being edited ("u_edit") is
-     * not one of them.
+     * The player's own maps and scenarios that are ready to play, by name. What is being edited
+     * ([EDIT]) is not one of them.
      */
-    fun ownMaps(): List<GameMap> =
+    fun own(): List<GameMap> =
         own.values
-            .filter { it.id != "u_edit" && !it.id.startsWith("u_net") }
+            .filter { it.id != EDIT && !it.id.startsWith("u_net") }
             .sortedBy { it.name.lowercase() }
+
+    fun ownMaps() = own().filter { it.plot == null }
+
+    fun ownScenarios() = own().filter { it.plot != null }
+
+    /** The id of whatever is in an editor. */
+    const val EDIT = "u_edit"
 
     /** Any map by its id. */
     fun map(id: String): GameMap = MAPS[id] ?: OLD[id] ?: own.getValue(id)

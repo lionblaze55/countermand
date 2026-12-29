@@ -63,7 +63,10 @@ class BattlesTest {
         File(dir, "n.battle")
             .writeText(
                 head("fords", 4)
-                    .replace("\"plan\":0", "\"plan\":0,\"guard\":1,\"grow\":1,\"raze\":1") + "\n"
+                    .replace(
+                        "\"plan\":0",
+                        "\"plan\":0,\"siege\":1,\"guard\":1,\"grow\":1,\"raze\":1,\"now\":1",
+                    ) + "\n"
             )
         val n = Battles(dir)
         assertEquals("fords", cfg(n, "n").map)

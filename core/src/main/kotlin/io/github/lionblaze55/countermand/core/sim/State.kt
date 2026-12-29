@@ -45,7 +45,7 @@ data class Rules(
      * Structures take more and more damage from turn 26 on, so that a battle between two walls
      * still ends.
      */
-    val siege: Boolean = false,
+    val siege: Boolean = true,
     /**
      * A station can't be taken from a side that has a structure on its pads or a vehicle within two
      * tiles of it. Off only in battles from before this was so.
@@ -61,9 +61,15 @@ data class Rules(
      * [Node.wreck]. Off in battles from before they could.
      */
     val raze: Boolean = true,
+    /**
+     * The numbers and buildings since version 3.6: reactors, shield generators, tougher
+     * headquarters, dearer orbital strikes, slower silos, and stations past the third making half.
+     * Off only in battles from before; what those had is in [Data.BEFORE].
+     */
+    val modern: Boolean = true,
 ) {
-    /** For playing a battle from before [guard] once more: by the rules as they are now. */
-    fun today() = if (guard) this else copy(guard = true, grow = true, raze = true)
+    /** For playing a battle from an older version once more: by the rules as they are now. */
+    fun today() = if (modern) this else copy(guard = true, grow = true, raze = true, modern = true)
 }
 
 class Player(
@@ -94,12 +100,16 @@ class Node(id: Int, val x: Int, val y: Int) {
     var cap = 0
     var by = -1
 
-    /** Shot to rubble: it makes no energy until it has been repaired all the way. */
-    var wreck
-        get() = body.dead
-        set(v) {
-            body.dead = v
-        }
+    /**
+     * Shot to rubble: it makes no energy until it has been repaired all the way. What has been
+     * rebuilt so far is its body's health. That can be shot down again, and whoever takes the
+     * station takes it over.
+     */
+    var wreck = false
+
+    /** How far a wreck has been rebuilt, in quarters: 0 is bare rubble. 4 for one that works. */
+    val stage
+        get() = if (!wreck) 4 else (4 * body.hp / Data.T.getValue("node").hp).toInt().coerceIn(0, 3)
 
     companion object {
         /** The ids of stations begin here, far beyond any that units get to. */
@@ -116,6 +126,8 @@ class Stats(
     var sight: Int,
     var heal: Double,
     var healR: Int,
+    var ward: Double,
+    var make: Int,
     var w: Weapon?,
     var w2: Weapon?,
     val f: MutableSet<String>,

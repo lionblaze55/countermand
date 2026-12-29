@@ -194,7 +194,7 @@ fun GameScreen.pointerUp(id: Int, x: Float, y: Float) {
         if (painting) {
             painting = false
             if (painted.isNotEmpty()) rebuildEdit(true) else edit?.takeBack()
-        }
+        } else if (!moved) pickAt(x, y)
         return
     }
     box?.let { b ->
@@ -360,7 +360,7 @@ internal fun GameScreen.tap(x: Float, y: Float) {
         val w = e?.let { lobber(it) }
         val station = tile?.let { p -> sim.s.nodes.firstOrNull { it.x == p[0] && it.y == p[1] } }
         if (e != null && station != null && razer(e)) {
-            if (station.wreck) refuse("That station is rubble already")
+            if (station.body.dead) refuse("That station is rubble already")
             else if (sim.teamOf(station.body) == team) refuse("That station is on your side")
             else {
                 change {

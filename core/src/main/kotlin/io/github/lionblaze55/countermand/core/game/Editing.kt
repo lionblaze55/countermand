@@ -1,19 +1,25 @@
 /*
- * The map editor, as far as the game is in it: the map being made is on the board like a battle's,
- * and a finger paints on it. What a map is and what may be done to one is in MapEdit.kt; the
- * editor's buttons are in the screens (EditUi.kt). The fields these work on are under "the map
- * editor" in GameScreen.kt.
+ * The map editor and the scenario editor, as far as the game is in them: what is being made is on
+ * the board like a battle's, and a finger paints on it, places units, or picks a spot. What may be
+ * done to a map is in MapEdit.kt and to a scenario in SceneEdit.kt; the editors' buttons are in the
+ * screens (EditUi.kt, SceneUi.kt). The fields these work on are under "the editors" in
+ * GameScreen.kt.
  */
 package io.github.lionblaze55.countermand.core.game
 
+import io.github.lionblaze55.countermand.core.data.Clause
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.MapText
+import io.github.lionblaze55.countermand.core.data.Part
 import io.github.lionblaze55.countermand.core.gfx.Renderer
 import io.github.lionblaze55.countermand.core.gfx.Rgb
+import io.github.lionblaze55.countermand.core.gfx.effects
+import io.github.lionblaze55.countermand.core.gfx.units
+import io.github.lionblaze55.countermand.core.gfx.wx
 import io.github.lionblaze55.countermand.core.sim.*
 
-/** Opens the editor on a map. */
-fun GameScreen.editMap(e: MapEdit) {
+/** Opens the editor on a map or a scenario. */
+fun GameScreen.openEdit(e: Edit) {
     leaveNet()
     edit = e
     draft = e
@@ -22,69 +28,24 @@ fun GameScreen.editMap(e: MapEdit) {
     rebuildEdit(false)
 }
 
-/** Back to the editor after trying the map out. */
+/** Back to the editor after trying it out. */
 fun GameScreen.backToEdit() {
-    draft?.let {
-        edit = it
-        mission = null
-        attract = false
-        rebuildEdit(false)
-    }
+    draft?.let { openEdit(it) }
 }
 
 /** Leaves the editor. The main menu's backdrop goes back to an ordinary map. */
 fun GameScreen.closeEdit() {
     edit = null
     draft = null
-    newMatch(if (mapId.startsWith("u_")) "fords" else mapId)
+    newMatch(if (mapId.startsWith("u_")) "fords" else mapId, with = Rules())
 }
 
-fun GameScreen.editBrush(ch: Char) {
-    edit?.let {
-        it.brush = ch
-        if (ch != '!') it.unit = ""
-    }
+/** Plays what is being made against bots, a scenario by its own rules. */
+fun GameScreen.tryEdit() {
+    val m = (edit ?: return).map()
+    Data.register(m)
+    newMatch(m.id, "normal", m.plot?.rules ?: Rules())
 }
-
-/** Picks a unit to place, "-" to take units off, or "" for neither. */
-fun GameScreen.editUnit(kind: String) {
-    edit?.let {
-        it.brush = '!'
-        it.unit = kind
-    }
-}
-
-/** Picks whose units are placed. Their pictures are drawn again in that side's colour. */
-fun GameScreen.editSide(side: Char) {
-    edit?.let {
-        if (it.side != side) {
-            it.side = side
-            portraits.clear()
-        }
-    }
-}
-
-/** Makes a side of the map being edited a bot's or a player's, or moves it to the next team. */
-fun GameScreen.editBot(side: Char, bot: Boolean) {
-    edit?.let { it.forBot(side, bot) }
-}
-
-fun GameScreen.editTeam(side: Char) {
-    edit?.let {
-        it.nextTeam(side)
-        portraits.clear()
-        rebuildEdit(true)
-    }
-}
-
-/**
- * The colours the sides are shown in while a map is being made: only to tell them apart, and teams
- * from each other.
- */
-internal fun GameScreen.editColors(e: MapEdit) = Data.colorsFor(e.sides().map { e.teamOf(it) })
-
-internal fun GameScreen.sideColor() =
-    edit?.let { e -> editColors(e).getOrNull(e.sides().indexOf(e.side)) } ?: 0
 
 fun GameScreen.editMirror() {
     edit?.let { it.mirror = !it.mirror }
@@ -97,27 +58,87 @@ fun GameScreen.editUndo() {
     } else ui("deny")
 }
 
+fun GameScreen.editName(name: String) {
+    edit?.let { if (name.isNotBlank()) it.name = name.trim() }
+}
+
+// --- the land
+
+fun GameScreen.editBrush(ch: Char) {
+    (edit as? MapEdit)?.brush = ch
+}
+
 fun GameScreen.editTheme(theme: String) {
-    edit?.let {
+    (edit as? MapEdit)?.let {
         it.theme = theme
         rebuildEdit(true)
     }
 }
 
-fun GameScreen.editName(name: String) {
-    edit?.let { if (name.isNotBlank()) it.name = name.trim() }
+/** From a scenario to the map editor, for its land. */
+fun GameScreen.editLand() {
+    (edit as? SceneEdit)?.let { openEdit(MapEdit.from(it.land, it.name, it)) }
 }
 
+/** And back again, with the land as it is now or as it was. */
+fun GameScreen.landDone(use: Boolean) {
+    val e = edit as? MapEdit ?: return
+    val sc = e.scene ?: return
+    if (use) sc.onLand(e)
+    openEdit(sc)
+}
+
+// --- a scenario
+
+private inline fun GameScreen.scene(f: (SceneEdit) -> Unit) {
+    (edit as? SceneEdit)?.let(f)
+}
+
+/** Picks a unit to place, "-" to take units off, or "" for neither. */
+fun GameScreen.editUnit(kind: String) = scene { it.unit = kind }
+
+/** Picks whose units are placed. Their pictures are drawn again in that side's colour. */
+fun GameScreen.editSide(side: Int) = scene {
+    if (it.side != side) {
+        it.side = side
+        portraits.clear()
+    }
+}
+
+/** Changes anything about a scenario. The board follows where it shows. */
+fun GameScreen.editScene(f: (Scene) -> Scene) = scene { e ->
+    val was = e.scene
+    e.change(f)
+    if (e.scene.sides != was.sides || e.scene.units != was.units) {
+        portraits.clear()
+        rebuildEdit(true)
+    }
+}
+
+/** Starts picking on the board where a clause is about. */
+fun GameScreen.editPick(at: At) = scene { it.pick(at) }
+
+fun GameScreen.editPickSize(r: Int) = scene { it.pickSize(r) }
+
+fun GameScreen.editPicked(use: Boolean) = scene { it.picked(use) }
+
 /**
- * Builds the landscape again from the editor's text. Every base gets a headquarters so its place
+ * The colours the sides are shown in while editing: only to tell them apart, and teams from each
+ * other.
+ */
+private fun colors(e: Edit) = Data.colorsFor(e.teams())
+
+/**
+ * Builds the landscape again from what is being edited. Every base gets a headquarters so its place
  * and colour show.
  */
 internal fun GameScreen.rebuildEdit(keepView: Boolean) {
     val e = edit ?: return
-    val m = e.map()
+    val m = e.board()
     Data.register(m)
     val r = view.rig
     val cam = floatArrayOf(r.tx, r.tz, r.td, r.ty)
+    val c = colors(e)
     sim =
         Sim.create(
             Cfg(
@@ -125,9 +146,7 @@ internal fun GameScreen.rebuildEdit(keepView: Boolean) {
                 1,
                 null,
                 false,
-                editColors(e).let { c ->
-                    m.starts.indices.map { PlayerCfg("Base ${it + 1}", "idle", it, c[it], it) }
-                },
+                m.starts.indices.map { PlayerCfg("Base ${it + 1}", "idle", it, c[it], it) },
             )
         )
     view.load(sim)
@@ -156,36 +175,115 @@ internal fun GameScreen.rebuildEdit(keepView: Boolean) {
     view.fog(null, 0f, true)
 }
 
+/** A finger on the board while something is picked to paint or place. */
 internal fun GameScreen.paintAt(x: Float, y: Float) {
     val e = edit ?: return
     val t = view.tileAt(x, y)
-    val land = e.brush in MapText.LAND_CHARS
-    val fresh = painted.isEmpty()
-    if (e.brush == '!') {
-        if (e.paint(t[0], t[1])) {
-            ui("tick")
-            for (p in listOf(t, e.opposite(t[0], t[1]))) if (
-                p[0] in 0 until e.w && p[1] in 0 until e.h
-            )
-                painted[p[1] * e.w + p[0]] =
-                    e.unitAt(p[0], p[1])?.let {
-                        Rgb.hex(
-                            Data.COLORS[editColors(e).getOrElse(e.sides().indexOf(it.side)) { 0 }]
-                        )
-                    } ?: tint('.')
-        } else if (e.refused != "" && fresh && !moved) ui("deny")
+    if (!e.paint(t[0], t[1])) {
+        // only a tap is told why not: a finger drawn over many tiles passes some that won't do
+        if (e.refused != "" && painted.isEmpty() && !moved) ui("deny")
         return
     }
-    if (e.paint(t[0], t[1])) {
-        ui("tick")
-        for (p in listOf(t, e.opposite(t[0], t[1]))) if (
-            p[0] in 0 until e.w && p[1] in 0 until e.h && (!land || e.at(p[0], p[1]) != ' ')
-        )
-            painted[p[1] * e.w + p[0]] = tint(if (land) e.brush else e.at(p[0], p[1]))
-    }
+    ui("tick")
+    for (p in listOf(t, e.opposite(t[0], t[1]))) if (e.inside(p[0], p[1]))
+        tint(e, p[0], p[1])?.let { painted[p[1] * e.w + p[0]] = it }
 }
 
-private fun GameScreen.tint(ch: Char) =
+/** A tap while a place is being picked. */
+internal fun GameScreen.pickAt(x: Float, y: Float) = scene { e ->
+    if (e.picking == null) return@scene
+    val t = view.tileAt(x, y)
+    ui(if (e.pickAt(t[0], t[1])) "select" else "deny")
+}
+
+/** What a changed tile looks like until the landscape is built again. */
+private fun GameScreen.tint(e: Edit, x: Int, y: Int): Rgb? =
+    when (e) {
+        is MapEdit -> {
+            val land = e.brush in MapText.LAND_CHARS
+            if (land && e.at(x, y) == ' ') null else tint(if (land) e.brush else e.at(x, y))
+        }
+        is SceneEdit ->
+            e.unitAt(x, y)?.let { Rgb.hex(Data.COLORS[colors(e)[it.side]]) } ?: tint('.')
+        else -> null
+    }
+
+/** The spot, the area or the unit a clause is about, marked on the ground. */
+internal fun GameScreen.place(c: Clause, color: Rgb, bright: Float) {
+    if (!c.placed) return
+    if (Part.AREA in c.kind.parts) view.reach(c.x, c.y, c.r, 0, color, bright, 0.14f)
+    else view.reticle(wx(Hex.planeX(c.x, c.y)), 0.2f, wx(Hex.planeY(c.y)), 1.3f, color, bright)
+}
+
+/** One frame of the editor: all of it in view with no fog, and the stroke in progress. */
+internal fun GameScreen.editFrame(e: Edit, dt: Float) {
+    view.updateCam(dt)
+    view.fog(null, dt)
+    view.grid = 0.55f
+    view.units(sim, 1f, dt, 0, true) { null }
+    for ((k, c) in painted) view.tile(k % e.w, k / e.w, c, 0.8f)
+    val col = colors(e)
+    val sc = e as? SceneEdit
+    if (sc != null) {
+        val pk = sc.picking
+        for (c in sc.scene.plot.goals) if (pk == null) place(c, Renderer.YELLOW, 0.8f)
+        for (h in sc.scene.plot.events) for (c in h.acts + h.on) if (pk == null)
+            place(c, Renderer.ORB, 0.6f)
+        if (pk != null) place(pk.clause, Renderer.YELLOW, 1f)
+        nextPortrait(col[sc.side])
+    }
+    view.effects(dt)
+    view.frame(dt)
+    val sides =
+        sim.map.starts.mapIndexed { i, at ->
+            val p = view.project(wx(Hex.planeX(at[0], at[1])), 2.6f, wx(Hex.planeY(at[1])))
+            fun part(v: Float, of: Int) = Math.round(v / of * 500) / 500f
+            EditSide(Data.COLORS[col[i]], part(p[0], view.vw), part(p[1], view.vh))
+        }
+    hud =
+        Hud(
+            0,
+            0,
+            0,
+            true,
+            0f,
+            5f,
+            false,
+            false,
+            false,
+            false,
+            "",
+            emptyList(),
+            "",
+            false,
+            "",
+            0,
+            e.name,
+            "",
+            false,
+            edit =
+                EditHud(
+                    e.name,
+                    e.w,
+                    e.h,
+                    e.canUndo,
+                    e.changed,
+                    e.problems(),
+                    e.mirror,
+                    e.refused,
+                    sides,
+                    view.offWhole(),
+                    (e as? MapEdit)?.let {
+                        LandHud(it.theme, it.brush, it.canMix, it.scene != null)
+                    },
+                    sc?.let { SceneHud(it.unit, it.side, it.scene, it.map(), it.picking) },
+                ),
+            opt = opt,
+            color = if (sc != null) Data.COLORS[col[sc.side]] else 0x2f9bff,
+        )
+}
+
+private fun tint(ch: Char) =
     when (ch) {
         '#' -> Rgb.of(0.35f, 0.33f, 0.36f)
         '~' -> Rgb.of(0.15f, 0.5f, 0.85f)

@@ -6,6 +6,7 @@ package io.github.lionblaze55.countermand.core.gfx
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.sim.Ev
 import io.github.lionblaze55.countermand.core.sim.Hex
+import io.github.lionblaze55.countermand.core.sim.Node
 import io.github.lionblaze55.countermand.core.sim.Sim
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -402,7 +403,8 @@ fun Renderer.events(
                         "mech" -> 2.2f
                         "plasma" -> 2.4f
                         "factory" -> 2.2f
-                        "silo" -> 2f
+                        "silo",
+                        "reactor" -> 2f
                         "drone" -> 0.7f
                         else -> 1.3f
                     }
@@ -586,6 +588,50 @@ fun Renderer.events(
                     sfx("boom3", X, Z)
                     sfx("collapse", X, Z)
                 }
+            "weld" -> {
+                if (v == null || !v.vis) continue
+                v.rec = 1.6f
+                v.yaw = atan2(wx(q.x) - v.x, wx(q.y) - v.z).takeIf { v.spd < 0.3f } ?: v.yaw
+                val x = v.x + (wx(q.x) - v.x) * 0.45f
+                val z = v.z + (wx(q.y) - v.z) * 0.45f
+                for (i in 0 until 5) spark(
+                    wx(q.x),
+                    0.8f,
+                    wx(q.y),
+                    rand(-1.6f, 1.6f),
+                    rand(0.8f, 2.6f),
+                    rand(-1.6f, 1.6f),
+                    0.35f,
+                    0.08f,
+                    Renderer.SPARK,
+                    9f,
+                )
+                // the beam from its arms to the work, half a second long: the next one follows on
+                val to = V.of(wx(q.x), if (q.tg >= Node.FIRST_ID) 1f else 0.75f, wx(q.y))
+                beams.add(Beam(V.of(x, 0.75f, z), to, Renderer.HEAL, 0.55f, 0.55f, 0.09f))
+                beams.add(Beam(V.of(x, 0.75f, z), to, Renderer.WHITE, 0.55f, 0.55f, 0.03f))
+                spark(to[0], to[1], to[2], 0f, 0f, 0f, 0.55f, 0.75f, Renderer.HEAL)
+            }
+            "arrive" -> { // dropped in: a streak from the sky, and the dust it lands in
+                if (!see(q.tx, q.ty)) continue
+                val x = wx(q.x)
+                val z = wx(q.y)
+                beams.add(Beam(V.of(x, 14f, z), V.of(x, 0.3f, z), col(q.o), 0.5f, 0.5f, 0.3f))
+                spark(x, 0.6f, z, 0f, 0f, 0f, 0.35f, 1.6f, col(q.o))
+                for (i in 0 until 10) puff(
+                    x,
+                    0.2f,
+                    z,
+                    rand(-2f, 2f),
+                    rand(0.2f, 0.8f),
+                    rand(-2f, 2f),
+                    rand(0.7f, 1.3f),
+                    0.6f,
+                    dustC,
+                    0.45f,
+                )
+                sfx("ready", x, z)
+            }
             "mended",
             "pad" ->
                 if (see(q.tx, q.ty)) {
@@ -850,8 +896,11 @@ private val BAR_TOP =
         "factory" to 2.3f,
         "spider" to 1.9f,
         "tank" to 1.55f,
+        "droid" to 1.45f,
         "silo" to 1.6f,
         "repair" to 2.2f,
+        "aegis" to 2.6f,
+        "reactor" to 2.1f,
         "laser" to 2f,
         "rocket" to 2f,
         "incend" to 2f,

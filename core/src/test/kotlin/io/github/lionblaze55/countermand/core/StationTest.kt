@@ -221,24 +221,63 @@ class StationTest {
     }
 
     @Test
-    fun aVehicleBesideItRepairsItInTwoTurns() {
+    fun aDroidBesideItRebuildsItInFourTurns() {
         val b = Board()
-        b.node.wreck = true
-        b.node.body.hp = 0.0
+        fun rubble() {
+            b.node.wreck = true
+            b.node.body.dead = true
+            b.node.body.hp = 0.0
+        }
+        rubble()
         b.turn()
         assertTrue("nothing repairs itself", b.node.wreck && b.node.body.hp == 0.0)
-        val d = b.put("tank", 1, b.pads[0])
+        val d = b.put("droid", 1, b.pads[0])
+        for (i in 1..3) {
+            b.turn()
+            assertTrue(b.node.wreck)
+            assertEquals("a stage a turn", i, b.node.stage)
+        }
         b.turn()
-        assertTrue(b.node.wreck)
-        b.turn()
-        assertTrue("two turns should do it", !b.node.wreck)
+        assertTrue("four turns should do it", !b.node.wreck)
+        assertEquals(4, b.node.stage)
         assertEquals(1, b.heard.count { it.k == "mended" })
         b.sim.s.ents.remove(d)
-        b.node.wreck = true
-        b.node.body.hp = 0.0
+        rubble()
         b.put("repair", 1, b.pads[1])
-        repeat(2) { b.turn() }
+        repeat(4) { b.turn() }
         assertTrue("a repair station does it by itself", !b.node.wreck)
+        b.sim.s.ents.removeAll { it.t == "repair" }
+        rubble()
+        for (i in 0..1) b.put("tank", 1, b.pads[i])
+        repeat(4) { b.turn() }
+        assertTrue("other vehicles take twice as long, so two of them do too", !b.node.wreck)
+    }
+
+    @Test
+    fun whatIsRebuiltCanBeShotDownOrTaken() {
+        val b = Board()
+        b.node.wreck = true
+        b.node.body.hp = 160.0
+        assertEquals(2, b.node.stage)
+        val hash = b.sim.hash()
+        b.node.wreck = false
+        assertTrue("devices tell a wreck from a damaged one", hash != b.sim.hash())
+        b.node.wreck = true
+        val before = b.sim.income(0)
+        b.shootAt(1)
+        assertTrue("some of it is gone: ${b.node.body.hp}", b.node.body.hp < 130 && b.node.wreck)
+        b.shootAt(4)
+        assertTrue("all of it is gone", b.node.body.dead && b.node.stage == 0)
+        // three quarters done, and then the other side takes it: they have a quarter left to do
+        b.node.body.dead = false
+        b.node.body.hp = 240.0
+        b.put("tank", 0, b.pads[0])
+        b.turn()
+        assertEquals(0, b.node.owner)
+        assertTrue(b.node.wreck && b.node.body.hp > 240.0)
+        repeat(2) { b.turn() }
+        assertTrue("finished by whoever took it", !b.node.wreck)
+        assertEquals(before + 100, b.sim.income(0))
     }
 
     @Test

@@ -68,6 +68,9 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     var rules = Rules()
         private set
 
+    /** The rules from before a scenario brought its own, to go back to on another map. */
+    var plain: Rules? = null
+
     val slots = ArrayList<Slot>()
     /**
      * The last thing worth telling the player: someone left, the room is full, the devices
@@ -391,6 +394,10 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         // to change as they like
         if (before.isNotEmpty()) slots.forEachIndexed { i, s -> s.team = i }
         scenario(sidesOf(id))
+        val plot = Data.map(id).plot
+        val back = plain ?: rules
+        plain = back.takeIf { plot != null }
+        rules = plot?.rules ?: back
         unready()
         changed()
     }

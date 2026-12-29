@@ -5,6 +5,8 @@
 package io.github.lionblaze55.countermand.core.game
 
 import io.github.lionblaze55.countermand.core.data.Data
+import io.github.lionblaze55.countermand.core.data.Part
+import io.github.lionblaze55.countermand.core.data.words
 import io.github.lionblaze55.countermand.core.gfx.units
 import io.github.lionblaze55.countermand.core.net.Session
 import io.github.lionblaze55.countermand.core.sim.*
@@ -47,9 +49,13 @@ private fun GameScreen.roomHud(n: Session) =
 /** What the card of a power station says about it. */
 private fun GameScreen.stationNote(b: Ent): String {
     val who = if (b.o < 0) "Nobody's" else sim.s.cfg.players[b.o].name
-    return if (!b.dead) who
-    else if (b.o < 0) "Rubble. Take it, and a vehicle beside it repairs it"
-    else "$who. Rubble: a vehicle beside it repairs it"
+    val n = sim.s.nodes.first { it.body === b }
+    if (!n.wreck) return who
+    val done = (100 * b.hp / sim.stats(b).hp).toInt()
+    return "$who. " +
+        (if (done == 0) "Rubble" else "$done% rebuilt") +
+        if (b.o < 0) ": take it, then vehicles beside it rebuild it"
+        else ": vehicles beside it rebuild it, a Repair Droid twice as fast"
 }
 
 /** A new pad in the list of what to build, at the price of the cheapest there is. */
@@ -69,6 +75,57 @@ private fun GameScreen.padItem(): Item {
     )
 }
 
+/** A scenario's goals and messages, in words. */
+private fun GameScreen.storyHud(): StoryHud? {
+    val st = sim.story?.takeIf { !attract } ?: return null
+    val players = sim.s.cfg.players
+    fun who(side: Int) =
+        players.firstOrNull { it.seat == side }?.let { if (it === players[me]) "you" else it.name }
+            ?: "nobody"
+    fun goal(i: Int): GoalHud {
+        val g = st.plot.goals[i]
+        return GoalHud(
+            g.words(sim.map, ::who),
+            if (Part.TURNS !in g.kind.parts || g.turns < 2) ""
+            else "${minOf(st.progress[i], g.turns)} of ${g.turns}",
+            st.done[i],
+        )
+    }
+    val all = st.plot.goals.indices.filter { st.team(st.plot.goals[it]) >= 0 }
+    val (ours, theirs) = all.partition { st.team(st.plot.goals[it]) == team }
+    val losers = sim.s.players.map { it.team }.distinct() - (sim.s.over ?: team)
+    return StoryHud(
+        sim.map.name,
+        st.plot.brief,
+        ours.map(::goal),
+        theirs.map { who(st.plot.goals[it].side) to goal(it) },
+        if (!unread || running) ""
+        else
+            st.notes
+                .filter { it.turn == sim.s.turn && (it.team < 0 || it.team == team) }
+                .joinToString("\n") { it.text },
+        opening && handTo == "",
+        when {
+            sim.s.over == null -> ""
+            sim.s.over == team && st.won(team) -> "Every goal is done."
+            sim.s.over != team && st.won(sim.s.over!!) -> "The other side reached its goals first."
+            sim.s.over != team && st.failed(team) -> "What you had to protect is gone."
+            losers.any(st::failed) -> "They lost what they had to protect."
+            else -> ""
+        },
+    )
+}
+
+/** The briefing has been read. */
+fun GameScreen.briefed() {
+    opening = false
+}
+
+/** What the scenario said has been read. */
+fun GameScreen.readNote() {
+    unread = false
+}
+
 internal fun GameScreen.publish() {
     val s = sim.s
     val e = ent(selected)
@@ -79,10 +136,11 @@ internal fun GameScreen.publish() {
             when (menu) {
                 "build" ->
                     Data.STRUCTURE_GROUPS.flatMap { (g, l) ->
-                        l.map {
-                            val t = Data.T.getValue(it)
-                            Item(it, t.name, t.cost, t.desc, energy() >= t.cost, false, g)
-                        } +
+                        l.filter { it in sim.structures }
+                            .map {
+                                val t = Data.T.getValue(it)
+                                Item(it, t.name, t.cost, t.desc, energy() >= t.cost, false, g)
+                            } +
                             if (g == "Base" && sim.s.cfg.rules.grow) listOf(padItem())
                             else emptyList()
                     }
@@ -90,42 +148,44 @@ internal fun GameScreen.publish() {
                     if (e == null) emptyList()
                     else
                         Data.VEHICLE_GROUPS.flatMap { (g, l) ->
-                            l.map {
-                                val t = Data.T.getValue(it)
-                                val made = plan.units[e.id]?.make
-                                val why =
-                                    if (made == it) ""
-                                    else
-                                        sim.whyNot(
-                                            me,
-                                            e,
-                                            it,
-                                            pending(e.id),
-                                            heavyOrders() -
-                                                (if (made != null && Data.T.getValue(made).arm) 1
-                                                else 0),
-                                        )
-                                Item(
-                                    it,
-                                    t.name,
-                                    t.cost,
-                                    if (made == it) "Ordered. Tap to take it back"
-                                    else why.ifEmpty { t.desc },
-                                    made == it ||
-                                        (why == "" &&
-                                            energy() +
-                                                (made?.let { m -> Data.T.getValue(m).cost } ?: 0) >=
-                                                t.cost),
-                                    made == it,
-                                    g,
-                                )
-                            }
+                            l.filter { it in sim.vehicles }
+                                .map {
+                                    val t = Data.T.getValue(it)
+                                    val made = plan.units[e.id]?.make
+                                    val why =
+                                        if (made == it) ""
+                                        else
+                                            sim.whyNot(
+                                                me,
+                                                e,
+                                                it,
+                                                pending(e.id),
+                                                heavyOrders() -
+                                                    (if (made != null && Data.T.getValue(made).arm)
+                                                        1
+                                                    else 0),
+                                            )
+                                    Item(
+                                        it,
+                                        t.name,
+                                        t.cost,
+                                        if (made == it) "Ordered. Tap to take it back"
+                                        else why.ifEmpty { t.desc },
+                                        made == it ||
+                                            (why == "" &&
+                                                energy() +
+                                                    (made?.let { m -> Data.T.getValue(m).cost }
+                                                        ?: 0) >= t.cost),
+                                        made == it,
+                                        g,
+                                    )
+                                }
                         }
                 "upgrades" ->
                     if (e == null) emptyList()
                     else
                         kin().let { all ->
-                            Data.upgrades(e.t).map { u ->
+                            sim.upgrades(e.t).map { u ->
                                 val own = all.all { u.id in it.up }
                                 val pend = all.count { u.id in pending(it.id) }
                                 val open =
@@ -231,7 +291,7 @@ internal fun GameScreen.publish() {
                 if (net == null && !running && here.none { s.players[it].alive })
                     (if (here.size > 1) "The bots won" else "You lost")
                 else ""
-            -1 -> "Nobody is left standing"
+            -1 -> if (s.players.any { it.alive }) "A draw" else "Nobody is left standing"
             else ->
                 if (here.size > 1)
                     s.cfg.players
@@ -255,12 +315,16 @@ internal fun GameScreen.publish() {
                 chips.add("DMG" to n(w.dmg))
                 chips.add("RNG" to w.range.toString())
             } else if (st.heal > 0) chips.add("REPAIR" to n(st.heal))
+            if (st.ward > 0) chips.add("SHIELDS" to n(st.ward))
+            if (st.make > 0) chips.add("ENERGY" to "+${st.make}")
             if (st.speed > 0) chips.add("SPD" to n(st.speed))
             Sel(
                 it.t,
                 type(it).name,
                 if (mine(it) && it.t != "node")
                     (if (it.id < 0) "Appears when the turn starts"
+                    else if (planning && it.t == "silo" && it.cd > 0)
+                        "Reloading. Fires again next turn"
                     else if (planning) whySpecial(it) ?: "" else "")
                 else if (it.t == "node") stationNote(it) else s.cfg.players[it.o].name,
                 (it.hp / st.hp).toFloat().coerceIn(0f, 1f),
@@ -401,5 +465,6 @@ internal fun GameScreen.publish() {
             alert = told != "" && toldBad,
             out = net?.phase == "play" && !s.players[me].alive,
             coming = planning && selected < 0,
+            story = storyHud(),
         )
 }

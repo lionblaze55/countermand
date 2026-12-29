@@ -270,6 +270,51 @@ fun <T> Choice(
     }
 }
 
+/**
+ * A number to turn up and down with a button on either side, through [steps] of sizes that make
+ * sense. [say] is how it reads.
+ */
+@Composable
+fun Stepper(now: Int, steps: List<Int>, say: (Int) -> String = { "$it" }, set: (Int) -> Unit) {
+    val down = steps.lastOrNull { it < now }
+    val up = steps.firstOrNull { it > now }
+    val play = LocalSound.current
+    @Composable
+    fun end(sign: String, to: Int?) =
+        Box(
+            Modifier.size(46.dp, 44.dp)
+                .background(if (to == null) Color.Transparent else Look.Button)
+                .clickable(enabled = to != null) {
+                    play("click")
+                    set(to!!)
+                },
+            Alignment.Center,
+        ) {
+            Txt(
+                sign,
+                20f,
+                if (to == null) Color(0xFF55677A) else Look.Ink,
+                bold = true,
+                lineHeight = 1f,
+            )
+        }
+    Row(
+        Modifier.height(44.dp).clip(Look.small).border(1.dp, Look.Line, Look.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        end("\u2212", down)
+        Txt(
+            say(now),
+            14f,
+            bold = true,
+            center = true,
+            lines = 1,
+            modifier = Modifier.widthIn(min = 58.dp).padding(horizontal = 8.dp),
+        )
+        end("+", up)
+    }
+}
+
 /** A setting on one line: what it is on the left, the control for it on the right. */
 @Composable
 fun Field(label: String, labelWidth: Dp = 128.dp, content: @Composable RowScope.() -> Unit) =

@@ -1,6 +1,5 @@
 package io.github.lionblaze55.countermand.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -311,33 +310,7 @@ private fun Lobby(host: Host, room: NetHud, leave: () -> Unit) {
     ) {
         if (closed) return@Sheet
         when (if (room.slots.isEmpty()) "Players" else tab) {
-            "Map" ->
-                if (room.host) MapRow(room.map) { id -> set { it.setMap(id) } }
-                else
-                    Data.map(room.map).let { m ->
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            MapPicture(
-                                m,
-                                Modifier.size(260.dp, 150.dp)
-                                    .clip(Look.small)
-                                    .background(Color(0xFF0B1118))
-                                    .padding(4.dp),
-                            )
-                            Column {
-                                Txt(m.name, Type.Title, bold = true)
-                                Txt("${m.w} by ${m.h}, ${sidesNote(m)}", Type.Body, Look.Dim)
-                                Txt(
-                                    "The host picks the map.",
-                                    Type.Small,
-                                    Look.Dim,
-                                    modifier = Modifier.padding(top = 6.dp),
-                                )
-                            }
-                        }
-                    }
+            "Map" -> MapTab(room, if (room.host) ({ id -> set { it.setMap(id) } }) else null)
             "Rules" ->
                 RulesTab(room.rules, if (room.host) ({ r -> set { it.setRules(r) } }) else null)
             else -> SideList(room, ::set)

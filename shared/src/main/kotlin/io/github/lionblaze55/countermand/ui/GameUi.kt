@@ -33,19 +33,20 @@ import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.GameMap
 import io.github.lionblaze55.countermand.core.game.Campaign
+import io.github.lionblaze55.countermand.core.game.Edit
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
-import io.github.lionblaze55.countermand.core.game.MapEdit
 import io.github.lionblaze55.countermand.core.game.MapStore
 import io.github.lionblaze55.countermand.core.game.Mission
 import io.github.lionblaze55.countermand.core.game.NetHud
 import io.github.lionblaze55.countermand.core.game.Saved
 import io.github.lionblaze55.countermand.core.game.backToEdit
 import io.github.lionblaze55.countermand.core.game.closeEdit
-import io.github.lionblaze55.countermand.core.game.editMap
 import io.github.lionblaze55.countermand.core.game.leaveNet
+import io.github.lionblaze55.countermand.core.game.openEdit
 import io.github.lionblaze55.countermand.core.game.resume
 import io.github.lionblaze55.countermand.core.game.setUp
+import io.github.lionblaze55.countermand.core.game.tryEdit
 import io.github.lionblaze55.countermand.core.net.Release
 import io.github.lionblaze55.countermand.core.net.Session
 import io.github.lionblaze55.countermand.core.sim.Rules
@@ -176,7 +177,7 @@ interface Host {
  * back.
  */
 class Nav(start: String = "menu") {
-    /** "menu" (the main menu), "play" (a battle) or "edit" (the map editor). */
+    /** "menu" (the main menu), "play" (a battle) or "edit" (either editor). */
     var screen by mutableStateOf(start)
     /**
      * A page open over the main menu, or over the menu of a battle: "", "bots", "settings", "help"
@@ -187,7 +188,7 @@ class Nav(start: String = "menu") {
     var paused by mutableStateOf(false)
     /** The battle on screen is a try-out of the map in the editor: leaving it goes back there. */
     var testing by mutableStateOf(false)
-    /** How often Back was pressed in the map editor, which asks before it throws changes away. */
+    /** How often Back was pressed in an editor, which asks before it throws changes away. */
     var backs by mutableStateOf(0)
     /**
      * What Back does, for everything that is open, the last one opened at the end: see [OnBack].
@@ -323,8 +324,8 @@ fun GameUi(host: Host, nav: Nav = remember { Nav() }, board: (@Composable () -> 
         0
     }
     LaunchedEffect(there) { if (there) host.saveDir?.let { d -> host.game { it.store(d) } } }
-    val openEdit = { e: MapEdit ->
-        host.game { it.editMap(e) }
+    val openEdit = { e: Edit ->
+        host.game { it.openEdit(e) }
         nav.panel = ""
         nav.paused = false
         nav.testing = false
@@ -421,7 +422,7 @@ fun GameUi(host: Host, nav: Nav = remember { Nav() }, board: (@Composable () -> 
                                 nav.screen = "menu"
                             },
                             test = {
-                                host.game { it.newMatch("u_edit", "normal", Rules()) }
+                                host.game { it.tryEdit() }
                                 nav.testing = true
                                 nav.screen = "play"
                             },
@@ -464,7 +465,7 @@ private fun MainMenu(
     start: () -> Unit,
     won: MutableState<Int>,
     play: (Mission) -> Unit,
-    openEdit: (MapEdit) -> Unit,
+    openEdit: (Edit) -> Unit,
 ) {
     val battles = s.battles
     val cleared = won.value
@@ -538,24 +539,24 @@ private fun MainMenu(
                         nav.panel = "campaign"
                     }
                 }
+                @Composable
+                fun RowScope.to(name: String, page: String) =
+                    MenuBtn(name, "", modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        nav.panel = page
+                    }
                 MenuRow {
-                    MenuBtn("Multiplayer", "", modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        nav.panel = "multi"
-                    }
-                    MenuBtn("Map editor", "", modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        nav.panel = "editor"
-                    }
+                    to("Multiplayer", "multi")
+                    to("How to play", "help")
                 }
                 MenuRow {
-                    MenuBtn("How to play", "", modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        nav.panel = "help"
-                    }
-                    MenuBtn("Settings", "", modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        nav.panel = "settings"
-                    }
+                    to("Map editor", "maps")
+                    to("Scenario editor", "scenes")
                 }
-                host.quit?.let { q ->
-                    MenuBtn("Quit", "", modifier = Modifier.fillMaxWidth()) { q() }
+                MenuRow {
+                    to("Settings", "settings")
+                    host.quit?.let { q ->
+                        MenuBtn("Quit", "", modifier = Modifier.weight(1f).fillMaxHeight()) { q() }
+                    }
                 }
                 Txt(
                     "Version ${host.version}",
@@ -622,7 +623,8 @@ private fun MainMenu(
                     }
                 }
             }
-        "editor" -> EditorList(host, close, openEdit)
+        "maps",
+        "scenes" -> key(nav.panel) { EditorList(host, nav.panel == "scenes", close, openEdit) }
         "multi" -> MultiPanel(host, s.net, s.found, battles, go, close) { nav.panel = "here" }
         "settings" -> SettingsPage(host, s.opt, close, won = won)
         "help" -> HelpPage(close)
@@ -667,12 +669,59 @@ internal fun MapCard(m: GameMap, on: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * Every map there is to play on, as pictures in one row. With more than fit, the row slides
- * sideways.
+ * What to play on: the maps, or the scenarios, as pictures in one row that slides sideways when
+ * there are more than fit, and what the scenario is about. The same for a battle here and in a
+ * room; whoever may not [pick] sees what was picked. [more] goes beside the choice between the two.
  */
 @Composable
-internal fun MapRow(now: String, pick: (String) -> Unit) = SlideRow {
-    for (m in Data.BATTLE_MAPS.values + Data.ownMaps()) MapCard(m, now == m.id) { pick(m.id) }
+internal fun MapTab(
+    room: NetHud,
+    pick: ((String) -> Unit)?,
+    more: @Composable RowScope.() -> Unit = {},
+) {
+    val m = Data.map(room.map)
+    var scenes by remember(pick == null, room.map) { mutableStateOf(m.plot != null) }
+    if (pick == null)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MapPicture(
+                m,
+                Modifier.size(220.dp, 128.dp)
+                    .clip(Look.small)
+                    .background(Color(0xFF0B1118))
+                    .padding(4.dp),
+            )
+            Column {
+                Txt(m.name, Type.Title, bold = true)
+                Txt("${m.w} by ${m.h}, ${sidesNote(m)}", Type.Body, Look.Dim)
+                Txt(
+                    "The host picks the ${if (m.plot != null) "scenario" else "map"}.",
+                    Type.Small,
+                    Look.Dim,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    else {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Choice(listOf(false to "Maps", true to "Scenarios"), scenes) { scenes = it }
+            Spacer(Modifier.weight(1f))
+            more()
+        }
+        key(scenes) {
+            SlideRow {
+                for (x in
+                    if (scenes) Data.SCENARIOS.values + Data.ownScenarios()
+                    else Data.BATTLE_MAPS.values + Data.ownMaps()) MapCard(x, room.map == x.id) {
+                    pick(x.id)
+                }
+            }
+        }
+    }
+    if (m.plot != null && m.plot!!.brief != "" && (pick == null || scenes))
+        Txt("${m.name}: ${m.plot!!.brief}", Type.Small + 0.5f, Look.Dim, lineHeight = 1.35f)
 }
 
 /**
@@ -707,13 +756,13 @@ private fun BotsPage(
             when {
                 r.canStart != "" -> r.canStart
                 tab == "Rules" ->
-                    "The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station, with no limit on planning."
+                    "The standard game is 5 seconds, 500 energy, 100 a turn and 100 a station, with no limit on planning. Stations after the third make half."
                 tab == "Players" ->
                     if (people) "Everyone plans in turn and hands the device on."
                     else if (r.slots.size > 2) "Bases with the same team number fight together."
                     else ""
                 else ->
-                    "${r.mapName}, ${if (r.rules == Rules()) "standard rules" else "your rules"}. " +
+                    "${r.mapName}, ${if (r.rules == Rules()) "standard rules" else if (r.rules == Data.map(r.map).plot?.rules) "its own rules" else "your rules"}. " +
                         (if (humans > 1) "$humans players here" else "You") +
                         (if (bots.isEmpty()) "."
                         else " against ${if (bots.size == 1) "a bot" else "${bots.size} bots"}.")
@@ -729,9 +778,9 @@ private fun BotsPage(
             "Rules" -> RulesTab(r.rules) { x -> set { it.setRules(x) } }
             "Players" -> SideList(r, ::set)
             else -> {
-                MapRow(r.map) { m -> set { it.setMap(m) } }
-                if (bots.isNotEmpty())
-                    Field("Bots", 48.dp) {
+                MapTab(r, { m -> set { it.setMap(m) } }) {
+                    if (bots.isNotEmpty()) {
+                        Txt("Bots", Type.Small + 0.5f, Look.Dim)
                         Choice(
                             Bot.BONUS.keys.map { it to it.cap() },
                             bots.map { it.level }.distinct().singleOrNull() ?: "",
@@ -739,6 +788,7 @@ private fun BotsPage(
                             set { it.level(l) }
                         }
                     }
+                }
             }
         }
     }

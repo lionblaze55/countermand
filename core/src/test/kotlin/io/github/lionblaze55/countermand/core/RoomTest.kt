@@ -4,8 +4,10 @@ import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.MapText
 import io.github.lionblaze55.countermand.core.data.Side
 import io.github.lionblaze55.countermand.core.game.MapEdit
+import io.github.lionblaze55.countermand.core.game.SceneEdit
 import io.github.lionblaze55.countermand.core.net.*
 import io.github.lionblaze55.countermand.core.sim.Cfg
+import io.github.lionblaze55.countermand.core.sim.Rules
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -167,25 +169,21 @@ class RoomTest {
      */
     @Test
     fun aScenarioSetsUpTheRoom() {
-        val e = MapEdit.from(Data.map("keep"), "Two on two")
-        assertEquals(listOf('A', 'B', 'C', 'D'), e.sides())
-        assertEquals("", MapText.read("x", e.text())!!.sides.joinToString())
-        assertEquals(listOf(1, 2, 3, 4), e.sides().map { e.teamOf(it) })
-        e.nextTeam('C')
-        assertEquals(4, e.teamOf('C'))
-        e.nextTeam('C')
-        e.nextTeam('D')
-        e.nextTeam('D')
-        assertEquals(listOf(1, 2, 1, 2), e.sides().map { e.teamOf(it) })
-        e.forBot('D', true)
+        val e = SceneEdit(Data.map("keep"), "Two on two")
+        fun teams() = e.scene.sides.map { it.team }
+        assertEquals(listOf(0, 1, 2, 3), teams())
+        for (i in listOf(2, 2, 3, 3)) e.change { it.nextTeam(i) }
+        assertEquals(listOf(0, 1, 0, 1), teams())
+        fun bot(i: Int) = e.change { sc -> sc.side(i) { it.copy(bot = true) } }
+        bot(3)
         assertTrue(e.problems().isEmpty())
         assertTrue(e.undo())
-        assertEquals(false, e.whoIs('D').bot)
-        e.forBot('D', true)
-        e.forBot('A', true)
+        assertEquals(false, e.scene.sides[3].bot)
+        bot(3)
+        bot(0)
         val m = MapText.read("u_two", e.text())!!
         assertEquals(listOf(Side(0, true), Side(1, false), Side(0, false), Side(1, true)), m.sides)
-        assertEquals(MapText.text(m), MapText.text(MapEdit.from(m).map("u_y")))
+        assertEquals(MapText.text(m), MapText.text(SceneEdit(m).map("u_y")))
         Data.register(m)
         // on this device: the player is at the first side for a player, with the teams of the map
         val s = here("u_two")
@@ -208,14 +206,30 @@ class RoomTest {
         )
         assertEquals("each", s.teamSet)
         // all on one team, or nobody to play: the editor says so
-        val one = MapEdit.blank("One", "ice", 21, 15)
-        one.forBot('A', true)
-        one.forBot('B', true)
+        val one = SceneEdit(MapEdit.blank("One", "ice", 21, 15).map())
+        one.change { sc -> sc.copy(sides = listOf(Side(0, true), Side(1, true))) }
         assertEquals(listOf("At least one side has to be for a player"), one.problems())
-        one.forBot('B', false)
+        one.change { sc -> sc.copy(sides = listOf(Side(1, true), Side(1, false))) }
+        assertEquals(listOf("Every side is on the same team"), one.problems())
+        one.change { it.nextTeam(1) }
         assertTrue(one.problems().isEmpty())
         assertEquals(listOf(Side(0, true), Side(1, false)), one.map().sides)
         Data.forget("u_two")
+    }
+
+    /** A scenario brings its own rules along, and they go again with it. */
+    @Test
+    fun aScenarioBringsItsRules() {
+        val s = here("fords")
+        val mine = Rules(start = 750, siege = false)
+        s.setRules(mine)
+        s.setMap("s_causeway")
+        assertEquals(Data.map("s_causeway").plot!!.rules, s.rules)
+        s.setRules(s.rules.copy(start = 2000))
+        s.setMap("s_holdout")
+        assertEquals(Data.map("s_holdout").plot!!.rules, s.rules)
+        s.setMap("gulch")
+        assertEquals(mine, s.rules)
     }
 
     /**
@@ -230,7 +244,7 @@ class RoomTest {
             repeat(80) {
                 val n = s.slots.size
                 when (r.nextInt(6)) {
-                    0 -> s.setMap(Data.BATTLE_MAPS.keys.random(r))
+                    0 -> s.setMap((Data.BATTLE_MAPS.keys + Data.SCENARIOS.keys).random(r))
                     1 -> s.move(r.nextInt(n), r.nextInt(n))
                     2 -> s.seat(r.nextInt(n), listOf("ai", "human", "closed").random(r))
                     3 -> s.team(r.nextInt(n))

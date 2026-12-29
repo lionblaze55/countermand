@@ -104,6 +104,7 @@ object Wire {
         if (r.guard) put("guard", 1)
         if (r.grow) put("grow", 1)
         if (r.raze) put("raze", 1)
+        if (r.modern) put("now", 1)
     }
 
     fun rules(j: JsonObject) =
@@ -118,6 +119,7 @@ object Wire {
             j["guard"] != null,
             j["grow"] != null,
             j["raze"] != null,
+            j["now"] != null,
         )
 
     fun cfg(c: Cfg): JsonObject = buildJsonObject {
