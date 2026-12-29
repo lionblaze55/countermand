@@ -59,7 +59,7 @@ class BuildingTest {
         val laser = b.put("laser", 0, near)
         val tank = b.put("tank", 0, b.pads.last())
         b.turn()
-        assertEquals(listOf(60.0, 60.0, 60.0), listOf(g.sh, hq.sh, laser.sh))
+        assertEquals(listOf(80.0, 80.0, 80.0), listOf(g.sh, hq.sh, laser.sh))
         assertEquals("not vehicles, not others", 0.0, tank.sh + foe.sh, 0.0)
         b.put(
             "aegis",
@@ -67,7 +67,7 @@ class BuildingTest {
             b.pads.first { k -> b.sim.s.ents.none { it.x == k % b.sim.w && it.y == k / b.sim.w } },
         )
         b.turn()
-        assertEquals("two do no more than one", 60.0, hq.sh, 0.0)
+        assertEquals("two do no more than one", 80.0, hq.sh, 0.0)
         b.sim.s.ents.removeAll { it.t == "aegis" }
         b.turn()
         assertEquals("without it the shield is gone again", 0.0, hq.sh, 0.0)

@@ -1501,7 +1501,7 @@ class Sim(val s: State) {
 
     private fun siege(): Double {
         val n = s.turn - Data.SIEGE_TURN
-        return if (!s.cfg.rules.siege || n <= 0) 1.0 else min(3.0, 1 + n * 0.07)
+        return if (!s.cfg.rules.siege || n <= 0) 1.0 else min(6.0, 1 + n * 0.07)
     }
 
     private fun applyHits() {

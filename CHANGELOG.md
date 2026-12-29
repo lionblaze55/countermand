@@ -29,8 +29,8 @@ Units
 - **Repair Droid:** small and unarmed, with one big arm. It repairs vehicles and buildings and rebuilds stations. Drones no longer repair.
 - An orbital strike costs 500 instead of 300. It hits as hard as before.
 - A Missile Silo fires every other turn.
-- **Defences hit harder:** the Laser Cannon does 20 damage a shot instead of 14, and the Incendiary Launcher sets fire to
-  everything within a tile of where it lands. Its fires no longer burn your own buildings.
+- **Defences hit harder:** the Laser Cannon does 22 damage a shot instead of 14, a Rocket Battery's rockets 34 instead of 30, and
+  the Incendiary Launcher sets fire to everything within a tile of where it lands. Its fires no longer burn your own buildings.
 - Mobile Artillery, the Giant Mech and the Plasmoid are stronger, the A.R.M. Fabricator costs 200 instead of 250, and the
   Striker is easier to shoot down.
 - The Plasmoid's special is called Surge, and the laser's upgrade against rockets Point Defence: two things each had

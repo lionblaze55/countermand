@@ -53,7 +53,7 @@ what it does. It is built the moment you press Execute. Until then, tap the plan
 |---|---|---|
 | Vehicle Factory | 300 | Builds one vehicle per turn. |
 | Mini Reactor | 200 | Makes 25 energy a turn, or 50 with the Overcharge upgrade (250). Only on the pads of your base, and easily destroyed. |
-| Shield Generator | 250 | Puts a shield of 60 points on every building within two tiles, new every turn. A second one nearby adds nothing. |
+| Shield Generator | 250 | Puts a shield of 80 points on every building within two tiles, new every turn. A second one nearby adds nothing. |
 | Repair Station | 300 | Repairs what is within two tiles. |
 | Laser Cannon | 250 | Steady defence against ground and air. |
 | Rocket Battery | 300 | One volley of three rockets per turn, with splash. |
