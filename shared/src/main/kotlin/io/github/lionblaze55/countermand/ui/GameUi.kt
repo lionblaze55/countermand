@@ -552,18 +552,30 @@ private fun MainMenu(
                     to("Map editor", "maps")
                     to("Scenario editor", "scenes")
                 }
+                @Composable
+                fun version(modifier: Modifier) =
+                    Txt(
+                        "Version ${host.version}",
+                        Type.Small,
+                        Color(0xFF7B8EA0),
+                        modifier = modifier,
+                    )
+                // a phone has no Quit, and no height to spare for one more line
+                val quit = host.quit
                 MenuRow {
                     to("Settings", "settings")
-                    host.quit?.let { q ->
-                        MenuBtn("Quit", "", modifier = Modifier.weight(1f).fillMaxHeight()) { q() }
-                    }
+                    if (quit != null)
+                        MenuBtn("Quit", "", modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            quit()
+                        }
+                    else
+                        version(
+                            Modifier.weight(1f)
+                                .align(Alignment.CenterVertically)
+                                .padding(start = 14.dp)
+                        )
                 }
-                Txt(
-                    "Version ${host.version}",
-                    Type.Small,
-                    Color(0xFF7B8EA0),
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                if (quit != null) version(Modifier.padding(top = 4.dp))
             }
     }
     when (nav.panel) {

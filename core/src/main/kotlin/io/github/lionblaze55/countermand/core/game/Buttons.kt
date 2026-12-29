@@ -296,7 +296,7 @@ internal fun GameScreen.whySpecial(e: Ent): String? {
         e.sc > 0 -> "${sp.name} is ready in ${e.sc} ${if (e.sc == 1) "turn" else "turns"}"
         sp.need != null && sp.need !in e.up && sp.need !in pending(e.id) ->
             Data.up(e.t, sp.need)!!.name.let { n ->
-                if (n == sp.name) "$n is an upgrade it doesn't have yet"
+                if (n == sp.name) "$n needs its upgrade"
                 else "${sp.name} needs the $n upgrade"
             }
         else -> null
