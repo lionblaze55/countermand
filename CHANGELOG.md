@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 3.8.0
 
 - **Vehicles no longer drive through each other.** They wait for the one in front or go round it. An idle friend that
   blocks the only way steps aside and comes back. Aircraft go round other aircraft, and climb over tall buildings and mechs.
