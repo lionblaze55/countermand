@@ -386,7 +386,7 @@ internal fun walk(walker: Walker) =
         }
         tap("Build")
         expect("Base", "the build list has no groups")
-        check(game.hud.menu.map { it.group }.distinct() == listOf("Base", "Weapons")) {
+        check(game.hud.menu.map { it.group }.distinct() == listOf("Base", "Support", "Weapons")) {
             "the groups of the build list: ${game.hud.menu.map { it.group }}"
         }
         game.choose("laser")

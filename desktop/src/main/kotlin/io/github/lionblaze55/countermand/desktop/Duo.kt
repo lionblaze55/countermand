@@ -9,6 +9,7 @@ package io.github.lionblaze55.countermand.desktop
 import io.github.lionblaze55.countermand.core.ai.Bot
 import io.github.lionblaze55.countermand.core.ai.BotMemory
 import io.github.lionblaze55.countermand.core.data.Data
+import io.github.lionblaze55.countermand.core.data.MapText
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.execute
 import io.github.lionblaze55.countermand.core.game.hostRoom
@@ -20,7 +21,9 @@ import kotlin.random.Random
 
 fun duo(turns: Int) {
     val gfx = Headless(160, 90)
-    for ((round, map) in listOf("fords", "country").withIndex()) {
+    // the last one is a scenario of the host's own, which the guest gets as text
+    Data.register(MapText.read("u_mine", MapText.text(Data.map("s_holdout")))!!)
+    for ((round, map) in listOf("fords", "country", "u_mine").withIndex()) {
         val ann = GameScreen(gfx.gl, "fords", "easy", 2, seed = 5L)
         val ben = GameScreen(gfx.gl, "gulch", "easy", 0, seed = 9L)
         val both = listOf(ann, ben)

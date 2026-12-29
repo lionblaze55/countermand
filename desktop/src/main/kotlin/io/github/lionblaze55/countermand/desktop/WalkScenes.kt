@@ -121,7 +121,9 @@ internal fun walkScenes(walker: Walker) =
         shot("scenes-event")
         tap("Done")
         tap("An area is entered")
-        tap("Cancel")
+        expect("Cancel", "picking the area of the event")
+        nav.back()
+        step(6)
         tap("[Back]")
         shot("scenes-events")
         until("an event without a place is not a problem") { e.problems().isNotEmpty() }

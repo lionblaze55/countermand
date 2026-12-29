@@ -114,7 +114,8 @@ private fun SideChips(host: Host, e: EditHud, now: Int, pick: (Int) -> Unit) =
 
 /** While a place is being picked: what to tap, how large an area is, and a way out. */
 @Composable
-internal fun PickBar(host: Host, e: EditHud, p: Picking, modifier: Modifier) =
+internal fun PickBar(host: Host, e: EditHud, p: Picking, modifier: Modifier) {
+    OnBack { host.game { it.editPicked(false) } }
     Row(
         modifier.panel(Look.shape).padding(start = 16.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         Arrangement.spacedBy(8.dp),
@@ -145,6 +146,7 @@ internal fun PickBar(host: Host, e: EditHud, p: Picking, modifier: Modifier) =
                 host.game { it.editPicked(true) }
             }
     }
+}
 
 private fun across(r: Int) = if (r == 0) "1 tile" else "${r * 2 + 1} tiles"
 
