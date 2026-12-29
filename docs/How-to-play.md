@@ -16,9 +16,11 @@ You win when every other headquarters is destroyed. You are out when yours is.
 
 ## Energy
 
-You start with 500 energy and your headquarters makes 100 a turn. Every power station you hold adds
-100 a turn, up to three of them; from the fourth on each adds 50. To take a station, keep a vehicle next to it for two seconds of action. An enemy vehicle
-next to it as well stops the clock. The ring around a station fills as it is being taken.
+You start with 500 energy and your headquarters makes 100 a turn. Every power station you hold adds 100 a turn, up to
+three of them; from the fourth on each adds 50. The yellow number at the top right is what you have left after everything planned this turn.
+
+To take a station, keep a vehicle next to it for two seconds of action. An enemy vehicle next to it as well stops the
+clock. The ring around a station fills as it is being taken.
 
 A station that someone holds can only be taken once its defenders are gone: every structure on its pads has to
 be destroyed, and none of its holder's vehicles may be within two tiles of it. A station nobody holds goes to
@@ -28,8 +30,9 @@ A **Mini Reactor** makes energy too, a little of it, without leaving home. See B
 
 ### Destroyed stations
 
-Artillery, a Plasmoid, a Missile Silo and an orbital strike can shoot a power station to rubble. Other units do it
-when you tell them to: select one, tap **Destroy station** and tap the station. Units never fire at a station by themselves.
+Any armed vehicle can shoot a power station to rubble: select it, tap **Destroy station** and tap the station. For
+artillery, the Plasmoid and a Missile Silo that button is **Fire at tile**. An orbital strike does it too. Nothing aims at
+a station by itself, but shells and missiles that land on one hurt it.
 
 A destroyed station makes no energy, and nothing new can be built there. Buildings that are already there keep working.
 It still belongs to whoever held it. To bring it back:
@@ -39,8 +42,6 @@ It still belongs to whoever held it. To bring it back:
 - Nothing is rebuilt while an enemy vehicle is beside it.
 - It looks different at every quarter, and the bar over it shows how far along it is.
 - What has been rebuilt can be shot down again. And whoever takes the station takes over what has been rebuilt.
-
-The yellow number at the top right is what you have left after everything planned this turn.
 
 ## Building
 

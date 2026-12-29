@@ -16,7 +16,7 @@ Energy
 - **Mini Reactor:** 25 energy a turn for 200, or 50 with an upgrade. Only at your base, and gone for good when destroyed. The
   Reactor upgrades of the factory and the headquarters are gone.
 - Power stations after the third make half.
-- **Power stations can be destroyed**, by artillery, silos and orbital strikes. They are rebuilt in four stages. What is
+- **Power stations can be destroyed** by any armed vehicle and by orbital strikes. They are rebuilt in four stages. What is
   rebuilt can be shot down again, or taken over by whoever takes the station.
 
 Building

@@ -251,7 +251,7 @@ internal fun HelpPage(close: () -> Unit, back: (() -> Unit)? = null) =
                 "Energy" to
                     "Your headquarters makes energy every turn and each power station you hold adds more. Keep a vehicle next to a station for two seconds of action to take it. One that somebody holds has to be cleared first: no structures of theirs on its pads and no vehicles of theirs within two tiles. The first three make the most; further ones make half.",
                 "Damage and repair" to
-                    "Artillery and orbital strikes can shoot a station to rubble. It makes nothing until it is rebuilt: any vehicle beside it does that, and a Repair Droid twice as fast. Every building is repaired by a quarter of its health a turn for each droid beside it or Repair Station near it. What is rebuilt can be shot down again or taken.",
+                    "Any armed vehicle can shoot a station to rubble when you tell it to, and so can an orbital strike. It makes nothing until it is rebuilt: any vehicle beside it does that, and a Repair Droid twice as fast. Every building is repaired by a quarter of its health a turn for each droid beside it or Repair Station near it. What is rebuilt can be shot down again or taken.",
                 "Building" to
                     "Tap Build, pick a structure, then tap one of the marked pads around your headquarters or a station you hold. New Pad in the same list buys one more place to build. Tap a factory to order a vehicle; it builds one a turn. The new vehicle shows beside it: tap where it should go, or an enemy, and it sets off as soon as it is built. Drag from the factory to give all its vehicles a place to go.",
                 "Orders" to
