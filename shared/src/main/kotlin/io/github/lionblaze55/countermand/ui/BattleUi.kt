@@ -764,7 +764,7 @@ internal fun BattleScreen(
                                     Icons.X,
                                     "Close",
                                     key = "Esc",
-                                    size = if (tiles) 40.dp else 46.dp,
+                                    size = if (tiles) 44.dp else 46.dp,
                                     glyph = 18.dp,
                                 ) {
                                     host.game { it.closeMenu() }
