@@ -407,7 +407,7 @@ internal fun GameScreen.whyNot(id: String): String {
                     .ifEmpty { if (energy() + (was?.cost ?: 0) < t.cost) short(t.cost) else "" }
         }
         "upgrades" -> {
-            val u = e?.let { Data.up(it.t, id) } ?: return ""
+            val u = e?.let { sim.upgrade(it.t, id) } ?: return ""
             if (id in pending(e.id)) ""
             else
                 kin()
@@ -444,7 +444,7 @@ internal fun GameScreen.picked(id: String) {
         "upgrades" ->
             if (e != null)
                 change {
-                    val u = Data.up(e.t, id)!!
+                    val u = sim.upgrade(e.t, id)!!
                     if (id in pending(e.id)) {
                         // taken back, and with it whatever was ordered on the strength of it
                         val gone = arrayListOf(id)

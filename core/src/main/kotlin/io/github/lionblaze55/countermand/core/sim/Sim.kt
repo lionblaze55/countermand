@@ -245,8 +245,16 @@ class Sim(val s: State) {
     val structures = Data.STRUCTURES.filter { modern || it !in Data.SINCE }
     val vehicles = Data.VEHICLES.filter { modern || it !in Data.SINCE }
 
-    fun upgrades(kind: String) =
-        Data.upgrades(kind).filter { !modern || kind to it.id !in Data.GONE }
+    private val offers =
+        Data.UP.keys.associateWith { kind ->
+            val all = Data.upgrades(kind)
+            if (modern) all.filter { kind to it.id !in Data.GONE }
+            else all.map { if (it.id == "arm") it.copy(cost = Data.BEFORE_FABRICATOR) else it }
+        }
+
+    fun upgrades(kind: String) = offers[kind].orEmpty()
+
+    fun upgrade(kind: String, id: String) = upgrades(kind).firstOrNull { it.id == id }
 
     // --- costs and permissions (the interface asks these too) ---
     fun income(pid: Int): Int {
@@ -264,9 +272,8 @@ class Sim(val s: State) {
     }
 
     fun canUpgrade(e: Ent, id: String, extra: List<String> = emptyList()): Boolean {
-        val u = Data.up(e.t, id) ?: return false
+        val u = upgrade(e.t, id) ?: return false
         val have = e.up + extra
-        if (u !in upgrades(e.t)) return false
         if (id in have || (u.req != null && u.req !in have)) return false
         return Data.UP.getValue(e.t).none { o -> o.id in have && (o.ex == id || u.ex == o.id) }
     }
@@ -496,7 +503,7 @@ class Sim(val s: State) {
             for ((id, up) in o.ups) {
                 val e = byId[id] ?: continue
                 if (e.o != pid || !canUpgrade(e, up)) continue
-                val u = Data.up(e.t, up)!!
+                val u = upgrade(e.t, up)!!
                 if (p.energy < u.cost) continue
                 p.energy -= u.cost
                 val a = stats(e)

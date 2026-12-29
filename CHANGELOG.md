@@ -29,6 +29,12 @@ Units
 - **Repair Droid:** small and unarmed, with one big arm. It repairs vehicles and buildings and rebuilds stations. Drones no longer repair.
 - An orbital strike costs 500 instead of 300. It hits as hard as before.
 - A Missile Silo fires every other turn.
+- **Defences hit harder:** the Laser Cannon does 20 damage a shot instead of 14, and the Incendiary Launcher sets fire to
+  everything within a tile of where it lands. Its fires no longer burn your own buildings.
+- Mobile Artillery, the Giant Mech and the Plasmoid are stronger, the A.R.M. Fabricator costs 200 instead of 250, and the
+  Striker is easier to shoot down.
+- The Plasmoid's special is called Surge, and the laser's upgrade against rockets Point Defence: two things each had
+  the names Overcharge and Interceptor.
 
 Looks
 - **Damage shows on everything the same way:** sparks at the first knocks, smoke and a lean at half health, fire and
@@ -37,7 +43,8 @@ Looks
 - A power station that falls blows its rings off, and rises again part by part as it is rebuilt.
 
 Also
-- About one bot in three plays defensively now.
+- About one bot in three plays defensively now. Bots also spend better: they answer aircraft with tanks and keep orbital
+  strikes for targets that are worth one.
 - Siege from turn 26 is on unless you turn it off.
 - Battles you have saved go on by the rules they began with. To play together, everybody needs this version.
 

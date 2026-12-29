@@ -66,7 +66,7 @@ class UnitType(
  * An upgrade. Numbers in [fx] add up, except dmg and cd which multiply; f sets a flag the rules
  * check.
  */
-class Upgrade(
+data class Upgrade(
     val id: String,
     val name: String,
     val cost: Int,
@@ -202,8 +202,9 @@ object Data {
             Orbital(it.i("cost"), it.i("range"), it.i("radius"), it.d("dmg"), it.d("at"))
         }
 
-    /** What an orbital strike cost before [Rules.modern]. */
+    /** What an orbital strike and the A.R.M. Fabricator cost before [Rules.modern]. */
     val BEFORE_ORBITAL = root["BEFORE"]!!.jsonObject.i("orbital")
+    val BEFORE_FABRICATOR = root["BEFORE"]!!.jsonObject.i("fabricator")
     /** How many stations make all they can; further ones make half. */
     val NODES_FULL = num("NODES_FULL").toInt()
     /** What came with [Rules.modern], and the upgrades that went with it. */

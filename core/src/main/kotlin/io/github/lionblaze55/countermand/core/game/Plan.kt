@@ -64,7 +64,7 @@ internal fun GameScreen.pz(e: Ent) = sim.posY(e).toFloat()
 private fun GameScreen.spent(): Int =
     plan.builds.sumOf { Data.T.getValue(it.first).cost } +
         plan.units.values.sumOf { d -> d.make?.let { Data.T.getValue(it).cost } ?: 0 } +
-        plan.ups.sumOf { (id, u) -> sim.byId[id]?.let { Data.up(it.t, u)?.cost } ?: 0 } +
+        plan.ups.sumOf { (id, u) -> sim.byId[id]?.let { sim.upgrade(it.t, u)?.cost } ?: 0 } +
         plan.units.entries.sumOf { (id, d) ->
             if (d.strike != null) sim.byId[id]?.let { sim.orbitalCost(it) } ?: 0 else 0
         } +

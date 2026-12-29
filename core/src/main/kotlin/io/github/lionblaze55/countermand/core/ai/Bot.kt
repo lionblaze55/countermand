@@ -492,7 +492,7 @@ class Bot(private val rnd: Random = Random.Default) {
         }
         fun upgrade(e: Ent, ids: List<String>): Boolean {
             for (id in ids) {
-                val u = Data.up(e.t, id) ?: continue
+                val u = sim.upgrade(e.t, id) ?: continue
                 if (
                     ups.none { it.first == e.id } && sim.canUpgrade(e, id) && cash - u.cost >= keep
                 ) {
@@ -567,7 +567,7 @@ class Bot(private val rnd: Random = Random.Default) {
                     "spider" to
                         (if (units.count { it.t == "spider" } < 1 + total / 4.0) 2.4 else 0.3),
                     "drone" to
-                        (if (units.any { it.t == "drone" }) 0.1 else if (s.turn > 2) 2.0 else 0.5),
+                        (if (units.any { it.t == "drone" }) 0.1 else if (cash > 500) 2.0 else 0.4),
                     "droid" to
                         (if (!s.cfg.rules.modern || units.any { it.t == "droid" } || total < 5) 0.0
                         else if (held.any { it.wreck }) 4.0
