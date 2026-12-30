@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 3.10.0
 
 - **New controls for the host of a room.** Every base has a line with buttons that say what they do: add a bot, set the
   level of each bot, put a player or a bot on another team, and kick either. Levels and teams used to go round one step
