@@ -216,8 +216,28 @@ internal fun Bench.saves() {
     game.store(host.saveDir) // the screens do this when they open, but none has been open yet
     game.newMatch("gulch", "easy")
     frames(3)
-    check(game.hud.battles.none { it.name == "Copper Gulch" }) {
-        "a battle where nothing happened yet is in the list"
+    // left on the very first turn, with something planned: Continue is there and so is the plan
+    check(game.hud.battles.any { it.name == "Copper Gulch" && it.turn == 1 }) {
+        "a battle that has just begun is not in the list"
+    }
+    game.build()
+    game.choose("laser")
+    frames(60)
+    game.sim.map.zone.entries
+        .first { z -> z.value == ("hq" to 0) }
+        .key
+        .let { tapTile(it % game.sim.w, it / game.sim.w) }
+    val planned = game.hud.energy
+    check(game.hud.canUndo && planned < game.sim.s.players[0].energy) { "nothing was planned" }
+    game.leaveNet()
+    frames(1)
+    game.resume(game.hud.battles.first { it.name == "Copper Gulch" }.id)
+    frames(2)
+    check(game.hud.energy == planned) { "Continue lost what was planned" }
+    game.startOver()
+    frames(2)
+    check(game.hud.battles.size == 1 && game.hud.energy > planned) {
+        "Start over kept the plan, or the old battle: ${game.hud.battles}"
     }
     repeat(3) {
         if (it == 0) {

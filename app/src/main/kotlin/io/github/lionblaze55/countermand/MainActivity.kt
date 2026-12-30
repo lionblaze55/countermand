@@ -31,6 +31,7 @@ import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.PORTRAIT_H
 import io.github.lionblaze55.countermand.core.game.PORTRAIT_W
+import io.github.lionblaze55.countermand.core.game.away
 import io.github.lionblaze55.countermand.core.game.back
 import io.github.lionblaze55.countermand.core.game.pointerCancel
 import io.github.lionblaze55.countermand.core.game.pointerDown
@@ -46,6 +47,7 @@ import io.github.lionblaze55.countermand.ui.UpdateView
 import io.github.lionblaze55.countermand.ui.Volumes
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.concurrent.thread
 
 /** The one activity: see the file comment for its two layers. */
 class MainActivity : ComponentActivity(), Host {
@@ -172,6 +174,13 @@ class MainActivity : ComponentActivity(), Host {
                 )
             )
         }
+    }
+
+    /** Held while the game is in front, so that hosts on the same Wi-Fi are heard. */
+    private val wifi by lazy {
+        (applicationContext.getSystemService(WIFI_SERVICE) as? android.net.wifi.WifiManager)
+            ?.createMulticastLock("countermand")
+            ?.apply { setReferenceCounted(false) }
     }
 
     // --- map files, through the system's own file chooser ---
@@ -410,6 +419,7 @@ class MainActivity : ComponentActivity(), Host {
 
     override fun onResume() {
         super.onResume()
+        runCatching { wifi?.acquire() }
         surface.onResume()
         sfx.resume()
         music.resume()
@@ -417,6 +427,10 @@ class MainActivity : ComponentActivity(), Host {
 
     override fun onPause() {
         super.onPause()
+        runCatching { wifi?.release() }
+        // the system may clear the game away while it is in the background: what is not on file yet
+        // is written down. The drawing thread does what it was handed before it stops
+        game { it.away() }
         surface.onPause()
         sfx.pause()
         music.pause()
@@ -424,6 +438,8 @@ class MainActivity : ComponentActivity(), Host {
 
     override fun onDestroy() {
         super.onDestroy()
+        // the game goes with this screen, but its room would stay open with nobody in it
+        game?.let { g -> thread { g.net { it.drop() } } }
         updater.close()
         sfx.release()
         music.release()

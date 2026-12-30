@@ -140,6 +140,7 @@ class GameScreen(
      * and to the side it is on.
      */
     internal fun world(name: String, x: Float, z: Float) {
+        if (attract) return // a turn that was left in the middle plays out behind the main menu
         val gap = io.github.lionblaze55.countermand.core.audio.Sounds.gap(name)
         if (time - (lastPlayed[name] ?: -9f) < gap) return
         val r = view.rig
@@ -248,6 +249,7 @@ class GameScreen(
         view = Renderer(gl, opt.quality)
         view.shakeOn = opt.shake
         view.onArrive = old.onArrive
+        view.onStep = old.onStep
         view.screenFbo = old.screenFbo
         view.resize(old.vw, old.vh)
         view.load(sim)
@@ -335,16 +337,14 @@ class GameScreen(
 
     // --- battles in progress (SavedBattles.kt) ---
     internal var battles: Battles? = null
-    /**
-     * The file of the battle on screen, and how it began. A battle against bots gets its file with
-     * its first turn: one where nothing has happened yet is nothing to go back to.
-     */
+    /** The file of the battle on screen, and how it began. */
     internal var file = ""
     internal var head: JsonObject? = null
 
     /** Says in which folder settings and battles are kept between runs. */
     fun store(dir: java.io.File) {
         battles = Battles(java.io.File(dir, "battles"))
+        unsaved = Unsaved(dir)
         optStore(java.io.File(dir, "options.json"))
     }
 
@@ -375,6 +375,8 @@ class GameScreen(
 
     /** The same, kept while it is being tried out in a battle, to go back to. */
     internal var draft: Edit? = null
+    /** Where work in an editor is kept when the game is closed in the middle of it. */
+    internal var unsaved: Unsaved? = null
     // tiles changed by the stroke in progress, shown as flat colour until the landscape is rebuilt
     internal val painted = HashMap<Int, Rgb>()
     internal var painting = false
@@ -493,7 +495,7 @@ class GameScreen(
         here.firstOrNull { sim.s.players[it].alive }?.let { if (here.size > 1) hand(it) }
     }
 
-    /** Gets a battle against bots ready to be written down when its first turn is played. */
+    /** Writes a battle on this device down, from its very beginning. */
     internal fun keep(more: Map<String, String>) {
         firstHere()
         head =
@@ -505,6 +507,8 @@ class GameScreen(
                 },
                 more,
             )
+        file = Net.newId()
+        battles?.start(file, head!!)
     }
 
     internal fun begin(cfg: Cfg, room: Boolean = net != null) {
@@ -634,12 +638,6 @@ class GameScreen(
     internal fun run(bundle: Map<Int, Orders>) {
         // the turn is on file before any of it is seen: closing the game in the middle of it goes
         // back to its end
-        head
-            ?.takeIf { file == "" }
-            ?.let {
-                file = Net.newId()
-                battles?.start(file, it)
-            }
         battles?.add(file, line(bundle))
         val new = coming().toMap()
         sim.begin(bundle)
@@ -783,7 +781,7 @@ class GameScreen(
                 for (e in sim.s.ents) before[e.id] = floatArrayOf(px(e), pz(e))
                 val happened = sim.step()
                 view.events(happened, sim, this::see, this::world)
-                if (live == null) news(happened)
+                if (live == null && !attract) news(happened)
                 done++
                 if (sim.s.over != null || done >= sim.ticks)
                     if (live != null) stopReplay()
@@ -858,7 +856,8 @@ class GameScreen(
         view.grid =
             if (planning) 0.38f
             else 0.1f // the tile lines: there to plan by, nearly gone while the turn plays
-        if (handTo == "") view.units(sim, alpha, dt * pace, team, watching) { before[it] }
+        if (handTo == "" || attract)
+            view.units(sim, alpha, dt * pace, team, watching) { before[it] }
         view.projectiles(sim, alpha, this::see)
         if (!attract && handTo == "") {
             if (planning) marks()

@@ -4,6 +4,8 @@
     <!-- The update check against GitHub, and downloading an update. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Hosts on the same Wi-Fi say where they are to everyone at once, which many phones do not hear without this. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Lets the built-in updater hand a downloaded release to Android's installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />

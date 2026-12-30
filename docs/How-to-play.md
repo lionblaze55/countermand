@@ -293,8 +293,8 @@ device changes hands.
 
 ## Stopping and going on later
 
-Every battle is saved after each turn: against bots, in the campaign and with other people. You can close the
-game at any time.
+Every battle is saved as you play, from the start: against bots, in the campaign and with other people. You can
+close the game at any time. Against bots, the orders you have planned but not executed yet are kept too.
 
 - **Continue** on the main menu goes back into the last battle you played. The button beside it lists all of
   them.
@@ -308,8 +308,8 @@ game at any time.
   **Keep playing with a bot** goes on without them; they can still join later. On a local network everyone has to
   be on the same network again.
 - If one of you has played further than the others, that is the battle that goes on.
-- An update that changes the rules clears the saved battles, because they would play out differently. Campaign
-  progress, settings and your own maps stay.
+- An update that changes the rules ends the saved battles, because they would play out differently. The main menu
+  says so afterwards. Campaign progress, settings and your own maps stay.
 
 ## Map editor
 
@@ -336,6 +336,8 @@ landscapes), a copy of a built-in one, or open one of your own.
 - **Mirror** paints the opposite side of the map at the same time, which keeps a map fair for both sides.
 - The line at the bottom says what still stops the map from being playable. **Try it** starts a battle
   against bots on it. **Save** puts it in the list of maps for battles and for multiplayer.
+  A name another map has already gets a number, so nothing is ever written over.
+- If the game is closed before you have saved, the editor's list offers to go on with it next time.
 
 ## Scenario editor
 

@@ -267,7 +267,7 @@ internal fun GameScreen.publish() {
             draft?.special == true && spec != null -> "${spec.name}: ${spec.desc}"
             else -> ""
         }
-    if (s.over != null && !announced) {
+    if (s.over != null && !announced && !attract) {
         announced = true
         ui(if (s.over == team) "win" else "lose")
     }
@@ -413,6 +413,7 @@ internal fun GameScreen.publish() {
             chat = said.map { it.first to it.second },
             canReplay = log.isNotEmpty() && !running,
             battles = battles?.list() ?: emptyList(),
+            expired = battles?.expired ?: 0,
             planLeft = if (timed()) kotlin.math.ceil(planLeft).toInt().coerceAtLeast(0) else -1,
             opt = opt,
             mapId = sim.map.id,

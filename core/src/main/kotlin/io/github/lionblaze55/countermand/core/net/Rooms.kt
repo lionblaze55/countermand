@@ -44,12 +44,28 @@ object Net {
 
     fun newId() = ByteArray(6).also(rnd::nextBytes).joinToString("") { "%02x".format(it) }
 
+    /**
+     * How likely a network connection is the one the other players are on, by its name; lower is
+     * better. Wi-Fi and cable come first. Mobile data, VPNs and the networks inside a computer
+     * (Docker, virtual machines) have addresses of the same kind, but nobody can join on those.
+     */
+    fun rank(name: String): Int =
+        when {
+            Regex("wl|eth|en|ap|swlan|softap").matchesAt(name, 0) -> 0
+            Regex(
+                    "docker|br-|veth|virbr|vmnet|vbox|tun|tap|wg|tailscale|zt|ppp|v4-|rmnet|ccmni|pdp"
+                )
+                .matchesAt(name, 0) -> 2
+            else -> 1
+        }
+
     /** This device's address on the local network, for others to type in. */
     fun localAddress(): String =
         runCatching {
                 NetworkInterface.getNetworkInterfaces()
                     .toList()
                     .filter { it.isUp && !it.isLoopback }
+                    .sortedBy { rank(it.name) }
                     .flatMap { it.inetAddresses.toList() }
                     .filterIsInstance<Inet4Address>()
                     .firstOrNull { it.isSiteLocalAddress }

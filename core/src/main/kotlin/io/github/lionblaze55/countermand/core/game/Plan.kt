@@ -192,17 +192,14 @@ fun GameScreen.execute() {
     lockHere(mineOrders)
 }
 
-/** Takes these orders over as the plan, as if they had been given by hand. The checks use it. */
+/** Takes these orders over as the plan, as if they had been given by hand: see [orders]. */
 fun GameScreen.planAs(o: Orders) {
-    plan =
-        Plan(
-            HashMap(
-                o.units.mapValues { (_, u) -> Draft(u.p, u.t, u.make, u.special, u.strike, u.g) }
-            ),
-            ArrayList(o.builds),
-            ArrayList(o.ups),
-            ArrayList(o.pads),
-        )
+    fun draft(u: UnitOrder) = Draft(u.p, u.t, u.make, u.special, u.strike, u.g)
+    val units = HashMap(o.units.mapValues { draft(it.value) })
+    for ((id, u) in o.units) u.first
+        ?.takeIf { it.p != null || it.t != null || it.g != null }
+        ?.let { units[-id] = draft(it) }
+    plan = Plan(units, ArrayList(o.builds), ArrayList(o.ups), ArrayList(o.pads))
 }
 
 internal fun GameScreen.orders() =

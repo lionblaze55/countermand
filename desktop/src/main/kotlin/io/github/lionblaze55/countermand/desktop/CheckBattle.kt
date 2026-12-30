@@ -155,6 +155,10 @@ internal fun Bench.battle() {
     frames(1)
     tapTile(mid[0] + 2, mid[1] - 1)
     check(game.hud.stops == 2) { "the second tile was not added as a stop: ${game.hud.stops}" }
+    repeat(12) { tapTile(mid[0] + it % 2 * 2, mid[1] - it % 2) }
+    check(game.hud.stops == 12 && game.hud.alert) {
+        "one stop too many should be refused, and the others stay: ${game.hud.stops}"
+    }
     game.addStop()
     tapTile(mid[0], mid[1])
     check(game.hud.stops == 1) { "with Stops off a tap should replace the path: ${game.hud.stops}" }

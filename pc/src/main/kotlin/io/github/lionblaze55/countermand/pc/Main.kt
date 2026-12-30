@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import io.github.lionblaze55.countermand.core.game.GameScreen
 import io.github.lionblaze55.countermand.core.game.Hud
+import io.github.lionblaze55.countermand.core.game.away
 import io.github.lionblaze55.countermand.core.game.back
 import io.github.lionblaze55.countermand.core.game.boxSelect
 import io.github.lionblaze55.countermand.core.game.build
@@ -369,6 +370,7 @@ fun main() {
         }
         glfwSwapBuffers(win)
     }
+    game.away()
     sound.close()
     ui.close()
     glfwDestroyWindow(win)

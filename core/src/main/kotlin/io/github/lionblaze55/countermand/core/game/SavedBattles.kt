@@ -1,5 +1,5 @@
 /*
- * Battles that can be gone back to. Every battle is on file from its first turn (Battles.kt keeps
+ * Battles that can be gone back to. Every battle is on file from its beginning (Battles.kt keeps
  * the files): this is what writes them, puts one back on screen, finds the other players of a
  * multiplayer battle again, and shows the last turn a second time. The fields are under "battles
  * in progress" in GameScreen.kt.
@@ -50,6 +50,25 @@ fun GameScreen.forget(id: String) {
 }
 
 /**
+ * The player leaves: to the main menu, to another app, or for good. What could be lost with that is
+ * written down: the orders planned for the coming turn, and unsaved work in an editor. Whoever runs
+ * the game calls this when it closes or goes to the background.
+ */
+fun GameScreen.away() {
+    unsaved?.keep(edit ?: draft ?: return planned())
+}
+
+/**
+ * Keeps the plan for the coming turn. Not where people pass the device round: a plan is its maker's
+ * own.
+ */
+internal fun GameScreen.planned() {
+    if (net != null || file == "" || here.size > 1 || (running && live == null)) return
+    val o = Wire.orders(orders())
+    battles?.plan(file, o.takeIf { it.isNotEmpty() })
+}
+
+/**
  * Goes back to a battle from the list. It is on screen at once, as it was. In multiplayer the
  * others are then looked for: see [look].
  */
@@ -71,7 +90,8 @@ fun GameScreen.resume(id: String) {
     step = (lines.lastOrNull()?.get("s") as? JsonPrimitive)?.content?.toInt() ?: 0
     file = id
     head = h
-    if (sim.s.over != null) forget() else if (net) look()
+    if (sim.s.over != null) forget()
+    else if (net) look() else battles?.plan(id)?.let { o -> runCatching { planAs(Wire.orders(o)) } }
 }
 
 /**

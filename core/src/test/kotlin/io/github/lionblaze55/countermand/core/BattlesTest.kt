@@ -39,9 +39,26 @@ class BattlesTest {
         val b = Battles(dir)
         assertEquals(setOf("now", "own"), b.list().map { it.id }.toSet())
         assertFalse(File(dir, "old.battle").exists())
+        assertEquals("the player is told that one had to go", 1, b.expired)
+        assertEquals("once", 0, Battles(dir).expired)
         assertEquals("fords", cfg(b, "now").map)
         assertEquals(Rules(), cfg(b, "now").rules)
         assertEquals("a map somebody made comes with it", "Mine", Data.map(cfg(b, "own").map).name)
+    }
+
+    @Test
+    fun aPlanIsKeptUntilItsTurnIsPlayed() {
+        val dir = Files.createTempDirectory("battles").toFile()
+        File(dir, "x.battle").writeText(head("gulch") + "\n")
+        val plan = Wire.orders(Orders(builds = listOf(Triple("laser", 1, 9))))
+        Battles(dir).plan("x", plan)
+        val b = Battles(dir)
+        assertEquals(plan, b.plan("x"))
+        b.add("x", buildJsonObject { put("b", Wire.bundle(mapOf(0 to Orders()))) })
+        assertEquals(null, Battles(dir).plan("x"))
+        b.plan("x", plan)
+        b.drop("x")
+        assertEquals("nothing is left of a battle that is gone", 0, dir.list()!!.size)
     }
 
     @Test

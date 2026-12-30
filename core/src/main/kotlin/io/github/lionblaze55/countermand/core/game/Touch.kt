@@ -17,6 +17,9 @@ import kotlin.math.max
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
+/** The most stops one vehicle's way can have. */
+private const val MAX_STOPS = 12
+
 /** Moves the view to a place on the map's plane: a tap on the overview map. */
 fun GameScreen.lookAt(x: Float, y: Float) {
     if (attract || edit != null) return
@@ -478,6 +481,10 @@ internal fun GameScreen.order(who: List<Ent>, x: Float, y: Float) {
         )
         return
     }
+    if (adding && target == null && who.all { pathOf(it).size >= MAX_STOPS }) {
+        refuse("$MAX_STOPS stops are the most there can be")
+        return
+    }
     fun ui(name: String) {
         if (sound != "attack") sound = name
     } // one sound for the whole group, not one each
@@ -494,11 +501,11 @@ internal fun GameScreen.order(who: List<Ent>, x: Float, y: Float) {
                 }
             } else if (tile != null && (type(e).speed != 0.0 || factory)) {
                 // one more stop on the way if stops are being added, otherwise a new way
-                val old = d.p
+                // (a way it is still on from an earlier turn is gone on with too)
+                val old = if (adding && !factory) pathOf(e) else emptyList()
                 d.p =
-                    if (adding && old != null && old.isNotEmpty() && old.size < 12)
-                        (if (old.last().contentEquals(tile)) old else old + tile)
-                    else listOf(tile)
+                    if (old.size >= MAX_STOPS || old.lastOrNull().contentEquals(tile)) old
+                    else old + tile
                 d.t = null
                 d.g = null
                 ui("order")

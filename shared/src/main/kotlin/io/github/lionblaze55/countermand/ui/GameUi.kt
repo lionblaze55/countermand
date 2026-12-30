@@ -51,7 +51,6 @@ import io.github.lionblaze55.countermand.core.net.Release
 import io.github.lionblaze55.countermand.core.net.Session
 import io.github.lionblaze55.countermand.core.sim.Rules
 
-/** What the screens need from the device they run on. */
 /**
  * The small pictures of units, which the game draws as pixels, kept as pictures the buttons can
  * show. There is one set for each colour. [make] turns pixels into a picture the way this kind of
@@ -66,6 +65,7 @@ class Portraits(private val make: (IntArray) -> ImageBitmap) {
     }
 }
 
+/** What the screens need from the device they run on. */
 interface Host {
     val version: String
     val font: FontFamily
@@ -497,22 +497,23 @@ private fun MainMenu(
                     lineHeight = 1.05f,
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
-                // with a battle under way the first thing offered is to go on with it; the rest
-                // are
-                // one tap further
+                // with a battle under way the first thing offered is to go on with it; the rest are
+                // one tap further. Without one the button stays, and says why it does nothing
                 val last = battles.firstOrNull()
                 val missions = Campaign.MISSIONS.size
-                if (battles.isNotEmpty())
-                    MenuRow {
-                        if (last != null)
-                            MenuBtn(
-                                "Continue",
-                                "${last.name}, turn ${last.turn}, with ${last.with}",
-                                main = true,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            ) {
-                                go(last)
-                            }
+                MenuRow {
+                    MenuBtn(
+                        "Continue",
+                        if (last != null) "${last.name}, turn ${last.turn}, with ${last.with}"
+                        else if (s.expired > 0) "The update ended your saved battles"
+                        else "No battle to go on with",
+                        main = last != null,
+                        enabled = last != null,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        last?.let(go)
+                    }
+                    if (last != null)
                         MenuBtn(
                             "Saved",
                             if (battles.size == 1) "1 battle" else "${battles.size} battles",
@@ -520,9 +521,7 @@ private fun MainMenu(
                         ) {
                             nav.panel = "battles"
                         }
-                    }
-                // everything else keeps its place whether there is a battle to go on with or
-                // not
+                }
                 MenuRow {
                     MenuBtn(
                         "Play against bots",
@@ -921,8 +920,10 @@ private fun UpdateDialog(host: Host) {
             else if (up.message != "") up.message
             else
                 "You have ${host.version}." +
-                    if (r.size > 0) " The download is ${"%.1f".format(r.size / 1_048_576f)} MB."
-                    else "",
+                    (if (r.size > 0) " The download is ${"%.1f".format(r.size / 1_048_576f)} MB."
+                    else "") +
+                    if (host.hud()?.battles.isNullOrEmpty()) ""
+                    else " An update can change the rules, and that ends saved battles.",
         noteColor = if (p == null && up.message != "") Look.Bad else Look.Dim,
         footer = {
             if (p == null) {

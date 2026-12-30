@@ -1,5 +1,22 @@
 # Changelog
 
+## Next
+
+- **Continue is always on the main menu.** It used to appear only once a battle had a finished turn, so a battle you left on
+  the first turn was gone, although the menu said it was saved. Battles are now saved from the start, and against bots the
+  orders you had planned are kept as well.
+- If an update ends your saved battles because it changes the rules, the main menu says so. The update window warns you
+  before.
+- **Work in the editors is not lost any more** when the game is closed or Android clears it away in the background. The
+  editor's list offers to go on with it.
+- Saving a map under a name you have used already no longer writes over the other map. Deleting one takes a second tap.
+- Adding stops to a vehicle that is still on its way adds to that way instead of replacing it, and a 13th stop no longer
+  wipes out the other twelve.
+- Hosting on a local network shows your Wi-Fi or cable address, not the one of a VPN, mobile data or Docker. Phones that ignore
+  messages sent to the whole network can now hear hosts on it too.
+- Giant Mechs no longer lose the sound of their steps after a change of the graphics level.
+- A battle left in the middle of a turn no longer plays its sounds behind the main menu.
+
 ## 3.9.0
 
 - **Mini Reactors can stand at power stations** you hold, not just at your base. They cost 250 now (was 200).

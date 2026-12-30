@@ -26,16 +26,25 @@ class MapStore(private val dir: File) {
                     .getOrNull()
             }
 
+    /**
+     * Saves what is being made in its own file. Under a name another map has already it gets a
+     * number, so that nothing is ever written over but itself.
+     */
     fun save(e: Edit): GameMap {
         dir.mkdirs()
+        if (file(e.name).let { it.exists() && it.name != e.file }) e.name = freeName(e.name)
         val f = file(e.name)
         f.writeText(e.text())
+        e.file = f.name
         e.saved()
         return MapText.read("u_" + f.name.removeSuffix(".map"), f.readText())!!
     }
 
+    /** The file a saved map is in. */
+    fun fileOf(m: GameMap) = m.id.removePrefix("u_") + ".map"
+
     fun delete(m: GameMap) {
-        File(dir, m.id.removePrefix("u_") + ".map").delete()
+        File(dir, fileOf(m)).delete()
     }
 
     /**
@@ -52,12 +61,12 @@ class MapStore(private val dir: File) {
         return MapText.read("u_" + f.name.removeSuffix(".map"), f.readText())
     }
 
-    /** A name no saved map has yet: "My map", "My map 2", ... */
-    fun freeName(base: String = "My map"): String {
-        val taken = all().map { it.name.lowercase() }.toSet()
-        if (base.lowercase() !in taken) return base
-        var n = 2
-        while ("$base $n".lowercase() in taken) n++
-        return "$base $n"
-    }
+    /**
+     * A name no saved map has yet: "My map", "My map 2", ... Names that would share a file ("Map 1"
+     * and "map-1") count as the same.
+     */
+    fun freeName(base: String = "My map"): String =
+        (sequenceOf(base) + generateSequence(2) { it + 1 }.map { "$base $it" }).first {
+            !file(it).exists()
+        }
 }

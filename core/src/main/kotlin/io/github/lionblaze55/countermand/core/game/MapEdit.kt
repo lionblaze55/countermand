@@ -42,6 +42,8 @@ class MapEdit(
     // the other bases
     init {
         for (k in 0 until w * h) if (cells[k] == 'H') freeLetter()?.let { cells[k] = it }
+        // half a gate, from work that was kept before it had its other end
+        for (k in 0 until w * h) if (cells[k] == 'T') cells[k] = '.'
     }
 
     /** What a tap paints. '?' is the hand: it paints nothing, so one finger moves the view. */

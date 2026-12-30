@@ -15,6 +15,13 @@ import org.junit.Test
 
 /** Setting up a battle: who has which base, on which team, in which colour. */
 class RoomTest {
+    @Test
+    fun theAddressShownIsTheOneOthersCanReach() {
+        val all = listOf("docker0", "rmnet_data0", "tun0", "usb0", "wlan0", "br-1f2e", "enp3s0")
+        assertEquals(setOf("wlan0", "enp3s0"), all.filter { Net.rank(it) == 0 }.toSet())
+        assertEquals(listOf("usb0"), all.filter { Net.rank(it) == 1 })
+    }
+
     private fun here(map: String = "keep") =
         Session(HereRoom(), "me", "Ann").also { it.setMap(map) }
 

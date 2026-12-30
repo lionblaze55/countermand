@@ -36,8 +36,9 @@ fun GameScreen.backToEdit() {
 /** Leaves the editor. The main menu's backdrop goes back to an ordinary map. */
 fun GameScreen.closeEdit() {
     edit = null
-    draft = null
     newMatch(if (mapId.startsWith("u_")) "fords" else mapId, with = Rules())
+    draft = null // only now: that board is no battle to go back to
+    unsaved?.done()
 }
 
 /** Plays what is being made against bots, a scenario by its own rules. */
@@ -45,6 +46,15 @@ fun GameScreen.tryEdit() {
     val m = (edit ?: return).map()
     Data.register(m)
     newMatch(m.id, "normal", m.plot?.rules ?: Rules())
+}
+
+/** Saves what is being made. Its name then, or null if it could not be written. */
+fun GameScreen.saveEdit(store: MapStore): String? {
+    val e = edit ?: return null
+    val m = runCatching { store.save(e) }.getOrNull() ?: return null
+    Data.register(m)
+    unsaved?.done()
+    return m.name
 }
 
 fun GameScreen.editMirror() {

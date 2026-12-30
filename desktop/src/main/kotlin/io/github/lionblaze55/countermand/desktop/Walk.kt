@@ -176,7 +176,7 @@ internal fun walk(walker: Walker) =
         expect("You give up.", "what Abandon means", part = true)
         tap("Tap again")
         menu()
-        check(!sees("Continue")) { "an abandoned battle is still offered" }
+        check(sees("No battle to go on with")) { "an abandoned battle is still offered" }
         println(
             "walk, hosting on this network, the room's buttons, Save and exit, Continue and Abandon: ok"
         )
@@ -575,7 +575,7 @@ internal fun walk(walker: Walker) =
         tap("Abandon")
         tap("Tap again")
         menu()
-        check(!sees("Continue")) { "an abandoned battle is still offered" }
+        check(sees("No battle to go on with")) { "an abandoned battle is still offered" }
         tap("Campaign")
         expect("First orders", "the campaign list")
         tap("Play")
@@ -624,6 +624,8 @@ internal fun walk(walker: Walker) =
             "the exported map lost its painted land"
         }
         tapBeside("Twin Fords copy", "Delete")
+        check(sees("Twin Fords copy")) { "one tap was enough to delete a map" }
+        tap("Tap again")
         gone("Twin Fords copy", "a deleted map stayed in the list")
         tap("Import")
         expect("Imported Twin Fords copy.", "importing did not say so")
@@ -636,7 +638,28 @@ internal fun walk(walker: Walker) =
             "the imported map lost its painted land"
         }
         tapBeside("Twin Fords copy", "Delete")
+        check(sees("Twin Fords copy")) { "one tap was enough to delete a map" }
+        tap("Tap again")
         gone("Twin Fords copy", "a deleted map stayed in the list")
+        outside()
+        menu()
+        // the game was closed in the middle of something: the list offers to go on with it
+        io.github.lionblaze55.countermand.core.game
+            .Unsaved(host.saveDir!!)
+            .keep(e.also { it.unsaved() })
+        tap("Editor")
+        expect("Not saved yet when the game was closed", "work that was not saved is not offered")
+        shot("editor-unsaved")
+        tap("Go on with it")
+        until("the editor did not open") { nav.screen == "edit" && game.edit !== e }
+        check(game.hud.edit?.changed == true) { "it opened as if it were saved" }
+        nav.backs++
+        step(6)
+        tap("Leave without saving")
+        menu()
+        tap("Editor")
+        expect("Start a new map", "the editor's list")
+        check(!sees("Go on with it")) { "work that was thrown away is still offered" }
         outside()
         menu()
         tap("Play against bots")

@@ -168,7 +168,7 @@ internal fun BattlesPage(host: Host, battles: List<Saved>, close: () -> Unit, go
         close,
         "Saved battles",
         note =
-            "Every battle is saved after each turn. In multiplayer, everyone picks Continue to meet again.",
+            "Every battle is saved as you play. In multiplayer, everyone picks Continue to meet again.",
     ) {
         if (battles.isEmpty())
             Txt(
@@ -260,7 +260,7 @@ internal fun HelpPage(close: () -> Unit, back: (() -> Unit)? = null) =
                 "The view" to
                     "Drag the ground to move, pinch to zoom, twist with two fingers to turn. With a mouse: the wheel zooms, dragging with the right button turns, and a right click puts away what is open. The compass button puts the view back. Hold any button without words to see its name.",
                 "Stopping" to
-                    "Every battle is saved after each turn. Save and exit leaves it, and Continue on the main menu goes on with it. With other people, everyone picks Continue to meet again.",
+                    "Every battle is saved as you play. Save and exit leaves it, and Continue on the main menu goes on with it. An update that changes the rules ends the battles saved before it. With other people, everyone picks Continue to meet again.",
             )
             .forEachIndexed { i, (head, body) ->
                 if (i > 0) Rule()

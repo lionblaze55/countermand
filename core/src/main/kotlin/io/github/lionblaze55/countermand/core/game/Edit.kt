@@ -23,6 +23,9 @@ abstract class Edit(var name: String, val w: Int, val h: Int) {
     var refused = ""
         protected set
 
+    /** The file it was opened from or saved in ([MapStore]), or "" for something new. */
+    var file = ""
+
     private val history = ArrayList<Any>()
 
     /** Everything that [undo] brings back, and bringing it back. */
@@ -81,6 +84,11 @@ abstract class Edit(var name: String, val w: Int, val h: Int) {
 
     fun saved() {
         changed = false
+    }
+
+    /** It is not what is saved, even with nothing to take back. */
+    fun unsaved() {
+        changed = true
     }
 
     fun inside(x: Int, y: Int) = x in 0 until w && y in 0 until h

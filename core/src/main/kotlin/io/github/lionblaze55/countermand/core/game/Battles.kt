@@ -27,23 +27,32 @@ data class Saved(
  * is all a file holds: the first line says how the battle began, and every line after it is one
  * turn's orders. Playing a turn adds a line, so there is never a moment where a battle is not
  * saved. Opening one plays its lines again unseen. That only works by the rules it was played by,
- * so battles from a version with others (see [Net.RULES]) are cleared.
+ * so battles from a version with others (see [Net.RULES]) are cleared, and [expired] says how many
+ * they were. What was planned for the turn after the last one is in a second file beside it.
  */
 class Battles(private val dir: File) {
     private val heads = HashMap<String, JsonObject>()
     private var now = emptyList<Saved>()
+    /** How many battles had to go because this version of the game has other rules. */
+    var expired = 0
+        private set
 
     init {
         dir.mkdirs()
         for (f in dir.listFiles().orEmpty()) if (f.extension == "battle")
             runCatching {
                 val head = f.useLines { Json.parseToJsonElement(it.first()).jsonObject }
-                if ((head["v"] as? JsonPrimitive)?.content != "${Net.RULES}") f.delete()
-                else note(f.nameWithoutExtension, head, f.useLines { it.count() }, f.lastModified())
+                if ((head["v"] as? JsonPrimitive)?.content != "${Net.RULES}") {
+                    drop(f.nameWithoutExtension)
+                    expired++
+                } else
+                    note(f.nameWithoutExtension, head, f.useLines { it.count() }, f.lastModified())
             }
     }
 
     private fun file(id: String) = File(dir, "$id.battle")
+
+    private fun planFile(id: String) = File(dir, "$id.plan")
 
     /** What there is to go back to, the last one played first. */
     fun list(): List<Saved> = now
@@ -97,6 +106,7 @@ class Battles(private val dir: File) {
     fun add(id: String, turn: JsonObject) {
         val was = now.firstOrNull { it.id == id } ?: return
         runCatching { file(id).appendText("$turn\n") }
+        planFile(id).delete()
         now =
             listOf(was.copy(turn = was.turn + 1, at = System.currentTimeMillis())) +
                 now.filter { it.id != id }
@@ -122,8 +132,20 @@ class Battles(private val dir: File) {
         return h to turns
     }
 
+    /** Keeps the orders planned for the coming turn, or null if there are none. */
+    fun plan(id: String, orders: JsonObject?) {
+        if (id !in heads) return
+        if (orders == null) planFile(id).delete()
+        else runCatching { planFile(id).writeText("$orders") }
+    }
+
+    /** The orders that were planned when the battle was left. */
+    fun plan(id: String): JsonObject? =
+        runCatching { Json.parseToJsonElement(planFile(id).readText()).jsonObject }.getOrNull()
+
     fun drop(id: String) {
         file(id).delete()
+        planFile(id).delete()
         heads.remove(id)
         now = now.filter { it.id != id }
     }

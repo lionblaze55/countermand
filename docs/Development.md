@@ -41,8 +41,8 @@ subject:
 | `Marks.kt` | The plan drawn on the ground: ways, targets, pads |
 | `Publish.kt` | Makes what the screens are shown, once a frame: which buttons show and what they say |
 | `Hud.kt` | What the screens are shown, as plain data |
-| `Editing.kt` | Both editors on the board. What is being made is an `Edit`: a map (`MapEdit.kt`, only the land) or a scenario (`SceneEdit.kt`). `MapStore.kt` keeps them as files |
-| `SavedBattles.kt` | Saving, going back to a battle, finding the other players again, replaying a turn (`Battles.kt` keeps the files) |
+| `Editing.kt` | Both editors on the board. What is being made is an `Edit`: a map (`MapEdit.kt`, only the land) or a scenario (`SceneEdit.kt`). `MapStore.kt` keeps them as files, and `Unsaved.kt` what was not saved when the game closed |
+| `SavedBattles.kt` | Saving, what is written down when the game closes (`away`), going back to a battle, finding the other players again, replaying a turn (`Battles.kt` keeps the files) |
 | `Multiplayer.kt` | Rooms, one device passed round, and setting a battle up |
 | `Campaign.kt`, `Backup.kt` | The missions; saving and restoring everything a player has |
 

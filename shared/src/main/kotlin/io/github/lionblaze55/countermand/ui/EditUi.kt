@@ -21,6 +21,7 @@ import io.github.lionblaze55.countermand.core.game.Hud
 import io.github.lionblaze55.countermand.core.game.LandHud
 import io.github.lionblaze55.countermand.core.game.MapEdit
 import io.github.lionblaze55.countermand.core.game.SceneEdit
+import io.github.lionblaze55.countermand.core.game.Unsaved
 import io.github.lionblaze55.countermand.core.game.editBrush
 import io.github.lionblaze55.countermand.core.game.editMirror
 import io.github.lionblaze55.countermand.core.game.editName
@@ -28,6 +29,7 @@ import io.github.lionblaze55.countermand.core.game.editTheme
 import io.github.lionblaze55.countermand.core.game.editUndo
 import io.github.lionblaze55.countermand.core.game.landDone
 import io.github.lionblaze55.countermand.core.game.resetView
+import io.github.lionblaze55.countermand.core.game.saveEdit
 import io.github.lionblaze55.countermand.core.gfx.Terrain
 
 /**
@@ -53,6 +55,9 @@ internal fun EditorList(
     val store = host.maps
     fun name(base: String) = store?.freeName(base) ?: base
     val bring = host.openFile
+    // what was being made when the game was closed or the system cleared it away
+    val kept = remember { host.saveDir?.let(::Unsaved) }
+    var left by remember { mutableStateOf(kept?.left()) }
     val (_, wide, high) = MapEdit.SIZES[size]
     Sheet(
         744,
@@ -93,6 +98,19 @@ internal fun EditorList(
                 }
         },
     ) {
+        left?.let { e ->
+            Line(e.name, "Not saved yet when the game was closed") {
+                SureBtn("Throw away", "Tap again") {
+                    kept?.clear()
+                    left = null
+                }
+                TextBtn("Go on with it", main = true, minHeight = 46.dp) {
+                    kept?.clear()
+                    open(e)
+                }
+            }
+            Rule()
+        }
         // each list from its top
         key(scenes) {
             if (scenes) {
@@ -151,17 +169,23 @@ internal fun EditorList(
                             Look.Dim,
                         )
                     }
-                    QuietBtn("Delete") {
-                        store?.delete(m)
-                        Data.forget(m.id)
-                        mine = own()
-                        said = ""
+                    key(m.id) {
+                        SureBtn("Delete", "Tap again") {
+                            store?.delete(m)
+                            Data.forget(m.id)
+                            mine = own()
+                            said = ""
+                        }
                     }
                     host.saveFile?.let { send ->
                         QuietBtn("Export") { send(m.name, MapText.text(m)) { said = it } }
                     }
                     TextBtn("Edit", minHeight = 46.dp) {
-                        open(if (scenes) SceneEdit(m) else MapEdit.from(m))
+                        open(
+                            (if (scenes) SceneEdit(m) else MapEdit.from(m)).also {
+                                it.file = store?.fileOf(m) ?: ""
+                            }
+                        )
                     }
                 }
             }
@@ -195,10 +219,17 @@ internal fun EditorHud(host: Host, s: Hud, backs: Int, leave: () -> Unit, test: 
     LaunchedEffect(backs) { if (backs > before) close() }
     fun save() {
         val store = host.maps ?: return
-        host.game { g -> g.edit?.let { Data.register(store.save(it)) } }
-        note =
-            if (scene != null) "Saved. It is under Scenarios when you set up a battle."
-            else "Saved. It is in the list of maps for a battle."
+        val was = e.name
+        host.game { g ->
+            val now = g.saveEdit(store)
+            note =
+                if (now == null) "It could not be saved. Is this device out of space?"
+                else
+                    (if (now == was) "Saved. "
+                    else "Saved as $now, because $was exists already. ") +
+                        if (scene != null) "It is under Scenarios when you set up a battle."
+                        else "It is in the list of maps for a battle."
+        }
     }
     LaunchedEffect(e.changed) { if (e.changed) note = "" }
     // every base has its letter over it, as players will see it in the room. Under the panels, so

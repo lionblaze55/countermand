@@ -120,6 +120,8 @@ data class Hud(
     val canReplay: Boolean = false,
     /** Every battle in progress, the last one played first: something to go back to. */
     val battles: List<Saved> = emptyList(),
+    /** How many battles were cleared at the start because an update changed the rules. */
+    val expired: Int = 0,
     /** Seconds left to plan this turn, or -1 where there is no planning timer running. */
     val planLeft: Int = -1,
     /** Whether the overview map shows. */

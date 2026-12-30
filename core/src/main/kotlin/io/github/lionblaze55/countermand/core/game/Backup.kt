@@ -55,12 +55,12 @@ object Backup {
         if ("countermand" !in j) return null
         val files = (j["files"] as? JsonObject)?.filterKeys(::kept) ?: return null
         File(dir, "battles").mkdirs()
-        for ((n, t) in files) File(dir, n).writeText(t.jsonPrimitive.content)
+        for ((n, t) in files) (t as? JsonPrimitive)?.let { File(dir, n).writeText(it.content) }
         // a map that is there already, tile for tile, is not added again
         val have = Data.own().map { MapText.text(it) }.toSet()
         val maps =
             (j["maps"] as? JsonArray)
-                ?.map { it.jsonPrimitive.content }
+                ?.mapNotNull { (it as? JsonPrimitive)?.content }
                 ?.filter { it !in have }
                 ?.mapNotNull { store?.add(it) } ?: emptyList()
         maps.forEach(Data::register)

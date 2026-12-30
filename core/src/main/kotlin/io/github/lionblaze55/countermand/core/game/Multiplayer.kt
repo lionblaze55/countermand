@@ -97,7 +97,7 @@ internal fun GameScreen.attach(s: Session) {
  */
 fun GameScreen.leaveNet(forGood: Boolean = false) {
     net?.close(if (forGood) "end" else "pause")
-    if (forGood) forget()
+    if (forGood) forget() else planned()
     file = ""
     head = null
     net = null

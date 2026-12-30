@@ -29,7 +29,7 @@ Downloads and a guide are on the [website](https://lionblaze55.github.io/counter
 - Eight structures and eight vehicles with upgrades. Vehicles come from factories.
 - A campaign of ten missions. The first one teaches the game step by step.
 - Multiplayer for two to six players, in teams or every base for itself: by room code over the internet, on the local network, or passing one device round. Bots fill empty bases.
-- Every battle is saved after each turn. Go on with it later, with bots or with friends; any player can open a shared battle again.
+- Every battle is saved as you play. Go on with it later, with bots or with friends; any player can open a shared battle again.
 - Watch the last turn again, faster or slower.
 - A map editor and a scenario editor made for touch. Scenarios have units, goals, messages and reinforcements, and like maps they can be played against bots and in multiplayer and sent to a friend as a file.
 - Groups of vehicles and paths with several stops.
