@@ -21,12 +21,6 @@ data class Scene(
     fun side(i: Int, f: (Side) -> Side) =
         copy(sides = sides.mapIndexed { k, s -> if (k == i) f(s) else s })
 
-    /**
-     * Moves a side to the next team, and round to the first after the last: there are as many as
-     * there are sides.
-     */
-    fun nextTeam(i: Int) = side(i) { it.copy(team = (it.team + 1) % sides.size) }
-
     fun clause(at: At): Clause? =
         if (at.goal >= 0) plot.goals.getOrNull(at.goal)
         else

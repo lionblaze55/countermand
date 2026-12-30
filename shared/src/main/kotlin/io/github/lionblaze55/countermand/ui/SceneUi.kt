@@ -22,6 +22,7 @@ import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.Kind
 import io.github.lionblaze55.countermand.core.data.Part
 import io.github.lionblaze55.countermand.core.data.Plot
+import io.github.lionblaze55.countermand.core.data.Side
 import io.github.lionblaze55.countermand.core.data.words
 import io.github.lionblaze55.countermand.core.game.At
 import io.github.lionblaze55.countermand.core.game.EditHud
@@ -563,44 +564,33 @@ private fun Write(
 
 /** Whom each side is for, which team it is on, and what it starts with. */
 @Composable
-private fun SidesTab(e: EditHud, sc: SceneHud, change: ((Scene) -> Scene) -> Unit) =
+private fun SidesTab(e: EditHud, sc: SceneHud, change: ((Scene) -> Scene) -> Unit) {
+    val open = remember { mutableStateOf("") }
+    val n = sc.scene.sides.size
     sc.scene.sides.forEachIndexed { i, sd ->
-        if (i > 0) Rule()
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 46.dp),
-            Arrangement.spacedBy(8.dp),
-            Alignment.CenterVertically,
+        fun side(f: (Side) -> Side) = change { it.side(i, f) }
+        SideLine(
+            i,
+            e.sides.getOrNull(i)?.color,
+            "Side ${letter(i)}",
+            if (n > 2) listOf(teamPick(sd.team, n) { t -> side { it.copy(team = t) } })
+            else emptyList(),
+            open,
         ) {
-            SideChip(letter(i), e.sides.getOrNull(i)?.color)
-            Txt(
-                "Side ${letter(i)}",
-                Type.Head,
-                bold = true,
-                lines = 1,
-                modifier = Modifier.weight(1f),
-            )
             Choice(listOf(false to "Player", true to "Bot"), sd.bot) { bot ->
-                change { s -> s.side(i) { it.copy(bot = bot) } }
+                side { it.copy(bot = bot) }
             }
-            if (sc.scene.sides.size > 2)
-                TextBtn(
-                    "Team ${sd.team + 1}",
-                    Modifier.width(84.dp),
-                    size = 13.5f,
-                    minHeight = 44.dp,
-                ) {
-                    change { it.nextTeam(i) }
-                }
             Icon(Icons.BOLT, 15.dp, Look.Energy, filled = true)
             Stepper(
                 sd.energy,
                 listOf(-1, 0, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000),
                 { if (it < 0) "Default" else "$it" },
-            ) { n ->
-                change { s -> s.side(i) { it.copy(energy = n) } }
+            ) { x ->
+                side { it.copy(energy = x) }
             }
         }
     }
+}
 
 /** A unit to place: its picture with its short name under it. */
 @Composable

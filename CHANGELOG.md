@@ -1,5 +1,14 @@
 # Changelog
 
+## Next
+
+- **New controls for the host of a room.** Every base has a line with buttons that say what they do: add a bot, set the
+  level of each bot, put a player or a bot on another team, and kick either. Levels and teams used to go round one step
+  with every tap; now you see the whole choice and pick from it.
+- **Fill with bots** puts a bot at every base nobody has, and **All bots** on the Map tab sets the level of all of them.
+- Kicking a player takes a second tap, and says so on their screen. Their base is open for the next player.
+- A battle against bots, one on this device and the sides of a scenario are set up with the same controls.
+
 ## 3.9.1
 
 - **Continue is always on the main menu.** It used to appear only once a battle had a finished turn, so a battle you left on

@@ -52,8 +52,10 @@ internal fun walkScenes(walker: Walker) =
         shot("scenes-story")
         tap("Sides")
         expect("Team 4", "the teams of the sides")
-        for (n in listOf("Team 3", "Team 4")) tapBeside("Side C", n)
-        for (n in listOf("Team 4", "Team 1")) tapBeside("Side D", n)
+        tapBeside("Side C", "Team 3")
+        tapBeside("Team", "1")
+        tapBeside("Side D", "Team 4")
+        tapBeside("Team", "2")
         tapBeside("Side D", "Bot")
         until("the sides were not set") {
             e.scene.sides == listOf(Side(0, false), Side(1, false), Side(0, false), Side(1, true))

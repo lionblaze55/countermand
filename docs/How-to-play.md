@@ -220,8 +220,8 @@ what is open. Rest the pointer on a button without words to see its name and its
 colours and the power stations in yellow, and says how many sides it has: you take one base and a bot takes
 each of the others. **Scenarios**, beside **Maps**, are maps with units already on them and goals of their own: see below.
 On the **Players** tab you can change that. The map there has a letter on every base: tap one to
-start from it. You can put a bot of any level or nobody at each base, and change the colours, and with more
-than two bases the teams. Bots come in four levels. Easy and Normal
+start from it. The list beside it works as in a [multiplayer room](#multiplayer): add and remove bots, and set the
+level and the team of each. A tap on a letter there changes the colour. Bots come in four levels. Easy and Normal
 earn less energy than you do, Hard earns the same, and Insane earns more.
 
 About one bot in three plays it safe: it holds its own half, builds up its defences and attacks late.
@@ -260,11 +260,20 @@ away a device on another.
 - **On this network:** one player taps **Host**. The others tap **Join** and see the battle listed. If it
   does not show up, type the address on the host's screen.
 
-In the room, the host picks the map and the rules, puts bots on empty bases or closes them, and sets the
-teams: bases with the same team number fight together. **Neighbours** and **Opposite** make two teams by where
-the bases are, and on a map made for certain teams **The map's** sets those. Everyone else taps **Ready**. When all are ready the
-host taps **Start battle**. If the host changes something, Ready has to be given again.
-Everyone can look at the map and the rules on their tabs; only the host can change them.
+In the room, the host picks the map and the rules. The **Players** tab has a line for every base, where the host can:
+
+- **Add bot** to a base nobody has, or **Fill with bots** to do it for all of them.
+- Set a bot's level with the button that says it, such as **Normal**. **All bots**, on the **Map** tab, sets every bot at once.
+- Put a player or a bot on another team with the button that says **Team 1**. The same number fights together.
+  **Neighbours** and **Opposite**, above the list, make two teams by where the bases are, and on a map made for certain
+  teams **The map's** sets those. There are no teams with only two bases.
+- **Kick** a player or a bot. The base is then open for the next player. A player who was sent away can join again.
+- **Close** a base, so that nobody can take it, and **Open** it again.
+
+A map has as many places as it has bases. For more players or bots, pick a bigger one.
+
+Everyone else sees all of this but can't change it, and taps **Ready**. When all are ready the host taps
+**Start battle**. If the host changes something, Ready has to be given again.
 
 To leave a room, tap **Leave the room** or press Back twice. If the host leaves, the room closes.
 
@@ -276,7 +285,7 @@ moving next to someone can put you on their team.
 
 Your colour is yours: it goes with you to any base. Tap it beside your name to change it. A map decides nobody's
 colour, so map pictures show the bases pale until someone is there. With two teams, the bots of one take cool colours
-and those of the other warm ones. The host can take a player out with **Remove**.
+and those of the other warm ones.
 
 In the battle, **Execute turn** sends your orders. The turn starts when everyone's are in. Until then
 **Change orders** takes yours back.
@@ -288,7 +297,7 @@ In the battle, **Execute turn** sends your orders. The turn starts when everyone
 - **After a battle** the host can tap **Back to the room** and everyone is in the lobby again.
 
 **On this device** sets up a battle for several people on one device. It starts with two players; on
-the **Players** tab each base can be a player, a bot or nobody. Everyone plans in turn; the board is covered while the
+the **Players** tab **Add player** makes room for more, and **Add bot** adds bots. Everyone plans in turn; the board is covered while the
 device changes hands.
 
 ## Stopping and going on later

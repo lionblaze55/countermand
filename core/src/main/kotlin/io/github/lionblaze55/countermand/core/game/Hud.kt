@@ -251,7 +251,10 @@ data class NetSlot(
     val color: Int = 0,
     val here: Boolean = false,
     val host: Boolean = false,
-)
+) {
+    val taken
+        get() = kind == "human" || kind == "ai"
+}
 
 /**
  * A multiplayer room as the screens need it. [state]: "connecting", "online", "reconnecting" or

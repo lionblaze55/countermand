@@ -170,6 +170,7 @@ object Icons {
         "M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6M12 7.5a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 1 0 0-3.4"
     const val REPLAY = "M4 4v5h5M4.6 9a8.4 8.4 0 1 1-1 4.5M10.5 9.3v6l4.8-3z"
     const val PEN = "M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5"
+    const val DOWN = "M5.5 9 12 15.5 18.5 9"
     const val BACK = "M14.5 5.5 8 12l6.5 6.5"
     const val X = "M6 6l12 12M18 6 6 18"
     const val STOP = "M7 7h10v10H7z"
@@ -446,3 +447,5 @@ fun Slider(
         )
     }
 }
+
+internal fun String.cap() = replaceFirstChar { it.uppercase() }

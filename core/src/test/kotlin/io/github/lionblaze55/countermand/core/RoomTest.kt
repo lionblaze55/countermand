@@ -63,6 +63,27 @@ class RoomTest {
     }
 
     @Test
+    fun everyBotHasItsOwnLevelAndTeam() {
+        val s = here()
+        s.seat(1, "ai", "insane")
+        s.seat(3, "ai", "easy")
+        s.team(3, 0)
+        assertEquals(listOf("insane", "normal", "easy"), s.slots.drop(1).map { it.level })
+        assertEquals(listOf(0, 1, 2, 0), s.slots.map { it.team })
+        s.team(3, 9)
+        assertEquals("there is no such team", 0, s.slots[3].team)
+        s.remove(1)
+        s.remove(0)
+        assertEquals(
+            "nobody removes themselves",
+            listOf("human", "closed", "ai", "ai"),
+            s.slots.map { it.kind },
+        )
+        assertEquals("the others keep what was set", "easy", s.slots[3].level)
+        s.sane()
+    }
+
+    @Test
     fun anotherMapKeepsPeopleInPlace() {
         val s = here("crown")
         s.move(0, 4)
@@ -121,7 +142,7 @@ class RoomTest {
             listOf(1, 2),
             s.slots.filter { it.taken }.groupBy { it.team }.values.map { it.size }.sorted(),
         )
-        s.team(0)
+        s.team(0, (s.slots[0].team + 1) % 4)
         assertTrue(s.teamSet != "near")
         s.teams("each")
         assertEquals("each", s.teamSet)
@@ -165,7 +186,7 @@ class RoomTest {
         s.sane()
         // four against two: one set does not go round, so there are none
         s.setMap("crown")
-        while (s.slots.count { it.team == 0 } < 4) s.team(s.slots.indexOfFirst { it.team != 0 })
+        while (s.slots.count { it.team == 0 } < 4) s.team(s.slots.indexOfFirst { it.team != 0 }, 0)
         s.sane()
         assertEquals(mine, me().color)
     }
@@ -179,7 +200,7 @@ class RoomTest {
         val e = SceneEdit(Data.map("keep"), "Two on two")
         fun teams() = e.scene.sides.map { it.team }
         assertEquals(listOf(0, 1, 2, 3), teams())
-        for (i in listOf(2, 2, 3, 3)) e.change { it.nextTeam(i) }
+        e.change { it.side(2) { s -> s.copy(team = 0) }.side(3) { s -> s.copy(team = 1) } }
         assertEquals(listOf(0, 1, 0, 1), teams())
         fun bot(i: Int) = e.change { sc -> sc.side(i) { it.copy(bot = true) } }
         bot(3)
@@ -218,7 +239,7 @@ class RoomTest {
         assertEquals(listOf("At least one side has to be for a player"), one.problems())
         one.change { sc -> sc.copy(sides = listOf(Side(1, true), Side(1, false))) }
         assertEquals(listOf("Every side is on the same team"), one.problems())
-        one.change { it.nextTeam(1) }
+        one.change { it.side(1) { s -> s.copy(team = 0) } }
         assertTrue(one.problems().isEmpty())
         assertEquals(listOf(Side(0, true), Side(1, false)), one.map().sides)
         Data.forget("u_two")
@@ -250,11 +271,12 @@ class RoomTest {
             val s = here()
             repeat(80) {
                 val n = s.slots.size
-                when (r.nextInt(6)) {
+                when (r.nextInt(7)) {
                     0 -> s.setMap((Data.BATTLE_MAPS.keys + Data.SCENARIOS.keys).random(r))
                     1 -> s.move(r.nextInt(n), r.nextInt(n))
                     2 -> s.seat(r.nextInt(n), listOf("ai", "human", "closed").random(r))
-                    3 -> s.team(r.nextInt(n))
+                    3 -> s.team(r.nextInt(n), r.nextInt(-1, n + 1))
+                    5 -> s.remove(r.nextInt(n))
                     4 -> s.teams(listOf("each", "near", "far", "map").random(r))
                     else -> s.color(r.nextInt(n))
                 }

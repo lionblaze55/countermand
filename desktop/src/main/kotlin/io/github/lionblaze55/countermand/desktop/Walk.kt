@@ -50,14 +50,44 @@ internal fun walk(walker: Walker) =
         check(!sees("Team 1")) {
             "with two sides there are no teams to make. On screen: ${screen()}"
         }
-        tap("Bot")
+        tap("Add bot")
         expect("Bot 1", "adding a bot did not show")
         tap("Normal")
-        expect("Hard", "making the bot harder did not show")
-        tap("Hard")
-        expect("Insane", "the hardest bot did not show")
+        expect("Level", "the levels of a bot did not open")
         tap("Insane")
-        expect("Easy", "the level does not go round")
+        until("the bot did not get its level") { game.hud.net!!.slots[1].level == "insane" }
+        gone("Level", "the choice stayed open after it was made")
+        // more bases: a bot at each at once, every one with its own level and team
+        tap("Map")
+        tap("Broken Crown")
+        tap("Players")
+        tap("Fill with bots")
+        expect("Bot 5", "the empty bases were not filled")
+        tapBeside("Bot 3", "Normal")
+        tap("Easy")
+        tapBeside("Bot 3", "Team 4")
+        shot("lobby-team")
+        tapBeside("Team", "1")
+        until("bot 3 is not an easy one on the first team") {
+            game.hud.net!!.slots.let {
+                it[3].level == "easy" &&
+                    it[3].team == 0 &&
+                    it[1].level == "insane" &&
+                    it[2].team == 2
+            }
+        }
+        tapBeside("Bot 2", "Kick")
+        until("the bot was not sent away") { game.hud.net!!.slots[2].kind == "open" }
+        shot("lobby-bots")
+        tap("Map")
+        expect("All bots", "the level of every bot at once")
+        shot("lobby-map")
+        tap("Twin Fords")
+        tap("Players")
+        expect(
+            "All 2 bases are taken. For more players or bots, pick a bigger map.",
+            "nothing says how to have more players",
+        )
         tap("Rules")
         expect("Action each turn", "the room's Rules tab")
         tap("60 s")
@@ -94,12 +124,24 @@ internal fun walk(walker: Walker) =
         }
         dee.close()
         others.clear()
-        tap("Nobody")
+        // with the bot gone somebody can join, and be sent away too, but not with one tap
+        tap("Kick")
+        expect("Waiting for a player", "the base of a bot that was sent away is not free")
+        val eve = Net.newId().let { Session(LanGuest("127.0.0.1", it), it, "Eve") }
+        others += eve
+        expect("Eve", "a player did not get the free base")
+        tapBeside("Eve", "Kick")
+        check(eve.phase == "lobby") { "one tap was enough to send a player away" }
+        tapBeside("Eve", "Sure?")
+        until("the player was not sent away") { eve.phase == "closed" }
+        eve.close()
+        others.clear()
+        tap("Close")
         expect(
             "Needs at least two players or bots",
             "an empty base does not stop the battle from starting",
         )
-        tap("Player")
+        tap("Open")
         expect("Waiting for a player", "opening a base did not show")
         // Back is asked twice, and the room does not go away behind the screen
         nav.back()
@@ -242,6 +284,10 @@ internal fun walk(walker: Walker) =
         expect("The host picks the map.", "a guest can't see the map")
         tap("Players")
         expect("Ann (you)", "the Players tab did not come back")
+        check(listOf("Kick", "Add bot", "Close").none { sees(it) }) {
+            "a guest is offered the host's buttons. On screen: ${screen()}"
+        }
+        shot("lobby-guest")
         step(6)
         tap("Ready")
         expect("Cancel ready", "pressing Ready did not show")
@@ -369,9 +415,9 @@ internal fun walk(walker: Walker) =
         tap("Players")
         expect("Bot 1", "a second player was left over from before")
         check(!sees("Player 2")) { "a second player was left over" }
-        tap("Nobody")
+        tap("Remove")
         expect("Needs at least two players or bots", "nothing says why the battle can't start")
-        tap("Bot")
+        tap("Add bot")
         // the player may start from any base, and does so again with Play again
         tapMap("B")
         tap("Start battle")

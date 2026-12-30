@@ -393,10 +393,8 @@ internal fun Bench.allies() {
         it.setMap("keep")
         it.seat(2, "ai", "easy")
         it.seat(3, "ai", "easy")
-        repeat(3) { _ ->
-            it.team(1)
-            it.team(3)
-        }
+        it.team(1, 0)
+        it.team(3, 2)
     }
     pair(20)
     ally.ready(true)

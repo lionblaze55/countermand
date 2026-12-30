@@ -24,6 +24,14 @@ class Slot(
 ) {
     val taken
         get() = kind == "human" || kind == "ai"
+
+    /** Nobody has the base any more: it is "open" for the next player, or "closed". */
+    fun free(to: String = "open") {
+        kind = to
+        id = ""
+        name = ""
+        ready = false
+    }
 }
 
 /**
@@ -373,20 +381,25 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     }
 
     private fun changed() {
-        if (!host || phase != "lobby") return
+        if (!editable) return
         settle()
         room.send(null, lobbyMsg())
     }
 
+    /** Whether this player can change what the battle will be. */
+    private val editable
+        get() = host && phase == "lobby"
+
     /**
-     * The settings changed under the players who had said they were ready: they get to look again.
+     * The battle will be another one than players said they were ready for: they get to look again.
      */
-    private fun unready() {
+    private fun altered() {
         if (!here) for (s in slots) if (s.kind == "human" && s.id != myId) s.ready = false
+        changed()
     }
 
     fun setMap(id: String) {
-        if (!host || phase != "lobby" || id == map) return
+        if (!editable || id == map) return
         val before = sidesOf(map)
         map = id
         resize()
@@ -398,8 +411,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         val back = plain ?: rules
         plain = back.takeIf { plot != null }
         rules = plot?.rules ?: back
-        unready()
-        changed()
+        altered()
     }
 
     private fun sidesOf(id: String) = runCatching { Data.map(id).sides }.getOrDefault(emptyList())
@@ -428,18 +440,14 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
                 s.kind = "ai"
                 s.id = ""
                 s.ready = here
-            } else if (!sides[i].bot && s.kind == "ai" && !here) {
-                s.kind = "open"
-                s.name = ""
-            }
+            } else if (!sides[i].bot && s.kind == "ai" && !here) s.free()
         }
     }
 
     fun setRules(r: Rules) {
-        if (!host || phase != "lobby" || r == rules) return
+        if (!editable || r == rules) return
         rules = r
-        unready()
-        changed()
+        altered()
     }
 
     /** A guest says whether they are ready for the host to start. */
@@ -461,7 +469,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
      */
     fun seat(i: Int, kind: String, level: String? = null) {
         val s = slots.getOrNull(i) ?: return
-        if (!host || phase != "lobby" || s.id == myId || (s.kind == "human" && !here)) return
+        if (!editable || s.id == myId || (s.kind == "human" && !here)) return
         if (kind == "ai") s.level = level ?: if (s.kind == "ai") s.level else botLevel
         if (kind != s.kind)
             s.id =
@@ -471,15 +479,15 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         s.kind = kind
         s.name = ""
         s.ready = here
-        unready()
-        changed()
+        altered()
     }
 
     /** Sets every bot to one level, and those still to come. */
     fun level(l: String) {
+        if (!editable) return
         botLevel = l
         for (s in slots) if (s.kind == "ai") s.level = l
-        changed()
+        altered()
     }
 
     /**
@@ -534,26 +542,26 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         b.team = t
         slots[from] = b
         slots[to] = a
-        if (by == myId) unready()
-        changed()
+        if (by == myId) altered() else changed()
     }
 
-    /** Sends a player out of the room. */
+    /**
+     * Sends a player or a bot away. In a room their base waits for the next player; on one device
+     * it is empty.
+     */
     fun remove(i: Int) {
         val s = slots.getOrNull(i) ?: return
-        if (!host || phase != "lobby" || s.kind != "human" || s.id == myId) return
-        room.send(
-            s.id,
-            buildJsonObject {
-                put("k", "full")
-                put("x", "The host took you out of the room.")
-            },
-        )
-        s.kind = "open"
-        s.id = ""
-        s.name = ""
-        s.ready = false
-        changed()
+        if (!editable || !s.taken || s.id == myId) return
+        if (s.kind == "human" && !here)
+            room.send(
+                s.id,
+                buildJsonObject {
+                    put("k", "full")
+                    put("x", "The host took you out of the room.")
+                },
+            )
+        s.free(if (here) "closed" else "open")
+        altered()
     }
 
     /**
@@ -563,16 +571,9 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     fun again() {
         if (!host || phase != "play" || !over) return
         for (i in ids.indices) if (ids[i] != "" && ids[i] != myId && (i in off || i in gone))
-            slots
-                .firstOrNull { it.id == ids[i] }
-                ?.let {
-                    it.kind = "open"
-                    it.id = ""
-                    it.name = ""
-                }
+            slots.firstOrNull { it.id == ids[i] }?.free()
         toLobby()
-        unready()
-        changed()
+        altered()
         onAgain()
     }
 
@@ -598,13 +599,12 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
         busy = false
     }
 
-    /** Moves a base to the next team. Bases with the same team number fight together. */
-    fun team(i: Int) {
+    /** Puts a base on a team. Bases with the same team number fight together. */
+    fun team(i: Int, to: Int) {
         val s = slots.getOrNull(i) ?: return
-        if (!host || phase != "lobby") return
-        s.team = (s.team + 1) % slots.size
-        unready()
-        changed()
+        if (!editable || to !in slots.indices || to == s.team) return
+        s.team = to
+        altered()
     }
 
     /**
@@ -612,17 +612,15 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
      * where the bases are, of bases "near" each other or as "far" apart as can be.
      */
     fun teams(how: String) {
-        if (!host || phase != "lobby") return
+        if (!editable) return
         if (how == "map") {
             scenario(sidesOf(map))
-            unready()
-            changed()
+            altered()
             return
         }
         val t = split(how)
         slots.forEachIndexed { i, s -> s.team = t[i] }
-        unready()
-        changed()
+        altered()
     }
 
     /** Which of those the teams are set to now, or "" for teams of the host's own making. */
@@ -678,7 +676,7 @@ class Session(val room: Room, val myId: String, val name: String, private val ba
     }
 
     fun start() {
-        if (!host || phase != "lobby" || canStart() != "") return
+        if (!editable || canStart() != "") return
         val players = ArrayList<PlayerCfg>()
         val who = ArrayList<String>()
         slots.forEachIndexed { seat, s ->

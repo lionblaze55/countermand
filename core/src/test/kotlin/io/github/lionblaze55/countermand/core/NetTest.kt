@@ -257,6 +257,45 @@ class NetTest {
     }
 
     @Test
+    fun theHostSendsPlayersAndBotsAway() {
+        val h = LanHost("Host", 47990, announce = false)
+        val host = Session(h, Net.newId(), "Ann")
+        fun guest(n: String) =
+            Net.newId().let { Session(LanGuest("127.0.0.1:${h.port}", it), it, n) }
+        val ben = guest("Ben")
+        val all = listOf(host, ben).mapIndexed { i, s -> Device(s, 60 + i) }.toMutableList()
+        host.setMap("keep")
+        assertTrue(until(8000, all) { host.slots.count { it.kind == "human" } == 2 })
+        host.seat(2, "ai", "hard")
+        host.team(2, 0)
+        assertTrue(
+            until(3000, all) {
+                ben.slots.getOrNull(2)?.let { it.level == "hard" && it.team == 0 } == true
+            }
+        )
+        // a guest has no say in any of it
+        ben.team(2, 3)
+        ben.remove(2)
+        ben.seat(3, "ai")
+        ben.ready(true)
+        assertTrue(until(3000, all) { host.slots[1].ready })
+        assertEquals(listOf("human", "human", "ai", "open"), host.slots.map { it.kind })
+        assertEquals(0, host.slots[2].team)
+        // a bot gone: its base is for a player again, and those who were ready look again
+        host.remove(2)
+        assertTrue(until(3000, all) { ben.slots[2].kind == "open" && !ben.slots[1].ready })
+        host.remove(1)
+        assertTrue(until(3000, all) { ben.phase == "closed" })
+        assertEquals("The host took you out of the room.", ben.note)
+        assertEquals("open", host.slots[1].kind)
+        // the room goes on, and the base is there for the next one
+        val cy = guest("Cy")
+        all.add(Device(cy, 62))
+        assertTrue(until(8000, all) { host.slots[1].name == "Cy" && cy.slots.isNotEmpty() })
+        all.forEach { it.s.close() }
+    }
+
+    @Test
     fun devicesThatDisagreeWorkTheBattleOutAgain() {
         val h = LanHost("Host", 47980, announce = false)
         val host = Session(h, Net.newId(), "Ann")
@@ -325,9 +364,7 @@ class NetTest {
         // uneven sides are the host's to choose: three players against one bot
         val bot = host.slots.indexOfFirst { it.kind == "open" }
         host.seat(bot, "ai", "normal")
-        host.slots.forEachIndexed { i, s ->
-            while (s.team != (if (i == bot) 1 else 0)) host.team(i)
-        }
+        host.slots.forEachIndexed { i, s -> host.team(i, if (i == bot) 1 else 0) }
         host.setRules(Rules(len = 2.0))
         assertTrue(until(3000, all) { all.drop(1).all { it.s.rules.len == 2.0 } })
         all.drop(1).forEach { it.s.ready(true) }
@@ -574,9 +611,9 @@ class NetTest {
         )
         for (id in ids) assertEquals(colours[id], ben.s.slots[at(id)].color)
         // Ann and Ben against Cy and a bot
-        while (host.slots[1].team != 0) host.team(1)
-        while (host.slots[2].team != 1) host.team(2)
-        while (host.slots[3].team != 1) host.team(3)
+        host.team(1, 0)
+        host.team(2, 1)
+        host.team(3, 1)
         host.setRules(Rules(len = 2.0, siege = true))
         assertTrue(until(3000, all) { all.all { it.s.rules.siege } })
         listOf(ben, cy).forEach { it.s.ready(true) }
