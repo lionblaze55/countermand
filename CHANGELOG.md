@@ -7,6 +7,10 @@
   with every tap; now you see the whole choice and pick from it.
 - **Fill with bots** puts a bot at every base nobody has, and **All bots** on the Map tab sets the level of all of them.
 - Kicking a player takes a second tap, and says so on their screen. Their base is open for the next player.
+- New pads cost more: 200 for the first at a base or station, 400 for the second and 600 for the third. They were 100, 200
+  and 500.
+- This version has other rules than 3.9.1, so saved battles from before end with the update, and everyone in a room needs
+  this version.
 - A battle against bots, one on this device and the sides of a scenario are set up with the same controls.
 
 ## 3.9.1

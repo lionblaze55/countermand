@@ -6,7 +6,7 @@
   "DODGE": 0.35,
   "NODE_INCOME": 100,
   "PAD_AWAY": 5,
-  "PAD_COSTS": [100, 200, 500],
+  "PAD_COSTS": [200, 400, 600],
   "PAD_REACH": 2,
   "ORBITAL": {"cost": 500, "range": 5, "radius": 2, "dmg": 150, "at": 0.65},
   "SIEGE_TURN": 25,

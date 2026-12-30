@@ -65,7 +65,7 @@ what it does. It is built the moment you press Execute. Until then, tap the plan
 | Missile Silo | 500 | One heavy missile every other turn, across the map. |
 
 **New Pad**, in the same list, buys one more place to build, beside a base or station you hold. The first one there costs
-100, the second 200 and the third 500, and that is all there can be. It can't be laid within five tiles of another
+200, the second 400 and the third 600, in the same turn or later, and that is all there can be. It can't be laid within five tiles of another
 base or station. You can build on it from the next turn.
 
 ### Damage and repair

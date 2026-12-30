@@ -32,7 +32,7 @@ class PadTest {
     private fun Sim.at(k: Int) = k % w to k / w
 
     @Test
-    fun theThirdOneHurts() {
+    fun eachOneAtTheSamePlaceCostsMore() {
         val sim = board()
         val before = sim.s.players[0].energy
         val spots = ArrayList<Pair<Int, Int>>()
@@ -43,9 +43,9 @@ class PadTest {
             costs += g.cost
             spots += sim.at(k)
         }
-        assertEquals(listOf(100, 200, 500), costs)
+        assertEquals(listOf(200, 400, 600), costs)
         sim.begin(mapOf(0 to Orders(pads = spots + spots)))
-        assertEquals("each is paid for once", before - 800, sim.s.players[0].energy)
+        assertEquals("each is paid for once", before - 1200, sim.s.players[0].energy)
         assertEquals(3, sim.s.pads.size)
         assertTrue("and that is all there can be", sim.growth(0).isEmpty())
     }
@@ -99,7 +99,7 @@ class PadTest {
         assertTrue(sim.canPlace(1, "laser", x, y))
         assertEquals(
             "and what was bought counts for the next owner too",
-            200,
+            400,
             sim.growth(1).values.first { it.zone == "node" to 0 }.cost,
         )
     }
