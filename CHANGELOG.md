@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 3.9.1
 
 - **Continue is always on the main menu.** It used to appear only once a battle had a finished turn, so a battle you left on
   the first turn was gone, although the menu said it was saved. Battles are now saved from the start, and against bots the
