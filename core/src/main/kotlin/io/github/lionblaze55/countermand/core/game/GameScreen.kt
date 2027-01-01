@@ -400,8 +400,8 @@ class GameScreen(
         internal set
 
     internal var step = 0
-    /** Where the view was when that step began. */
-    internal var viewAt = floatArrayOf(0f, 0f, HOME_DIST, 0f)
+    /** Where the view was when that step began, or null if its coach has yet to look. */
+    internal var viewAt: FloatArray? = null
 
     /** A scenario's briefing is up, or the last thing it said, until the player has read it. */
     internal var opening = false
@@ -483,7 +483,7 @@ class GameScreen(
             view.rig.tx -= 6f
             view.clampCam()
             view.jump()
-            viewAt = floatArrayOf(view.rig.tx, view.rig.tz, view.rig.td, view.rig.ty)
+            viewAt = null
         }
         keep(mapOf("mission" to m.id))
     }
@@ -519,6 +519,7 @@ class GameScreen(
         edit = null
         attract = false
         view.slack = 0f
+        viewAt = null
         file = ""
         head = null
         live = null

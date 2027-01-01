@@ -58,7 +58,7 @@ class Seen internal constructor(private val g: GameScreen) {
     private val me = g.me
     private val plan = g.plan
     private val rig = g.view.rig
-    private val from = g.viewAt
+    private val from = g.viewAt ?: g.viewNow()
 
     val moved
         get() = hypot(rig.tx - from[0], rig.tz - from[1]) > 4f
@@ -255,16 +255,14 @@ class Seen internal constructor(private val g: GameScreen) {
 internal fun GameScreen.viewMoved() =
     abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f
 
-private fun GameScreen.newStep() {
-    viewAt = view.rig.let { floatArrayOf(it.tx, it.tz, it.td, it.ty) }
-}
+internal fun GameScreen.viewNow() = view.rig.let { floatArrayOf(it.tx, it.tz, it.td, it.ty) }
 
 /** Goes on to the next step, for one that the player does not want to practise. */
 fun GameScreen.skipStep() {
     val steps = mission?.steps ?: return
     if (steps[step].skip && step < steps.size - 1) {
         step++
-        newStep()
+        viewAt = viewNow()
         ui("click")
     }
 }
@@ -292,10 +290,11 @@ internal fun GameScreen.coach(): LessonHud? {
     val steps = mission?.steps.orEmpty()
     if (steps.isEmpty() || sim.s.over != null || attract || live != null) return null
     view.slack = 12f
+    if (viewAt == null) viewAt = viewNow()
     val was = step
     while (step < steps.size - 1 && steps[step].done(Seen(this))) {
         step++
-        newStep()
+        viewAt = viewNow()
     }
     if (step != was) ui("ready")
     val now = steps[step]
