@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 3.11.0
 
 - **Three lessons that you learn by playing.** They are at the top of How to play, and a new player is pointed there from
   the main menu. First orders covers the view, building, orders and power stations. Fire and movement covers repairs,

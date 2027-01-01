@@ -7,7 +7,7 @@ It is free software (GPL-3.0), has no ads and collects nothing.
 
 ## Where things stand
 
-Version 3.10.0 has battles against bots, a campaign, multiplayer by room code, on the local network or on one
+Version 3.11.0 has battles against bots, a campaign, multiplayer by room code, on the local network or on one
 device, saved battles, replays, a map editor and a scenario editor, sound and music.
 
 ## Pages
