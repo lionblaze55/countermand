@@ -553,6 +553,7 @@ internal fun walk(walker: Walker) =
         until("a tap beside the menu did not go back to the battle") { !nav.paused }
         pause()
         tap("How to play")
+        // (in a battle only what there is to look up)
         expect("The turn", "the help")
         nav.back()
         expect("Resume", "Back did not go up to the menu")
@@ -727,7 +728,8 @@ internal fun walk(walker: Walker) =
         outside()
         menu()
         tap("How to play")
-        expect("The turn", "the help")
+        expect("Fire and movement", "the lessons")
+        reach("The turn", "the help")
         outside()
         menu()
         close()
