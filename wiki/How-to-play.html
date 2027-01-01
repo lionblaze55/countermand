@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to play · Countermand wiki</title>
+<meta name="description" content="A free, open-source strategy game for Android and Linux. Every side gives its orders at the same time, then the turn plays out for five seconds.">
+<meta name="theme-color" content="#0a1016">
+<meta property="og:title" content="How to play · Countermand wiki">
+<meta property="og:description" content="A free, open-source strategy game for Android and Linux. Every side gives its orders at the same time, then the turn plays out for five seconds.">
+<meta property="og:image" content="https://lionblaze55.github.io/countermand/assets/shots/build-list.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Countermand</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/countermand" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="How-to-play.html" aria-current="page">How to play</a>
+<a href="Development.html">Development</a>
+<a href="Research.html">Where the rules come from</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="how-to-play">How to play<a class="headerlink" href="#how-to-play" title="Permanent link">#</a></h1>
+<h2 id="lessons">Lessons<a class="headerlink" href="#lessons" title="Permanent link">#</a></h2>
+<p>The best way to learn the game is to play the three lessons. They are at the top of <strong>How to play</strong> on the main menu:</p>
+<ol>
+<li><strong>First orders</strong>: the view, building, giving orders, and taking a power station.</li>
+<li><strong>Fire and movement</strong>: repairs, upgrades, scouting, artillery, and moving several units at once.</li>
+<li><strong>Holding ground</strong>: guns and shields, more pads, your own power, rebuilding a station, and orbital strikes.</li>
+</ol>
+<p>A panel on the left asks for one thing at a time, and a ring marks the button, tile or unit to press for it. It follows
+what you do: open something else or take an order back, and it points the way on from there. <strong>Show me</strong> on the panel
+brings the marked place back into view. Each lesson is a real battle that you win at the end.</p>
+<h2 id="the-turn">The turn<a class="headerlink" href="#the-turn" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Plan.</strong> Give orders, build and buy upgrades. Nothing happens yet, and Undo takes back the last thing you did.</li>
+<li><strong>Execute.</strong> When you press Execute, the bots lock in their plans too.</li>
+<li><strong>Action.</strong> Everything moves and fires for 5 seconds. You can look around but not change anything.</li>
+</ol>
+<p>Units keep their orders from turn to turn. A unit told to attack keeps after its target, and a unit on a long
+path keeps walking, until you tell it something else or tap <strong>Stop</strong> on its card.</p>
+<p>Nothing drives through anything else. Vehicles wait for the one in front or go round it, and an idle one that blocks the
+only way steps aside and comes back. Aircraft fly over what is on the ground, but go round other aircraft.</p>
+<p>The line of an order is the way the unit really takes. The full part is how far it gets this turn; the broken part
+is for the turns after.</p>
+<p>You win when every other headquarters is destroyed. You are out when yours is.</p>
+<h2 id="energy">Energy<a class="headerlink" href="#energy" title="Permanent link">#</a></h2>
+<p>You start with 500 energy and your headquarters makes 100 a turn. Every power station you hold adds 100 a turn, up to
+three of them; from the fourth on each adds 50. The yellow number at the top right is what you have left after everything planned this turn.</p>
+<p>To take a station, keep a vehicle next to it for two seconds of action. An enemy vehicle next to it as well stops the
+clock. The ring around a station fills as it is being taken.</p>
+<p>A station that someone holds can only be taken once its defenders are gone: every structure on its pads has to
+be destroyed, and none of its holder's vehicles may be within two tiles of it. A station nobody holds goes to
+whoever gets there.</p>
+<p>A <strong>Mini Reactor</strong> makes a little energy too. It goes on any pad, at your base or at a station you hold. See Building.</p>
+<h3 id="destroyed-stations">Destroyed stations<a class="headerlink" href="#destroyed-stations" title="Permanent link">#</a></h3>
+<p>Any armed vehicle can shoot a power station to rubble: select it, tap <strong>Destroy station</strong> and tap the station. For
+artillery, the Plasmoid and a Missile Silo that button is <strong>Fire at tile</strong>. An orbital strike does it too. Nothing aims at
+a station by itself, but every blast near one hurts it like anything else that stands there: shells, missiles, rockets,
+fire and shockwaves. Your own shells do not hurt your own stations.</p>
+<p>A destroyed station makes no energy, and nothing new can be built there. Buildings that are already there keep working.
+It still belongs to whoever held it. To bring it back:</p>
+<ul>
+<li>A <strong>Repair Droid</strong> beside it, or a Repair Station near it, rebuilds a quarter of it a turn. Any other vehicle beside it
+  works half as fast. Several add up, but it takes at least one turn.</li>
+<li>Nothing is rebuilt while an enemy vehicle is beside it.</li>
+<li>It looks different at every quarter, and the bar over it shows how far along it is.</li>
+<li>What has been rebuilt can be shot down again. And whoever takes the station takes over what has been rebuilt.</li>
+</ul>
+<h2 id="building">Building<a class="headerlink" href="#building" title="Permanent link">#</a></h2>
+<p>Structures go on the concrete pads around your headquarters and around stations you hold. Tap <strong>Build</strong>, pick
+a structure, then tap one of the pads marked in yellow. On a phone, hold a structure or a vehicle in its list to see
+what it does. It is built the moment you press Execute. Until then, tap the planned structure to take it back.</p>
+<table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>Cost</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vehicle Factory</td>
+<td>300</td>
+<td>Builds one vehicle per turn.</td>
+</tr>
+<tr>
+<td>Mini Reactor</td>
+<td>250</td>
+<td>Makes 25 energy a turn, or 50 with the Overcharge upgrade (250). Easily destroyed.</td>
+</tr>
+<tr>
+<td>Shield Generator</td>
+<td>250</td>
+<td>Puts a shield of 80 points on every building within two tiles, new every turn. A second one nearby adds nothing.</td>
+</tr>
+<tr>
+<td>Repair Station</td>
+<td>300</td>
+<td>Repairs what is within two tiles.</td>
+</tr>
+<tr>
+<td>Laser Cannon</td>
+<td>250</td>
+<td>Steady defence against ground and air.</td>
+</tr>
+<tr>
+<td>Rocket Battery</td>
+<td>300</td>
+<td>One volley of three rockets per turn, with splash.</td>
+</tr>
+<tr>
+<td>Incendiary Launcher</td>
+<td>300</td>
+<td>Its shells burst into flames: enemies and the ground within a tile burn.</td>
+</tr>
+<tr>
+<td>Missile Silo</td>
+<td>500</td>
+<td>One heavy missile every other turn, across the map.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>New Pad</strong>, in the same list, buys one more place to build, beside a base or station you hold. The first one there costs
+200, the second 400 and the third 600, in the same turn or later, and that is all there can be. It can't be laid within five tiles of another
+base or station. You can build on it from the next turn.</p>
+<h3 id="damage-and-repair">Damage and repair<a class="headerlink" href="#damage-and-repair" title="Permanent link">#</a></h3>
+<p>Every building has the same armor, so a shot does the same to all of them; they differ in how much health they have.
+Every building is repaired at the same pace too: a quarter of its full health a turn for each Repair Droid beside it or
+Repair Station near it. More of them work faster, but nothing is made whole in less than a turn.</p>
+<h2 id="vehicles">Vehicles<a class="headerlink" href="#vehicles" title="Permanent link">#</a></h2>
+<p>Tap a factory and pick a vehicle. A factory builds one a turn.</p>
+<p>A see-through copy shows beside the factory, where the vehicle will appear, and is selected right away. Give it orders like
+any other: tap or drag to a tile, an enemy to attack or a friend to follow. It sets off as soon as the turn starts.
+<strong>Take back</strong> on its card cancels it. Upgrades, specials and groups have to wait until it is built.</p>
+<p>To give all of a factory's vehicles a place to go, drag from the factory to a tile. They head there by themselves, unless
+you send one somewhere else, until you drag again. <strong>Stop</strong> on the factory's card takes it back.</p>
+<table>
+<thead>
+<tr>
+<th>Vehicle</th>
+<th>Cost</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Walker Tank</td>
+<td>100</td>
+<td>Solid all-rounder.</td>
+</tr>
+<tr>
+<td>Repair Droid</td>
+<td>100</td>
+<td>Repairs vehicles and buildings beside it, and rebuilds power stations. Small, weak and unarmed.</td>
+</tr>
+<tr>
+<td>Hover Tank</td>
+<td>125</td>
+<td>Fast flamethrower that crosses water and lava. Buildings and enemy vehicles block its way.</td>
+</tr>
+<tr>
+<td>Mobile Artillery</td>
+<td>300</td>
+<td>Six legs, long range. Stands still to fire.</td>
+</tr>
+<tr>
+<td>Drone</td>
+<td>100</td>
+<td>Fast scout that calls the orbital strike.</td>
+</tr>
+<tr>
+<td>Striker</td>
+<td>150</td>
+<td>Fast gunship. Needs a factory with the Hangar upgrade.</td>
+</tr>
+<tr>
+<td>Giant Mech</td>
+<td>400</td>
+<td>A.R.M. assault vehicle. Shielded, armored, all fists. Needs a factory with the A.R.M. Fabricator upgrade.</td>
+</tr>
+<tr>
+<td>Plasmoid</td>
+<td>650</td>
+<td>A.R.M. siege vehicle. Very long range, huge blast. Needs a factory with the A.R.M. Fabricator upgrade.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="upgrades">Upgrades<a class="headerlink" href="#upgrades" title="Permanent link">#</a></h2>
+<p>Select a structure or a vehicle and tap <strong>Upgrade</strong>. An upgrade belongs to that one unit and works from the
+moment you press Execute. With several units of one kind picked, the price shown is for all of them and one tap
+upgrades every one you can pay for. Tap a new upgrade again to take it back.</p>
+<p>When something can't be done, tap it anyway: a line on the screen says why.</p>
+<h2 id="special-abilities">Special abilities<a class="headerlink" href="#special-abilities" title="Permanent link">#</a></h2>
+<p>Some units have an ability for one turn at a time, a few of them only after an upgrade: the Walker Tank's
+Overshield, the Hover Tank's Turbo, the artillery's Barrage, the Giant Mech's Shockwave, the Plasmoid's
+Surge and the Striker's Caution. Select the unit and tap <strong>Special</strong>; tap it again to take it back.</p>
+<p>A Drone's special is the orbital strike. Tap <strong>Special</strong>, then a tile inside the blue outline, up to five tiles
+from the drone. It costs 500 (400 with the Uplink upgrade), lands late in the turn on everything within two tiles, friends included, and
+only if the drone is still alive and still within five tiles.</p>
+<h2 id="rules-for-a-battle">Rules for a battle<a class="headerlink" href="#rules-for-a-battle" title="Permanent link">#</a></h2>
+<p>The <strong>Rules</strong> tab, when you set up a battle, changes the next battle you start: how many seconds the action lasts, the energy everyone
+starts with, the energy a headquarters and a power station make each turn, whether orbital strikes are
+allowed, and how long everyone gets to plan a turn.</p>
+<p><strong>Siege from turn 26</strong> makes structures take more damage every turn from then on, so that two well-defended
+bases do not hold out for ever. You can turn it off.</p>
+<p><strong>New pads can be bought</strong> and <strong>Stations can be destroyed</strong> switch those two on and off.</p>
+<p><strong>Time to plan</strong> is unlimited unless you set it. With a limit, the clock at the top counts down while you
+plan, and when it reaches zero your orders so far are carried out. In multiplayer the host sets it for
+everyone.</p>
+<h2 id="groups-and-stops">Groups and stops<a class="headerlink" href="#groups-and-stops" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Every vehicle of a kind:</strong> tap a vehicle twice, or tap <strong>All</strong> on its card.</li>
+<li><strong>The whole army:</strong> <strong>Army</strong>, at the bottom left, picks every vehicle that can fight.</li>
+<li>An order given while several vehicles are picked goes to all of them. They sort out for themselves who
+  stands where when they arrive.</li>
+<li><strong>Saved groups:</strong> with vehicles picked, tap 1, 2 or 3 after <strong>Save as group</strong>. The group then has a button at
+  the bottom left that picks it again.</li>
+<li><strong>Several stops:</strong> select a vehicle, tap <strong>Stops</strong>, then tap the tiles in the order it should visit them.
+  Tap <strong>Stops</strong> again when done. With Stops off, a tap replaces the path.</li>
+</ul>
+<h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">#</a></h2>
+<p><strong>Settings</strong> on the main menu, and the same under the menu button during a battle.</p>
+<ul>
+<li><strong>Graphics</strong>: Low, Medium or High. Low draws fewer pixels and no shadows; High draws the sharpest picture.
+  With <strong>Lower them if the device struggles</strong> on, the game drops a level by itself when frames stay slow.</li>
+<li><strong>Always show health bars</strong>: over every unit, not only damaged or selected ones.</li>
+<li><strong>Overview map in a corner</strong>: the whole map at the bottom left with everything you can see marked on it, stations in
+  the colour of whoever holds them, and an outline of what the screen shows. Tap it, or drag on it, to move the view.
+  On a huge map it is always there.</li>
+<li><strong>Swap sides for the left hand</strong>: mirrors the battle screen, so that Execute and the unit's card are on the left.</li>
+<li><strong>Shake the view on explosions</strong> and, on phones, <strong>Vibrate on orders</strong>.</li>
+<li><strong>Full screen</strong>, on Linux.</li>
+<li><strong>Sound</strong>: master, music and effects.</li>
+<li><strong>Data</strong>: writes your settings, saved battles, maps and campaign progress to one file, and brings them back from
+  one. On Linux that is the newest such file in the folder <code>Countermand maps</code>.</li>
+</ul>
+<p>A tap outside any menu closes it. The one exception is a multiplayer room, which you leave with its own
+button.</p>
+<p>One of your own vehicles standing against a building has a small pointer over it during planning, so it can
+be found and picked even when the building hides it.</p>
+<h2 id="touch-controls">Touch controls<a class="headerlink" href="#touch-controls" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>To</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Select a unit</td>
+<td>Tap it. Where several of your units overlap, tap again for the next one</td>
+</tr>
+<tr>
+<td>Move it</td>
+<td>Tap a tile, or drag from the unit to the tile</td>
+</tr>
+<tr>
+<td>Attack</td>
+<td>Tap an enemy, or drag from the unit onto it</td>
+</tr>
+<tr>
+<td>Follow a friend</td>
+<td>Drag from the unit onto the friend</td>
+</tr>
+<tr>
+<td>Fire at a tile</td>
+<td>Select artillery, tap <strong>Fire at tile</strong>, then a tile inside the red outline</td>
+</tr>
+<tr>
+<td>Move a stop of a path</td>
+<td>Drag the stop</td>
+</tr>
+<tr>
+<td>Pick several units</td>
+<td>Tap the dashed box at the bottom left, then draw a box round them</td>
+</tr>
+<tr>
+<td>Find vehicles with nothing to do</td>
+<td>Tap <strong>without orders</strong> above Army. Tap again for the next one</td>
+</tr>
+<tr>
+<td>Watch the last turn again</td>
+<td>The round arrow beside Undo. <strong>Skip replay</strong> ends it</td>
+</tr>
+<tr>
+<td>Play turns faster or slower</td>
+<td><strong>1x</strong> beside the clock, while a turn runs</td>
+</tr>
+<tr>
+<td>Stop a unit</td>
+<td>Select it and tap the square button on its card. This also halts one still following an order from an earlier turn</td>
+</tr>
+<tr>
+<td>Send something further than the screen shows</td>
+<td>Drag the order to the edge of the screen: the view moves along</td>
+</tr>
+<tr>
+<td>Send a new vehicle off at once</td>
+<td>Order it, then tap a tile or an enemy</td>
+</tr>
+<tr>
+<td>Give all of a factory's vehicles a place to go</td>
+<td>Drag from the factory</td>
+</tr>
+<tr>
+<td>Move the view</td>
+<td>Drag the ground with one finger</td>
+</tr>
+<tr>
+<td>Zoom</td>
+<td>Pinch</td>
+</tr>
+<tr>
+<td>Turn the view</td>
+<td>Twist with two fingers. Small twists are ignored</td>
+</tr>
+<tr>
+<td>Put the view back</td>
+<td>Tap the round compass button at the top right, which appears once the view is turned or zoomed</td>
+</tr>
+<tr>
+<td>See what a button without words does</td>
+<td>Hold it</td>
+</tr>
+<tr>
+<td>Close what is open</td>
+<td>The Back button, <strong>Close</strong>, or a tap beside it</td>
+</tr>
+</tbody>
+</table>
+<p>The red outline around a selected unit shows how far its weapon reaches. Tiles you can't see right now are
+dimmed, and enemy units on them are hidden.</p>
+<h2 id="mouse-and-keyboard-linux">Mouse and keyboard (Linux)<a class="headerlink" href="#mouse-and-keyboard-linux" title="Permanent link">#</a></h2>
+<p>The left mouse button does what a finger does: click to select and to give orders, drag from a unit to send
+it, drag the ground to move the view. The wheel zooms and dragging with the right button turns the view. A right click puts away
+what is open. Rest the pointer on a button without words to see its name and its key.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Space or Enter</td>
+<td>Execute turn</td>
+</tr>
+<tr>
+<td>B, U, S</td>
+<td>Build, Upgrade, Special</td>
+</tr>
+<tr>
+<td>Z or Backspace</td>
+<td>Undo</td>
+</tr>
+<tr>
+<td>Arrows, + and -, Q and E</td>
+<td>Move, zoom and turn the view</td>
+</tr>
+<tr>
+<td>R, H</td>
+<td>Put the view back, go to your headquarters</td>
+</tr>
+<tr>
+<td>Tab</td>
+<td>Next vehicle without orders</td>
+</tr>
+<tr>
+<td>A, X</td>
+<td>Pick the whole army, pick with a box</td>
+</tr>
+<tr>
+<td>G</td>
+<td>Fire at a tile</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>Stop what is selected</td>
+</tr>
+<tr>
+<td>1 to 3</td>
+<td>Pick a saved group. With Ctrl: save what is picked as that group</td>
+</tr>
+<tr>
+<td>L, V</td>
+<td>Watch the last turn again, change the speed</td>
+</tr>
+<tr>
+<td>M</td>
+<td>Mark a spot for allies</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>Close what is open, or pause</td>
+</tr>
+<tr>
+<td>F11</td>
+<td>Full screen</td>
+</tr>
+</tbody>
+</table>
+<h2 id="maps-and-bots">Maps and bots<a class="headerlink" href="#maps-and-bots" title="Permanent link">#</a></h2>
+<p><strong>Play against bots</strong> on the main menu sets up a battle. Each map is shown from above with the bases in their
+colours and the power stations in yellow, and says how many sides it has: you take one base and a bot takes
+each of the others. <strong>Scenarios</strong>, beside <strong>Maps</strong>, are maps with units already on them and goals of their own: see below.
+On the <strong>Players</strong> tab you can change that. The map there has a letter on every base: tap one to
+start from it. The list beside it works as in a <a href="#multiplayer">multiplayer room</a>: add and remove bots, and set the
+level and the team of each. A tap on a letter there changes the colour. Bots come in four levels. Easy and Normal
+earn less energy than you do, Hard earns the same, and Insane earns more.</p>
+<p>About one bot in three plays it safe: it holds its own half, builds up its defences and attacks late.</p>
+<p>There are eight maps. The last, Far Country, is the huge one: 61 by 41 tiles for up to four sides. Battles on it take longer.</p>
+<h2 id="campaign">Campaign<a class="headerlink" href="#campaign" title="Permanent link">#</a></h2>
+<p>Ten missions, opened one after another. The first, <strong>First orders</strong>, is the same as the first <a href="#lessons">lesson</a>. The
+others are battles with a briefing, some with a changed rule, and the last three are scenarios with goals of their own.
+A mission you have won can be played again.</p>
+<h2 id="scenarios">Scenarios<a class="headerlink" href="#scenarios" title="Permanent link">#</a></h2>
+<p>A scenario is a map with a story: units that are there from the start, goals for each side, and things that happen on
+the way. Three come with the game, and you can make your own. Play them against bots, on one device or in a room.</p>
+<ul>
+<li>The briefing opens before the first turn. Your goals stay at the top left with how far along they are; tap them to read
+  the briefing again and see what the others are after.</li>
+<li>A team that has done all of its goals wins. Losing something you have to protect loses the battle. Destroying every
+  enemy headquarters wins as well, as always.</li>
+<li>Areas to hold are outlined on the ground, and what has to be destroyed or protected is marked: green is yours to look
+  after, red is theirs. An enemy vehicle is only marked while you can see it.</li>
+<li>Messages show under your goals. Tap <strong>OK</strong> to put one away.</li>
+</ul>
+<h2 id="multiplayer">Multiplayer<a class="headerlink" href="#multiplayer" title="Permanent link">#</a></h2>
+<p>For two to six players. Bots can fill empty bases.</p>
+<p>The Multiplayer screen has two rows, each with <strong>Host</strong> and <strong>Join</strong>. Room codes, addresses and names are
+typed with your device's own keyboard. Everyone in a battle needs the same version of the game: a room turns
+away a device on another.</p>
+<ul>
+<li><strong>Over the internet:</strong> one player taps <strong>Host</strong> and tells the others the six characters of the room code.
+  They tap <strong>Join</strong> and type it.</li>
+<li><strong>On this network:</strong> one player taps <strong>Host</strong>. The others tap <strong>Join</strong> and see the battle listed. If it
+  does not show up, type the address on the host's screen.</li>
+</ul>
+<p>In the room, the host picks the map and the rules. The <strong>Players</strong> tab has a line for every base, where the host can:</p>
+<ul>
+<li><strong>Add bot</strong> to a base nobody has, or <strong>Fill with bots</strong> to do it for all of them.</li>
+<li>Set a bot's level with the button that says it, such as <strong>Normal</strong>. <strong>All bots</strong>, on the <strong>Map</strong> tab, sets every bot at once.</li>
+<li>Put a player or a bot on another team with the button that says <strong>Team 1</strong>. The same number fights together.
+  <strong>Neighbours</strong> and <strong>Opposite</strong>, above the list, make two teams by where the bases are, and on a map made for certain
+  teams <strong>The map's</strong> sets those. There are no teams with only two bases.</li>
+<li><strong>Kick</strong> a player or a bot. The base is then open for the next player. A player who was sent away can join again.</li>
+<li><strong>Close</strong> a base, so that nobody can take it, and <strong>Open</strong> it again.</li>
+</ul>
+<p>A map has as many places as it has bases. For more players or bots, pick a bigger one.</p>
+<p>Everyone else sees all of this but can't change it, and taps <strong>Ready</strong>. When all are ready the host taps
+<strong>Start battle</strong>. If the host changes something, Ready has to be given again.</p>
+<p>To leave a room, tap <strong>Leave the room</strong> or press Back twice. If the host leaves, the room closes.</p>
+<p>Teams need not be even: the host can set three against one.</p>
+<p>To start from another base, tap its letter on the map on the <strong>Players</strong> tab. It has to be free or a bot's. The host can
+also move other players: tap the player on the map, then the base they should have. Teams belong to the bases, so
+moving next to someone can put you on their team.</p>
+<p>Your colour is yours: it goes with you to any base. Tap it beside your name to change it. A map decides nobody's
+colour, so map pictures show the bases pale until someone is there. With two teams, the bots of one take cool colours
+and those of the other warm ones.</p>
+<p>In the battle, <strong>Execute turn</strong> sends your orders. The turn starts when everyone's are in. Until then
+<strong>Change orders</strong> takes yours back.</p>
+<ul>
+<li><strong>Allies</strong> see each other's plans on the board, fainter than their own. The pin at the top left marks a spot
+  for them. The speech bubble beside it sends a line of text to everyone in the battle.</li>
+<li><strong>If someone's connection drops,</strong> the turn waits up to 30 seconds for them. After that a bot plays for them
+  until they are back.</li>
+<li><strong>After a battle</strong> the host can tap <strong>Back to the room</strong> and everyone is in the lobby again.</li>
+</ul>
+<p><strong>On this device</strong> sets up a battle for several people on one device. It starts with two players; on
+the <strong>Players</strong> tab <strong>Add player</strong> makes room for more, and <strong>Add bot</strong> adds bots. Everyone plans in turn; the board is covered while the
+device changes hands.</p>
+<h2 id="stopping-and-going-on-later">Stopping and going on later<a class="headerlink" href="#stopping-and-going-on-later" title="Permanent link">#</a></h2>
+<p>Every battle is saved as you play, from the start: against bots, in the campaign and with other people. You can
+close the game at any time. Against bots, the orders you have planned but not executed yet are kept too.</p>
+<ul>
+<li><strong>Continue</strong> on the main menu goes back into the last battle you played. The button beside it lists all of
+  them.</li>
+<li><strong>Save and exit</strong>, in the menu during a battle, leaves it for now. In multiplayer the others then choose:
+  stop as well, or keep playing with a bot in your place until you are back.</li>
+<li><strong>Abandon</strong> gives a battle up for good. Against bots it is deleted. In multiplayer the others can end it too,
+  or keep playing with a bot in your place.</li>
+<li><strong>If you are knocked out</strong> and others play on, you can keep watching or leave the battle.</li>
+<li><strong>To go on with a battle with other people,</strong> everyone taps <strong>Continue</strong>. It does not matter who is first or who
+  was the host: every device has the whole battle. A line at the top says who is still missing, and
+  <strong>Keep playing with a bot</strong> goes on without them; they can still join later. On a local network everyone has to
+  be on the same network again.</li>
+<li>If one of you has played further than the others, that is the battle that goes on.</li>
+<li>An update that changes the rules ends the saved battles, because they would play out differently. The main menu
+  says so afterwards. Campaign progress, settings and your own maps stay.</li>
+</ul>
+<h2 id="map-editor">Map editor<a class="headerlink" href="#map-editor" title="Permanent link">#</a></h2>
+<p><strong>Editor</strong> on the main menu, then <strong>Maps</strong>. Start a new map (four sizes, from 15 by 11 tiles to 61 by 41, and five
+landscapes), a copy of a built-in one, or open one of your own.</p>
+<ul>
+<li><strong>Map:</strong> at the top changes the landscape of the whole map. <strong>Paint</strong>, at the bottom left, changes what a tile looks
+  like without changing what it is: paint a patch of ice or jungle onto a desert map and its ground and trees follow.
+  Ash is the dark ground of a lava map. Light, sky and the colour of water stay the map's own. <strong>Space</strong> cannot be mixed
+  with the others.</li>
+<li><strong>Water</strong> and <strong>Lava</strong> work on every map, side by side if you like. Only flyers and hover tanks cross them. On a Space
+  map Water makes an open pit, and Lava fills one.</li>
+<li>
+<p><strong>Export</strong> in the list of your maps writes a map to a file you can send to someone. <strong>Import</strong>
+  takes one in. On Android both go through the system's file chooser. On Linux, files go to and come from
+  the folder <code>Countermand maps</code> in your home directory; Import takes the newest map in it.</p>
+</li>
+<li>
+<p>Pick what to paint on the left, then tap or drag over tiles with one finger. Two fingers move, zoom and turn
+  the view. With <strong>Look</strong> picked, one finger moves the view too. The compass button at the top right shows
+  the whole map again.</p>
+</li>
+<li><strong>Base</strong> places a headquarters (two to six). <strong>Station</strong> places a power station. Both get building pads on
+  the open tiles around them. <strong>Pad</strong> adds a loose one.</li>
+<li><strong>Gate</strong> places one end of a teleporter; the next Gate tap places its other end.</li>
+<li><strong>Off map</strong> removes a tile from the map, for maps that are not rectangles.</li>
+<li><strong>Mirror</strong> paints the opposite side of the map at the same time, which keeps a map fair for both sides.</li>
+<li>The line at the bottom says what still stops the map from being playable. <strong>Try it</strong> starts a battle
+  against bots on it. <strong>Save</strong> puts it in the list of maps for battles and for multiplayer.
+  A name another map has already gets a number, so nothing is ever written over.</li>
+<li>If the game is closed before you have saved, the editor's list offers to go on with it next time.</li>
+</ul>
+<h2 id="scenario-editor">Scenario editor<a class="headerlink" href="#scenario-editor" title="Permanent link">#</a></h2>
+<p><strong>Editor</strong> on the main menu, then <strong>Scenarios</strong>. Start on any map, with a copy of a built-in scenario, or open one of your own.
+<strong>Export</strong> and <strong>Import</strong> work as they do for maps, and the map is in the file.</p>
+<p>On the board:</p>
+<ul>
+<li>Pick a side at the bottom left (the letter of its base) and a unit, then tap or drag over tiles. <strong>Remove</strong> takes units
+  off, <strong>Look</strong> only moves the view, and <strong>Mirror</strong> gives the opposite side the same. Structures can stand on any clear
+  ground, not only on pads. A station with structures on its pads belongs to their side from the start. A side that
+  nobody plays brings no units. A scenario can have 90 of them.</li>
+<li><strong>Edit land</strong> opens the map editor for the land under the scenario. <strong>Use this land</strong> comes back; units and goals that
+  no longer have a place are taken out.</li>
+</ul>
+<p><strong>Setup</strong> has the rest, on five pages:</p>
+<ul>
+<li><strong>Story:</strong> the briefing.</li>
+<li><strong>Sides:</strong> whom each side is for, a player or a bot, its team, and the energy it starts with. A room is set up that
+  way, and the host can still change it.</li>
+<li><strong>Goals:</strong> destroy a target, protect a target, hold a number of stations for some turns, hold an area for some turns, or
+  survive. Tap one to add it, then tap the target or the place on the map.</li>
+<li><strong>Events:</strong> when a turn begins (once, or again every few turns), when an area is entered, when something is destroyed or
+  when a station is taken, then show a message, bring in vehicles, give energy, or win or lose the battle. One event can do up to four things. They
+  happen between turns.</li>
+<li><strong>Rules:</strong> used whenever the scenario is played.</li>
+</ul>
+<p>Colours in the editor only tell the sides and teams apart: in a battle everyone has their own.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/countermand/edit/main/docs/How-to-play.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Countermand is free software under the <a href="https://github.com/lionblaze55/countermand/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/countermand">Source</a> · <a href="https://github.com/lionblaze55/countermand/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

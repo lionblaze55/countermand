@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Development · Countermand wiki</title>
+<meta name="description" content="A free, open-source strategy game for Android and Linux. Every side gives its orders at the same time, then the turn plays out for five seconds.">
+<meta name="theme-color" content="#0a1016">
+<meta property="og:title" content="Development · Countermand wiki">
+<meta property="og:description" content="A free, open-source strategy game for Android and Linux. Every side gives its orders at the same time, then the turn plays out for five seconds.">
+<meta property="og:image" content="https://lionblaze55.github.io/countermand/assets/shots/build-list.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Countermand</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/countermand" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Development.html" aria-current="page">Development</a>
+<a href="Research.html">Where the rules come from</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="development">Development<a class="headerlink" href="#development" title="Permanent link">#</a></h1>
+<p>How the project is put together, how to check a change, and the few rules that must not be broken.</p>
+<h2 id="layout">Layout<a class="headerlink" href="#layout" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>core/</code></td>
+<td>The whole game in plain Kotlin, with no Android code, so it builds and tests anywhere. <code>sim</code> is the rules, <code>data</code> the numbers and maps, <code>ai</code> the bots, <code>gfx</code> the renderer, <code>game</code> what a finger does and everything a battle needs around the rules (see below), <code>net</code> multiplayer and the updater, <code>audio</code> sound and music.</td>
+</tr>
+<tr>
+<td><code>shared/</code></td>
+<td>The screens, in Compose (<code>src/main</code>), built into the three modules below. <code>src/desktop</code> is what the Linux version and the checks share: OpenGL through LWJGL and the main-thread queue.</td>
+</tr>
+<tr>
+<td><code>app/</code></td>
+<td>Android: the activity, sound output, how an update is installed.</td>
+</tr>
+<tr>
+<td><code>pc/</code></td>
+<td>Linux: the window, mouse and keyboard, sound, how an update is installed.</td>
+</tr>
+<tr>
+<td><code>desktop/</code></td>
+<td>The checks. It runs the real game off-screen, with the real screens over it and made-up fingers, and saves pictures to <code>desktop/out/</code>. Nothing here ships.</td>
+</tr>
+<tr>
+<td><code>site/</code>, <code>docs/</code></td>
+<td>The website. Every file in <code>docs/</code> becomes a wiki page (<code>site/build.py</code>).</td>
+</tr>
+<tr>
+<td><code>tools/</code></td>
+<td>Release scripts, the icon, the huge map, and the models with their baker.</td>
+</tr>
+</tbody>
+</table>
+<p>The screens in <code>shared/ui</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What is in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Theme.kt</code></td>
+<td>Colours, type sizes, buttons</td>
+</tr>
+<tr>
+<td><code>Parts.kt</code></td>
+<td>Pieces used on several screens: panels, lists, choices, map pictures</td>
+</tr>
+<tr>
+<td><code>GameUi.kt</code></td>
+<td>The main menu, and which screen is showing</td>
+</tr>
+<tr>
+<td><code>Setup.kt</code></td>
+<td>Setting up a battle: the map, players and rules pages, the same in a room and on one device</td>
+</tr>
+<tr>
+<td><code>Sides.kt</code></td>
+<td>A side on any screen: its letter, the map with the bases, and its line with level, team and buttons</td>
+</tr>
+<tr>
+<td><code>BattleUi.kt</code></td>
+<td>A battle: what stands along the edges of the board, and what goes where on which screen</td>
+</tr>
+<tr>
+<td><code>LessonUi.kt</code></td>
+<td>What a lesson adds to the battle: the coach's panel, and the marker on what to press next</td>
+</tr>
+<tr>
+<td><code>BattlePanels.kt</code></td>
+<td>What opens during a battle: the unit card, the build list, goals, the menu, the end</td>
+</tr>
+<tr>
+<td><code>NetUi.kt</code></td>
+<td>Multiplayer: hosting, joining, and the room around the pages of <code>Setup.kt</code></td>
+</tr>
+<tr>
+<td><code>EditUi.kt</code></td>
+<td>The map editor, and what it shares with the scenario editor</td>
+</tr>
+<tr>
+<td><code>SceneUi.kt</code></td>
+<td>The scenario editor</td>
+</tr>
+<tr>
+<td><code>Typing.kt</code></td>
+<td>Boxes to type in</td>
+</tr>
+<tr>
+<td><code>Pages.kt</code></td>
+<td>Pause menu, settings, help, saved battles</td>
+</tr>
+</tbody>
+</table>
+<p>The game around the rules, in <code>core/game</code>. <code>GameScreen</code> is one class, and its functions are spread over files by
+subject:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What is in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GameScreen.kt</code></td>
+<td>What the game remembers, how a battle starts, and what happens every frame</td>
+</tr>
+<tr>
+<td><code>Plan.kt</code></td>
+<td>The plan for the coming turn, and handing it in</td>
+</tr>
+<tr>
+<td><code>Buttons.kt</code></td>
+<td>What each button of a battle does</td>
+</tr>
+<tr>
+<td><code>Touch.kt</code></td>
+<td>Fingers on the board, and the camera</td>
+</tr>
+<tr>
+<td><code>Marks.kt</code></td>
+<td>The plan drawn on the ground: ways, targets, pads</td>
+</tr>
+<tr>
+<td><code>Publish.kt</code></td>
+<td>Makes what the screens are shown, once a frame: which buttons show and what they say</td>
+</tr>
+<tr>
+<td><code>Hud.kt</code></td>
+<td>What the screens are shown, as plain data</td>
+</tr>
+<tr>
+<td><code>Editing.kt</code></td>
+<td>Both editors on the board. What is being made is an <code>Edit</code>: a map (<code>MapEdit.kt</code>, only the land) or a scenario (<code>SceneEdit.kt</code>). <code>MapStore.kt</code> keeps them as files, and <code>Unsaved.kt</code> what was not saved when the game closed</td>
+</tr>
+<tr>
+<td><code>SavedBattles.kt</code></td>
+<td>Saving, what is written down when the game closes (<code>away</code>), going back to a battle, finding the other players again, replaying a turn (<code>Battles.kt</code> keeps the files)</td>
+</tr>
+<tr>
+<td><code>Multiplayer.kt</code></td>
+<td>Rooms, one device passed round, and setting a battle up</td>
+</tr>
+<tr>
+<td><code>Campaign.kt</code>, <code>Backup.kt</code></td>
+<td>The missions; saving and restoring everything a player has</td>
+</tr>
+<tr>
+<td><code>Lesson.kt</code>, <code>Lessons.kt</code></td>
+<td>The coach of the lessons, which works out what to press next; the three lessons</td>
+</tr>
+</tbody>
+</table>
+<p>A function the screens call is public, one that other files of the game need is <code>internal</code>, and anything else is
+private to its file. The fields are all in <code>GameScreen.kt</code>, under headings that name the file using them most.</p>
+<h2 id="building">Building<a class="headerlink" href="#building" title="Permanent link">#</a></h2>
+<p>Needs a JDK (17 or newer). The wrapper downloads the rest.</p>
+<pre><code>./gradlew :core:test             # the rules, bots, rooms, maps and saved battles
+./gradlew :pc:run                # the Linux version, in a window
+./gradlew :app:assembleRelease   # the Android app (needs the Android SDK); unsigned, see Releasing.md
+tools/pack-linux.sh              # the Linux download, with Java inside it
+</code></pre>
+<h2 id="formatting">Formatting<a class="headerlink" href="#formatting" title="Permanent link">#</a></h2>
+<p><code>./gradlew format</code> lays every Kotlin file out the same way (ktfmt, Kotlin's own style: four spaces, lines up to
+100 characters). Run it before a commit. The build on GitHub runs <code>./gradlew formatCheck</code> and fails if a file is
+not laid out that way. The commit that first did this is listed in <code>.git-blame-ignore-revs</code>, so <code>git blame</code> looks
+past it.</p>
+<h2 id="checking-a-change">Checking a change<a class="headerlink" href="#checking-a-change" title="Permanent link">#</a></h2>
+<p><code>./gradlew :desktop:run</code> plays through the game off-screen and stops with a message at the first thing that is
+wrong. With no arguments it runs all of these, one after the other, which takes about 45 minutes. Each starts a
+fresh game (<code>Bench.kt</code>), so any of them runs alone too, or several: <code>--args="editor saves"</code>. Pictures of what it
+saw land in <code>desktop/out/</code>.</p>
+<table>
+<thead>
+<tr>
+<th><code>--args=</code></th>
+<th>What it checks</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pictures</code> <code>sounds</code> <code>menus</code></td>
+<td>Small pictures of the units, the sounds as files, the main menu and its pages</td>
+<td>1 min</td>
+</tr>
+<tr>
+<td><code>view</code></td>
+<td>Turning, zooming and putting the view back</td>
+<td>1 min</td>
+</tr>
+<tr>
+<td><code>battle</code></td>
+<td>The first turns: factory, tanks, orbital strike, stops, groups</td>
+<td>3 min</td>
+</tr>
+<tr>
+<td><code>endings</code></td>
+<td>Losing, and the planning timer</td>
+<td>1 min</td>
+</tr>
+<tr>
+<td><code>orders</code> <code>planning</code></td>
+<td>Every order a finger can give: fire at a tile, box, paths, new vehicles, group upgrades</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td><code>editor</code> <code>scenario</code></td>
+<td>Painting maps; placing units, and the huge map</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td><code>rooms</code> <code>allies</code> <code>device</code></td>
+<td>Host and guest, allies, two people on one device</td>
+<td>9 min</td>
+</tr>
+<tr>
+<td><code>saves</code></td>
+<td>Battles saved, continued, watched again and started over</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td><code>walk</code></td>
+<td>Presses its way through every screen by the words on the buttons</td>
+<td>15 min</td>
+</tr>
+<tr>
+<td><code>scenes</code></td>
+<td>Makes a scenario through the editor's buttons, plays it, sends it out and brings it back</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td><code>lessons</code></td>
+<td>Plays the three lessons by pressing only what the coach marks</td>
+<td>5 min</td>
+</tr>
+</tbody>
+</table>
+<p>These run only by name:</p>
+<table>
+<thead>
+<tr>
+<th><code>--args=</code></th>
+<th>What it does</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>screens</code></td>
+<td>Pictures of the fullest screens, for a look. <code>SHOT_W=640 SHOT_H=360</code> sets the size in dp; they go to <code>desktop/out/sizes/</code></td>
+<td>4 min</td>
+</tr>
+<tr>
+<td><code>slips 3</code></td>
+<td>The lessons played by someone who keeps pressing other things too. Another number, other slips</td>
+<td>6 min</td>
+</tr>
+<tr>
+<td><code>duo 12</code></td>
+<td>A host and a guest on two real game screens for 12 turns, comparing battle and energy every turn</td>
+<td>8 min</td>
+</tr>
+<tr>
+<td><code>monkey 900 7</code></td>
+<td>900 random presses, drags and pinches (run 7), then checks there is a way back to the menu</td>
+<td>9 min</td>
+</tr>
+<tr>
+<td><code>leak</code></td>
+<td>Starts battle after battle and reports memory</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td><code>look far fords</code></td>
+<td>Pictures of maps from several distances</td>
+<td>2 min</td>
+</tr>
+<tr>
+<td><code>look buildings</code></td>
+<td>Pictures of every building, the droid, and a station at each stage of being rebuilt</td>
+<td>1 min</td>
+</tr>
+<tr>
+<td><code>look lava</code></td>
+<td>Water and lava side by side on every kind of land</td>
+<td>1 min</td>
+</tr>
+<tr>
+<td><code>film</code></td>
+<td>Films the trailer on the website from battles set up in <code>Shots.kt</code>, into <code>site/assets/video</code>. Needs ffmpeg. <code>film draft hq</code> makes a small sheet of pictures of one shot, <code>film hq</code> films only that one again</td>
+<td>15 min</td>
+</tr>
+</tbody>
+</table>
+<p>Before a release: <code>:core:test</code>, the full <code>:desktop:run</code>, <code>duo</code>, and <code>screens</code> at 640 by 360 and 800 by 360.</p>
+<p>The checks find buttons by their text and insist that nothing to press is smaller than 44 dp.</p>
+<h2 id="rules-that-must-hold">Rules that must hold<a class="headerlink" href="#rules-that-must-hold" title="Permanent link">#</a></h2>
+<p><strong>Every device works the battle out by itself.</strong> Only orders travel. So <code>core/sim</code> must give exactly the same
+result everywhere: no random numbers other than <code>Sim.roll</code>, no sin, cos or other functions whose last digit can
+differ between machines, no clocks, no iteration over hash maps where order matters. And nothing the screen or a
+bot asks may change the battle: <code>Sim.sees</code> is for them, <code>spots</code> (which remembers) is for the rules. <code>StepTest</code>
+checks this with two devices that draw at different moments.</p>
+<p><strong>A change to the rules, a number or a built-in map raises <code>Net.RULES</code>.</strong> Rooms then turn away devices on another
+version, and battles saved by other rules are cleared, because replaying their orders would give another battle.
+Campaign progress, settings and the player's own maps are not touched. <code>GoldenTest</code> fails when this was forgotten.</p>
+<p><strong>Touch first.</strong> Every control is at least 44 dp. Buttons sit in the corners, where thumbs are. A list that goes on
+shows an arrow. Text is typed with the system's keyboard.</p>
+<p><strong>A side is a letter, a colour is a player's.</strong> Maps know sides A to F and nothing about colours. In a room a
+player's colour goes with them to any base.</p>
+<h2 id="where-the-numbers-and-maps-come-from">Where the numbers and maps come from<a class="headerlink" href="#where-the-numbers-and-maps-come-from" title="Permanent link">#</a></h2>
+<ul>
+<li><code>core/src/main/resources/countermand/data.json</code>: every balance number.</li>
+<li><code>core/src/main/resources/countermand/maps/</code>: every built-in map and scenario, in the format the editor exports.
+  <code>country.map</code>, the huge one, is written by <code>tools/huge-map.py</code>.</li>
+<li>Maps are text, one character a tile. The format is described at the top of <code>core/data/MapText.kt</code>.</li>
+<li><code>models.bin.gz</code>: every model. They are written as code in <code>tools/models/models.js</code> (units and structures) and <code>scenery.js</code>; <code>cd tools/models &amp;&amp; npm install &amp;&amp; npm run bake</code> turns them into this file.</li>
+</ul>
+<h2 id="how-damage-looks">How damage looks<a class="headerlink" href="#how-damage-looks" title="Permanent link">#</a></h2>
+<p><code>core/gfx/Damage.kt</code> has one look for everything: <code>hurt</code> marks a unit, a building or a power station by the share of its
+health that is left, in the same four steps, and <code>topple</code> brings down what is destroyed. A new unit gets both without
+anything being added for it.</p>
+<h2 id="scenarios">Scenarios<a class="headerlink" href="#scenarios" title="Permanent link">#</a></h2>
+<p>A scenario is a map with a <code>Plot</code> (<code>core/data/Plot.kt</code>): a briefing, rules, goals and events. All of it is written in
+the map's text, so files, rooms and saved battles needed nothing new.</p>
+<p>Goals, what an event waits for and what it does are all a <code>Clause</code> of some <code>Kind</code>. A kind lists its parts (a side, a
+place, how many turns), and from those come its line in the file, its checks, its sentence and its controls in the
+editor. To add one: add the kind, say what it does in <code>core/sim/Story.kt</code>, and give it a sentence in <code>Clause.words</code>.</p>
+<p><code>Story</code> acts it out between turns, on every device alike, so nothing about it travels.</p>
+<h2 id="balance">Balance<a class="headerlink" href="#balance" title="Permanent link">#</a></h2>
+<p>What the numbers aim at, measured with bots on the four maps for two (160 battles a row):</p>
+<ul>
+<li>A battle takes about 25 turns.</li>
+<li>A bot that sits tight (<code>BotMemory.calm</code>) beats the usual one in about 45 of 100.</li>
+<li>The side with fewer stations on turn 10 still wins in about one of four.</li>
+<li>Turrets hold off about 1.2 to 1.5 times their own price in ground vehicles, and more in aircraft.</li>
+<li>A bot that fills its pads with Mini Reactors wins about 40 of 100: it works, but attacking is better.</li>
+<li>No unit or building decides a battle: a bot that may not build one kind wins 35 to 60 of 100 against one that may.</li>
+</ul>
+<p>To measure again, play <code>Bot</code> against <code>Bot</code> as <code>BotTest</code> does, with many seeds.</p>
+<h2 id="the-recorded-matches">The recorded matches<a class="headerlink" href="#the-recorded-matches" title="Permanent link">#</a></h2>
+<p><code>core/src/test/resources/golden/</code> holds six matches between bots, as the orders of every turn and a checksum after it.
+<code>GoldenTest</code> plays them again. If one comes out differently, the rules have changed: raise <code>Net.RULES</code> and record them
+again with <code>GOLDEN=record ./gradlew :core:test --tests '*GoldenTest*'</code>.</p>
+<p>The game began as a browser version. It was removed after 3.5.0 and is in the repository's history: <code>reference/web/</code> at
+the tag <code>v3.5.0</code>.</p>
+<h2 id="why-a-turns-action-lasts-5-seconds">Why a turn's action lasts 5 seconds<a class="headerlink" href="#why-a-turns-action-lasts-5-seconds" title="Permanent link">#</a></h2>
+<p>The game the rules started from ran 8. Over 24 bot matches each on the two-player maps:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>5 seconds</th>
+<th>8 seconds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Turns in a match (median)</td>
+<td>16</td>
+<td>13</td>
+</tr>
+<tr>
+<td>First power station taken</td>
+<td>turn 4</td>
+<td>turn 3</td>
+</tr>
+<tr>
+<td>First shots</td>
+<td>turn 6</td>
+<td>turn 5</td>
+</tr>
+<tr>
+<td>Units destroyed from full health inside a single turn</td>
+<td>29%</td>
+<td>40%</td>
+</tr>
+</tbody>
+</table>
+<p>Longer turns mean fewer decisions and more losses there was no chance to answer. The host can still pick 3, 5, 8
+or 10.</p>
+<h2 id="ideas-not-built">Ideas not built<a class="headerlink" href="#ideas-not-built" title="Permanent link">#</a></h2>
+<ul>
+<li>Vehicle upgrades bought once for the whole army, instead of unit by unit.</li>
+<li>A factory upgrade that builds two vehicles a turn.</li>
+<li>Big upgrades that take a few turns to finish.</li>
+<li>Harvesters and natural energy sources (tried and taken out: too complicated for now).</li>
+<li>A difficulty setting for each mission, and missions with goals of their own.</li>
+<li>Names for the sides of a scenario, and sides that only a bot may have.</li>
+</ul>
+    <p class="edit"><a href="https://github.com/lionblaze55/countermand/edit/main/docs/Development.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Countermand is free software under the <a href="https://github.com/lionblaze55/countermand/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/countermand">Source</a> · <a href="https://github.com/lionblaze55/countermand/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>
