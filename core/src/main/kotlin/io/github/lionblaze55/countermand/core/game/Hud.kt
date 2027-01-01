@@ -62,13 +62,9 @@ data class Hud(
     val canSpecial: Boolean = false,
     val specialOn: Boolean = false,
     val stats: List<Stat> = emptyList(),
-    /**
-     * In a campaign mission: its name, what the guide says right now, and where in its steps that
-     * is ("3 of 8").
-     */
+    /** In a campaign mission or a lesson: its name; and in a lesson what its coach says. */
     val mission: String = "",
-    val guide: String = "",
-    val guideAt: String = "",
+    val lesson: LessonHud? = null,
     /**
      * How many vehicles are picked together (1 for a vehicle alone, 0 for anything else), how many
      * of the selected kind there are, how many stops its path has, whether taps are adding stops,
@@ -167,6 +163,26 @@ data class StoryHud(
     val end: String,
 )
 
+/**
+ * What the coach of a lesson wants next: the name of the step, what to do ([mouse]: for a player
+ * with a mouse), which step it is [of] how many, and whether it may be skipped. It points at a
+ * [button], at a movement of the [hand], or at a place on the board: [x] and [y] in parts of its
+ * width and height, and a [place] that is another number for every other place, and 0 for none.
+ */
+data class LessonHud(
+    val title: String,
+    val say: String,
+    val mouse: String,
+    val at: Int,
+    val of: Int,
+    val skip: Boolean,
+    val button: String,
+    val hand: String,
+    val place: Int,
+    val x: Float,
+    val y: Float,
+)
+
 /** One goal: what it is, how far along it is ("2 of 5", or ""), and whether it is done. */
 data class GoalHud(val text: String, val at: String, val done: Boolean)
 
@@ -184,6 +200,8 @@ data class Options(
     val speed: Float = 1f,
     /** Buttons and panels swap sides, for whoever holds the device the other way round. */
     val left: Boolean = false,
+    /** Which of the [Lessons] have been finished, a bit for each. */
+    val learned: Int = 0,
 ) {
     companion object {
         /**
@@ -209,6 +227,7 @@ data class Options(
                             2f,
                         ),
                         b("left", false),
+                        (j["learned"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0,
                     )
                 }
     }

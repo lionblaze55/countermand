@@ -349,7 +349,10 @@ object Data {
         listOf("holdout", "convoy", "causeway").associate { builtIn("s_$it", it) }
 
     /** Every map there is: for ordinary battles, scenarios, and the campaign's own. */
-    val MAPS: Map<String, GameMap> = BATTLE_MAPS + SCENARIOS + builtIn("c_drill", "drill")
+    val MAPS: Map<String, GameMap> =
+        BATTLE_MAPS +
+            SCENARIOS +
+            listOf("drill", "range", "hold").associate { builtIn("c_$it", it) }
 
     /**
      * Maps made in the editor, or sent by the host of a multiplayer battle. Their ids start with

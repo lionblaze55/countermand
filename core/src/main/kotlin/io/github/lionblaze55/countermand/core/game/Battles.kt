@@ -84,7 +84,7 @@ class Battles(private val dir: File) {
                     Saved(
                         id,
                         s("kind"),
-                        Campaign.MISSIONS.firstOrNull { it.id == s("mission") }?.name ?: map.name,
+                        Campaign.find(s("mission"))?.name ?: map.name,
                         map.id,
                         turn,
                         if (with.size < 2) with.joinToString()

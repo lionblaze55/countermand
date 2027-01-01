@@ -15,7 +15,6 @@ private val CHECKS =
         "menus" to Bench::menus,
         "view" to Bench::view,
         "battle" to Bench::battle,
-        "mission" to Bench::mission,
         "editor" to Bench::editor,
         "scenario" to Bench::scenario,
         "rooms" to Bench::rooms,
@@ -27,6 +26,7 @@ private val CHECKS =
         "endings" to Bench::endings,
         "walk" to { walk(Walker(this)) },
         "scenes" to { walkScenes(Walker(this)) },
+        "lessons" to { lessons(Walker(this)) },
     )
 
 /** Runs on its own, with a word or a number after its name. */
@@ -34,6 +34,7 @@ private val ALONE =
     mapOf<String, (List<String>) -> Unit>(
         "screens" to { run("screens", Bench::screens) },
         "monkey" to { a -> run("monkey") { monkey(this, a.number(0) ?: 1500, a.number(1) ?: 1) } },
+        "slips" to { a -> run("slips") { slips(Walker(this), a.number(0) ?: 1) } },
         "duo" to { a -> duo(a.number(0) ?: 14) },
         "look" to ::look,
         "leak" to { leak() },

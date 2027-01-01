@@ -77,7 +77,7 @@ fun GameScreen.resume(id: String) {
     fun s(k: String) = (h[k] as? JsonPrimitive)?.content ?: ""
     leaveNet()
     val net = s("kind") != "bots"
-    mission = Campaign.MISSIONS.firstOrNull { it.id == s("mission") }
+    mission = Campaign.find(s("mission"))
     val cfg = Wire.cfg(h["cfg"] as JsonObject, battles!!.list().first { it.id == id }.mapId)
     me = s("me").toInt()
     if (!net && mission == null) {

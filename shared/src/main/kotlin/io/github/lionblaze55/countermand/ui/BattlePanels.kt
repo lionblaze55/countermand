@@ -110,7 +110,14 @@ private fun CardHead(host: Host, s: Hud, u: Sel) {
             IconBtn(Icons.STOP, "Stop", key = "Del", size = 44.dp, glyph = 20.dp) {
                 host.game { it.stop() }
             }
-        IconBtn(Icons.X, "Close", key = "Esc", size = 44.dp, glyph = 18.dp) {
+        IconBtn(
+            Icons.X,
+            "Close",
+            Modifier.spot("close"),
+            key = "Esc",
+            size = 44.dp,
+            glyph = 18.dp,
+        ) {
             host.game { it.deselect() }
         }
     }
@@ -138,6 +145,7 @@ private fun CardOrders(host: Host, s: Hud) {
             if (s.picked > 0)
                 TextBtn(
                     if (s.stops > 1) "Stops: ${s.stops}" else "Stops",
+                    Modifier.spot("stops"),
                     on = s.adding,
                     size = 14f,
                     minHeight = 44.dp,
@@ -220,6 +228,7 @@ internal fun BuyList(host: Host, s: Hud, tiles: Boolean, across: Int, modifier: 
             IconBtn(
                 Icons.X,
                 "Close",
+                Modifier.spot("close"),
                 key = "Esc",
                 size = if (tiles) 44.dp else 46.dp,
                 glyph = 18.dp,
@@ -277,7 +286,8 @@ private fun RowScope.Offer(
     val owned = it.on && !it.enabled
     val on = it.on && it.enabled
     Row(
-        Modifier.scale(if (down) 0.98f else 1f)
+        Modifier.spot(it.id)
+            .scale(if (down) 0.98f else 1f)
             .alpha(if (!it.enabled && !owned) 0.45f else 1f)
             .weight(1f)
             .fillMaxHeight()

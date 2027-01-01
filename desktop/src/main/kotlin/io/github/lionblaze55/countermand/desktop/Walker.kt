@@ -98,7 +98,7 @@ internal class Walker(private val bench: Bench) {
     /** The last map or scenario sent out. */
     fun sentOut() = bench.host.sentOut
 
-    fun frames(n: Int) = bench.frames(n)
+    fun frames(n: Int, dt: Float = 0.016f) = bench.frames(n, dt)
 
     fun close() = scene.close()
 
@@ -194,10 +194,7 @@ internal class Walker(private val bench: Bench) {
         }
         val at =
             checkNotNull(r) { "there is no '$text' to press. On screen: ${screen()}" }.second.center
-        scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch)
-        step(1)
-        scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch)
-        step(4)
+        touch(at)
     }
 
     /** A tap on a tile of the board, where no button is over it. */
@@ -220,6 +217,11 @@ internal class Walker(private val bench: Bench) {
     /** A tap on the dimmed screen beside a panel, which closes it. */
     fun outside() {
         val at = Offset(5f, h - 6f)
+        touch(at)
+    }
+
+    /** A finger on a place of the screens. */
+    fun touch(at: Offset) {
         scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch)
         step(1)
         scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch)
@@ -255,10 +257,7 @@ internal class Walker(private val bench: Bench) {
                 .minBy { it.second.left }
                 .second
                 .center
-        scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch)
-        step(1)
-        scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch)
-        step(4)
+        touch(at)
     }
 
     /**
@@ -291,10 +290,7 @@ internal class Walker(private val bench: Bench) {
         val at =
             find()?.second?.center
                 ?: error("there is no '$text' beside '$beside'. On screen: ${screen()}")
-        scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch)
-        step(1)
-        scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch)
-        step(4)
+        touch(at)
     }
 
     /** Hold a finger on a button that has no words, for as long as it takes to be told its name. */

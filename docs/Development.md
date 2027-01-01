@@ -24,6 +24,7 @@ The screens in `shared/ui`:
 | `Setup.kt` | Setting up a battle: the map, players and rules pages, the same in a room and on one device |
 | `Sides.kt` | A side on any screen: its letter, the map with the bases, and its line with level, team and buttons |
 | `BattleUi.kt` | A battle: what stands along the edges of the board, and what goes where on which screen |
+| `LessonUi.kt` | What a lesson adds to the battle: the coach's panel, and the marker on what to press next |
 | `BattlePanels.kt` | What opens during a battle: the unit card, the build list, goals, the menu, the end |
 | `NetUi.kt` | Multiplayer: hosting, joining, and the room around the pages of `Setup.kt` |
 | `EditUi.kt` | The map editor, and what it shares with the scenario editor |
@@ -47,6 +48,7 @@ subject:
 | `SavedBattles.kt` | Saving, what is written down when the game closes (`away`), going back to a battle, finding the other players again, replaying a turn (`Battles.kt` keeps the files) |
 | `Multiplayer.kt` | Rooms, one device passed round, and setting a battle up |
 | `Campaign.kt`, `Backup.kt` | The missions; saving and restoring everything a player has |
+| `Lesson.kt`, `Lessons.kt` | The coach of the lessons, which works out what to press next; the three lessons |
 
 A function the screens call is public, one that other files of the game need is `internal`, and anything else is
 private to its file. The fields are all in `GameScreen.kt`, under headings that name the file using them most.
@@ -81,19 +83,21 @@ saw land in `desktop/out/`.
 | `pictures` `sounds` `menus` | Small pictures of the units, the sounds as files, the main menu and its pages | 1 min |
 | `view` | Turning, zooming and putting the view back | 1 min |
 | `battle` | The first turns: factory, tanks, orbital strike, stops, groups | 3 min |
-| `mission` `endings` | The guide in the first mission; losing, and the planning timer | 1 min |
+| `endings` | Losing, and the planning timer | 1 min |
 | `orders` `planning` | Every order a finger can give: fire at a tile, box, paths, new vehicles, group upgrades | 4 min |
 | `editor` `scenario` | Painting maps; placing units, and the huge map | 4 min |
 | `rooms` `allies` `device` | Host and guest, allies, two people on one device | 9 min |
 | `saves` | Battles saved, continued, watched again and started over | 4 min |
 | `walk` | Presses its way through every screen by the words on the buttons | 15 min |
 | `scenes` | Makes a scenario through the editor's buttons, plays it, sends it out and brings it back | 4 min |
+| `lessons` | Plays the three lessons by pressing only what the coach marks | 5 min |
 
 These run only by name:
 
 | `--args=` | What it does | Time |
 |---|---|---|
 | `screens` | Pictures of the fullest screens, for a look. `SHOT_W=640 SHOT_H=360` sets the size in dp; they go to `desktop/out/sizes/` | 4 min |
+| `slips 3` | The lessons played by someone who keeps pressing other things too. Another number, other slips | 6 min |
 | `duo 12` | A host and a guest on two real game screens for 12 turns, comparing battle and energy every turn | 8 min |
 | `monkey 900 7` | 900 random presses, drags and pinches (run 7), then checks there is a way back to the menu | 9 min |
 | `leak` | Starts battle after battle and reports memory | 4 min |

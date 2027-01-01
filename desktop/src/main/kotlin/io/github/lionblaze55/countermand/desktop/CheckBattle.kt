@@ -3,7 +3,6 @@ package io.github.lionblaze55.countermand.desktop
 
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.data.Tile
-import io.github.lionblaze55.countermand.core.game.Campaign
 import io.github.lionblaze55.countermand.core.game.addStop
 import io.github.lionblaze55.countermand.core.game.build
 import io.github.lionblaze55.countermand.core.game.choose
@@ -213,25 +212,6 @@ internal fun Bench.battle() {
         )
     shot("12-update")
     updates.release = null
-}
-
-/** The first mission: its guide says what to do, and moves on when that is done. */
-internal fun Bench.mission() {
-    // the campaign's first mission: the guide says what to do, and moves on when it has been done
-    game.newMission(Campaign.MISSIONS[0])
-    frames(30)
-    check(game.hud.guideAt.startsWith("1 of")) {
-        "the guide did not start at its first step: '${game.hud.guideAt}'"
-    }
-    shot("13-mission")
-    game.build()
-    game.choose("factory")
-    val spot = game.sim.map.zone.entries.first { it.value == ("hq" to 0) }.key
-    tapTile(spot % game.sim.w, spot / game.sim.w)
-    check(game.hud.guideAt.startsWith("2 of")) {
-        "planning a factory did not move the guide on: '${game.hud.guideAt}' ${game.hud.hint}"
-    }
-    shot("14-mission-step-2")
 }
 
 /** Losing, and the planning timer. */

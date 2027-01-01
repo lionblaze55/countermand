@@ -697,9 +697,12 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         clampCam()
     }
 
+    /** How far past the edge of the map the view may go: in a lesson, panels stand beside it. */
+    var slack = 0f
+
     fun clampCam() {
-        rig.tx = rig.tx.coerceIn(0f, sim.map.w * S)
-        rig.tz = rig.tz.coerceIn(0f, sim.map.h * Hex.ROW.toFloat() * S)
+        rig.tx = rig.tx.coerceIn(-slack, sim.map.w * S + slack)
+        rig.tz = rig.tz.coerceIn(-slack, sim.map.h * Hex.ROW.toFloat() * S + slack)
         rig.td = rig.td.coerceIn(11f, farthest())
     }
 
@@ -770,6 +773,15 @@ class Renderer(private val gl: Gl, val quality: Int = 1) {
         rig.tx = wx(Hex.planeX(c, r))
         rig.tz = wx(Hex.planeY(r))
         if (dist > 0) rig.td = dist
+        clampCam()
+    }
+
+    /** Moves the camera so that a tile comes to a place on the screen. */
+    fun bring(c: Int, r: Int, sx: Float, sy: Float) {
+        val p = ground(sx, sy)
+        val k = rig.td / rig.dist
+        rig.tx = wx(Hex.planeX(c, r)) - (p[0] - rig.x) * k
+        rig.tz = wx(Hex.planeY(r)) - (p[2] - rig.z) * k
         clampCam()
     }
 

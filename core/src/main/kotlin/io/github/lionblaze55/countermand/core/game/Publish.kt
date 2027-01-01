@@ -10,7 +10,6 @@ import io.github.lionblaze55.countermand.core.data.words
 import io.github.lionblaze55.countermand.core.gfx.units
 import io.github.lionblaze55.countermand.core.net.Session
 import io.github.lionblaze55.countermand.core.sim.*
-import kotlin.math.abs
 import kotlin.math.max
 
 private fun GameScreen.roomHud(n: Session) =
@@ -271,16 +270,10 @@ internal fun GameScreen.publish() {
         announced = true
         ui(if (s.over == team) "win" else "lose")
     }
-    // a guided mission moves on as soon as the player has done what the step asked
-    val steps = mission?.steps ?: emptyList()
-    if (steps.isNotEmpty() && s.over == null) {
-        val seen =
-            Seen(sim, me, plan.builds.map { it.first } + plan.units.values.mapNotNull { it.make })
-        val was = step
-        while (step < steps.size - 1 && steps[step].done(seen)) step++
-        if (step != was) ui("ready")
-    }
-    val guide = if (steps.isNotEmpty() && s.over == null && !running) steps[step].text else ""
+    val lesson = coach()
+    val learned = Lessons.ALL.indexOf(mission)
+    if (learned >= 0 && s.over == team && !attract && opt.learned shr learned and 1 == 0)
+        setOpt(opt.copy(learned = opt.learned or (1 shl learned)))
     // against bots, a player whose headquarters is gone has lost, even if the bots have not
     // finished with each other
     val result =
@@ -349,13 +342,14 @@ internal fun GameScreen.publish() {
             planning && own && crew().any(this::busy),
             title,
             items,
-            told.ifEmpty { hint },
+            // (a coach says what to do itself)
+            told.ifEmpty { if (lesson == null) hint else "" },
             undo.isNotEmpty(),
             result,
             s.nodes.count { it.owner == me },
             sim.map.name,
             level,
-            abs(turn(0f, view.rig.ty)) > 0.02f || abs(view.rig.td - HOME_DIST) > 0.6f,
+            viewMoved(),
             if (s.over != null) "Battle over"
             else if (live != null) "Replay"
             else if (running) "Combat" else if (waiting()) "Waiting" else "Planning",
@@ -387,8 +381,7 @@ internal fun GameScreen.publish() {
                 }
             else emptyList(),
             mission?.name ?: "",
-            guide,
-            if (guide != "") "${step + 1} of ${mission!!.steps.size}" else "",
+            lesson,
             if (planning && e != null && mobile(e)) crew().size else 0,
             if (e != null && mobile(e)) units().count { mobile(it) && it.t == e.t } else 0,
             plan.units[selected]?.p?.size ?: 0,

@@ -1,5 +1,17 @@
 # How to play
 
+## Lessons
+
+The best way to learn the game is to play the three lessons. They are at the top of **How to play** on the main menu:
+
+1. **First orders**: the view, building, giving orders, and taking a power station.
+2. **Fire and movement**: repairs, upgrades, scouting, artillery, and moving several units at once.
+3. **Holding ground**: guns and shields, more pads, your own power, rebuilding a station, and orbital strikes.
+
+A panel on the left asks for one thing at a time, and a ring marks the button, tile or unit to press for it. It follows
+what you do: open something else or take an order back, and it points the way on from there. **Show me** on the panel
+brings the marked place back into view. Each lesson is a real battle that you win at the end.
+
 ## The turn
 
 1. **Plan.** Give orders, build and buy upgrades. Nothing happens yet, and Undo takes back the last thing you did.
@@ -230,9 +242,9 @@ There are eight maps. The last, Far Country, is the huge one: 61 by 41 tiles for
 
 ## Campaign
 
-Ten missions, opened one after another. **First orders** teaches the game: a panel on the left says what to
-do next and moves on when you have done it. The others are battles with a briefing, some with a changed rule, and
-the last three are scenarios with goals of their own. A mission you have won can be played again.
+Ten missions, opened one after another. The first, **First orders**, is the same as the first [lesson](#lessons). The
+others are battles with a briefing, some with a changed rule, and the last three are scenarios with goals of their own.
+A mission you have won can be played again.
 
 ## Scenarios
 

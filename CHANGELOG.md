@@ -1,5 +1,18 @@
 # Changelog
 
+## Next
+
+- **Three lessons that you learn by playing.** They are at the top of How to play, and a new player is pointed there from
+  the main menu. First orders covers the view, building, orders and power stations. Fire and movement covers repairs,
+  upgrades, scouting, artillery and moving several units at once. Holding ground covers guns, shields, new pads, Mini
+  Reactors, rebuilding a station and orbital strikes.
+- The lessons ask for one thing at a time, and a pulsing ring marks the button, tile or unit to press for it. Moving,
+  zooming and turning the view are shown by fingertips on the board.
+- They follow what you do. Open something else, take an order back or wander off, and the marker shows the way on from
+  there. If the marked place is off the screen or under a panel, the view moves to it.
+- The end of each lesson leads to the next one, and the last to the campaign. First orders is still the campaign's first
+  mission.
+
 ## 3.10.0
 
 - **New controls for the host of a room.** Every base has a line with buttons that say what they do: add a bot, set the

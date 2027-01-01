@@ -290,6 +290,7 @@ class GameScreen(
                             put("shake", JsonPrimitive(o.shake))
                             put("haptic", JsonPrimitive(o.haptic))
                             put("speed", JsonPrimitive(o.speed))
+                            put("learned", JsonPrimitive(o.learned))
                             put("left", JsonPrimitive(o.left))
                         }
                         .toString()
@@ -399,6 +400,8 @@ class GameScreen(
         internal set
 
     internal var step = 0
+    /** Where the view was when that step began. */
+    internal var viewAt = floatArrayOf(0f, 0f, HOME_DIST, 0f)
 
     /** A scenario's briefing is up, or the last thing it said, until the player has read it. */
     internal var opening = false
@@ -480,6 +483,7 @@ class GameScreen(
             view.rig.tx -= 6f
             view.clampCam()
             view.jump()
+            viewAt = floatArrayOf(view.rig.tx, view.rig.tz, view.rig.td, view.rig.ty)
         }
         keep(mapOf("mission" to m.id))
     }
@@ -514,6 +518,7 @@ class GameScreen(
     internal fun begin(cfg: Cfg, room: Boolean = net != null) {
         edit = null
         attract = false
+        view.slack = 0f
         file = ""
         head = null
         live = null
@@ -615,7 +620,14 @@ class GameScreen(
                 }
                 .associateWith { i ->
                     bot.orders(sim, i, sim.s.cfg.players[i].diff ?: "normal", memory[i])
-                }
+                } +
+            raid()
+
+    /** In a lesson the other side does what the lesson says. */
+    private fun raid(): Map<Int, Orders> {
+        val m = mission ?: return emptyMap()
+        return mapOf(1 to (m.foe ?: return emptyMap())(sim, m.steps[step]))
+    }
 
     /**
      * Is a planning timer running right now? Not in the guided mission, which waits for the player,

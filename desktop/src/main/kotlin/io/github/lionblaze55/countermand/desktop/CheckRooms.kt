@@ -318,13 +318,15 @@ internal fun Bench.saves() {
     tapTile(pad0 % game.sim.w, pad0 / game.sim.w)
     turn()
     frames(2)
-    val at0 = game.hud.guideAt
+    val at0 = game.hud.lesson?.at
     val m0 = game.sim.hash()
     game.leaveNet()
     game.resume(game.hud.battles[0].id)
     frames(2)
-    check(game.sim.hash() == m0 && game.hud.guideAt == at0 && game.hud.mission == "First orders") {
-        "the mission came back different: '${game.hud.guideAt}' for '$at0'"
+    check(
+        game.sim.hash() == m0 && game.hud.lesson?.at == at0 && game.hud.mission == "First orders"
+    ) {
+        "the mission came back different: '${game.hud.lesson?.at}' for '$at0'"
     }
     game.leaveNet(true)
 }

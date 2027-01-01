@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.countermand.core.game.Campaign
 import io.github.lionblaze55.countermand.core.game.Hud
+import io.github.lionblaze55.countermand.core.game.Lessons
 import io.github.lionblaze55.countermand.core.game.Mission
 import io.github.lionblaze55.countermand.core.game.boxSelect
 import io.github.lionblaze55.countermand.core.game.briefed
@@ -62,6 +63,7 @@ internal fun BattleScreen(
     var goals by remember { mutableStateOf(false) }
     // a mission won opens the next one
     val at = if (s.mission != "") Campaign.MISSIONS.indexOfFirst { it.name == s.mission } else -1
+    val lesson = Lessons.ALL.indexOfFirst { it.name == s.mission }
     LaunchedEffect(s.won, at) { if (s.won && at >= 0 && at + 1 > cleared) setCleared(at + 1) }
     Box(Modifier.fillMaxSize()) {
         // where there is a mouse, the board sits behind everything and takes the clicks no button
@@ -77,7 +79,9 @@ internal fun BattleScreen(
         // everything has its place by "start" and "end", and those two change sides for a left hand
         CompositionLocalProvider(
             LocalLayoutDirection provides
-                if (s.opt.left) LayoutDirection.Rtl else LayoutDirection.Ltr
+                if (s.opt.left) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            LocalPoint provides (s.lesson?.button ?: ""),
+            LocalMouse provides (board != null),
         ) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)
@@ -93,11 +97,18 @@ internal fun BattleScreen(
                 host,
                 s,
                 nav.testing,
-                if (s.won && at >= 0) Campaign.MISSIONS.getOrNull(at + 1) else null,
+                when {
+                    !s.won -> null
+                    // a lesson leads to the next one, and the last to the campaign
+                    lesson >= 0 -> Lessons.ALL.getOrNull(lesson + 1) ?: Campaign.MISSIONS[1]
+                    at >= 0 -> Campaign.MISSIONS.getOrNull(at + 1)
+                    else -> null
+                },
                 leave,
                 play,
             )
         Finger(s)
+        s.lesson?.let { if (!nav.paused) Pointer(host, it, board != null) }
         if (saying) Say(host) { saying = false }
         s.story?.let { st ->
             if ((st.opening || goals) && s.result == "" && !nav.paused)
@@ -124,12 +135,12 @@ private class Fit(wide: Dp, high: Dp, s: Hud) {
     /** The saved groups stand beside Army where they fit, and over it on a narrow screen. */
     val over = s.groups.any { it > 0 } && middle < 141.dp + 50.dp * s.groups.count { it > 0 }
     /** The button for vehicles with nothing to do is at the bottom, unless a low screen is full. */
-    val below = s.guide == "" && !(s.mini && over && high < 356.dp)
+    val below = s.lesson == null && !(s.mini && over && high < 356.dp)
     /**
      * A list is open on a phone on its side, where there is no height for a long one: it is shown
      * over most of the width instead. Not while a mission is explaining something on the left.
      */
-    val low = high < 440.dp && s.guide == "" && s.menuKind != ""
+    val low = high < 440.dp && s.lesson == null && s.menuKind != ""
     val tiles = low && s.menuKind != "upgrades"
     val listWidth = if (low) (wide - 130.dp).coerceIn(300.dp, 560.dp) else 300.dp
     /** Something is open on the right-hand side. */
@@ -150,7 +161,7 @@ private fun BoxWithConstraintsScope.Around(
 ) {
     val tap = LocalTap.current
     Ltr { TurnPanel(s, Modifier.align(Alignment.TopStart)) }
-    if (s.guide == "" && s.result == "")
+    if (s.lesson == null && s.result == "")
         UnderTurn(
             host,
             s,
@@ -160,18 +171,28 @@ private fun BoxWithConstraintsScope.Around(
             Modifier.align(Alignment.TopStart).padding(top = tap + 6.dp),
         )
     EnergyPanel(host, s, fit.roomy, menu, Modifier.align(Alignment.TopEnd))
-    // unless something more pressing is being said
-    if (s.guide != "" && s.hint == "")
-        Ltr { Guide(s, Modifier.align(Alignment.TopStart).padding(top = tap + 10.dp)) }
+    s.lesson?.let { l ->
+        Ltr {
+            Coach(
+                host,
+                l,
+                LocalMouse.current,
+                Modifier.align(Alignment.TopStart).padding(top = tap + 10.dp),
+            )
+        }
+    }
+    // in a lesson at the bottom, as the coach stands above. Otherwise
     // centred in what is left between the buttons on the left and whatever is open on the right. On
     // a narrow screen that is too little, and it goes under the buttons on the left instead
     Notices(
         host,
         s,
-        Modifier.align(Alignment.TopStart)
+        Modifier.align(if (s.lesson != null) Alignment.BottomStart else Alignment.TopStart)
             .fillMaxWidth()
             .then(
-                if (fit.side && (fit.low || !fit.roomy))
+                if (s.lesson != null)
+                    Modifier.padding(bottom = 66.dp, end = if (fit.side) 310.dp else 0.dp)
+                else if (fit.side && (fit.low || !fit.roomy))
                     Modifier.padding(top = tap + 56.dp, end = fit.listWidth + 10.dp)
                 else
                     Modifier.padding(
@@ -190,7 +211,8 @@ private fun BoxWithConstraintsScope.Around(
     // and on a tall screen what it offers is still in reach
     val open = Modifier.align(Alignment.BottomEnd).padding(top = tap + 8.dp, bottom = 58.dp)
     s.sel?.let { u ->
-        if (s.menuKind == "" && !s.boxing && s.result == "") Ltr { UnitCard(host, s, u, open) }
+        if (s.menuKind == "" && !s.boxing && s.result == "")
+            Ltr { UnitCard(host, s, u, open.cover("side")) }
     }
     // the overview map, if it is switched on: above the bottom-left buttons
     if (
@@ -198,7 +220,7 @@ private fun BoxWithConstraintsScope.Around(
             (fit.roomy || !fit.side || (s.hint == "" && !s.waiting())) &&
             s.result == "" &&
             s.menuKind == "" &&
-            s.guide == "" &&
+            s.lesson == null &&
             s.story?.note.isNullOrEmpty()
     )
         Overview(
@@ -215,7 +237,7 @@ private fun BoxWithConstraintsScope.Around(
                 s,
                 fit.tiles,
                 if (fit.tiles) 4 else if (fit.low) 2 else 1,
-                open.width(fit.listWidth),
+                open.cover("side").width(fit.listWidth),
             )
         }
 }
@@ -316,7 +338,9 @@ private fun EnergyPanel(host: Host, s: Hud, roomy: Boolean, menu: () -> Unit, mo
     val tap = LocalTap.current
     Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         if (s.viewMoved && (roomy || s.phase == "Planning"))
-            IconBtn(Icons.NORTH, "Put the view back", key = "R") { host.game { it.resetView() } }
+            IconBtn(Icons.NORTH, "Put the view back", Modifier.spot("view"), key = "R") {
+                host.game { it.resetView() }
+            }
         val run = s.phase == "Combat" || s.phase == "Replay"
         Ltr {
             Row(
@@ -389,21 +413,6 @@ private fun Clock(s: Hud, run: Boolean) {
     }
 }
 
-/**
- * A guided mission says what to do next, down the left side, clear of the middle of the board where
- * the tapping happens.
- */
-@Composable
-private fun Guide(s: Hud, modifier: Modifier) {
-    Column(
-        modifier.width(292.dp).panel(Look.shape).padding(horizontal = 14.dp, vertical = 10.dp),
-        Arrangement.spacedBy(3.dp),
-    ) {
-        Txt("Step ${s.guideAt}", 12f, LocalAccent.current, bold = true)
-        Txt(s.guide, 14f, lineHeight = 1.3f)
-    }
-}
-
 /** Who is being waited for, with a way to go on without them, and a line about what to do. */
 @Composable
 private fun Notices(host: Host, s: Hud, modifier: Modifier) {
@@ -462,13 +471,14 @@ private fun SpendBar(host: Host, s: Hud) {
             if (s.factory) "Vehicles" else "Build",
             s.menuKind == "build" || s.menuKind == "vehicles",
             true,
+            "build",
         ) {
             host.game { it.build() }
         }
-        Seg(Icons.UP, "Upgrade", s.menuKind == "upgrades", s.canUpgrade, sound = null) {
+        Seg(Icons.UP, "Upgrade", s.menuKind == "upgrades", s.canUpgrade, "upgrade", sound = null) {
             host.game { it.upgrades() }
         }
-        Seg(Icons.SPECIAL, "Special", s.specialOn, s.canSpecial, sound = null) {
+        Seg(Icons.SPECIAL, "Special", s.specialOn, s.canSpecial, "special", sound = null) {
             host.game { it.special() }
         }
     }
@@ -510,7 +520,7 @@ private fun GoBar(host: Host, s: Hud, modifier: Modifier) {
         else {
             if (s.planning) Spacer(Modifier.width(4.dp))
             Btn(
-                Modifier.height(50.dp),
+                Modifier.spot("execute").height(50.dp),
                 enabled = s.planning,
                 main = true,
                 pad = PaddingValues(start = if (s.planning) 14.dp else 18.dp, end = 18.dp),
@@ -543,7 +553,7 @@ private fun ArmyBar(host: Host, s: Hud, fit: Fit, modifier: Modifier) {
         if (fit.below && !fit.low) IdleBtn(host, s)
         if (fit.over && !fit.low) Groups(host, s)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextBtn("Army", minHeight = LocalTap.current, sound = null) {
+            TextBtn("Army", Modifier.spot("army"), minHeight = LocalTap.current, sound = null) {
                 host.game { it.selectArmy() }
             }
             IconBtn(Icons.BOX, "Pick by drawing a box", key = "X", on = s.boxing) {
@@ -604,6 +614,7 @@ private fun Seg(
     text: String,
     on: Boolean,
     enabled: Boolean,
+    id: String,
     sound: String? = "click",
     onClick: () -> Unit,
 ) {
@@ -613,7 +624,8 @@ private fun Seg(
     val c = LocalAccent.current
     val ink = if (!enabled) Color(0xFF55677A) else if (on) Color.White else Look.Ink
     Box(
-        Modifier.width(68.dp)
+        Modifier.spot(id)
+            .width(68.dp)
             .fillMaxHeight()
             .background(
                 if (on) c.copy(alpha = 0.2f)

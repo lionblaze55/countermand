@@ -181,6 +181,14 @@ class Nav(start: String = "menu") {
     var paused by mutableStateOf(false)
     /** The battle on screen is a try-out of the map in the editor: leaving it goes back there. */
     var testing by mutableStateOf(false)
+    /** Where the button is that the coach of a lesson points at, and its name: see LessonUi.kt. */
+    internal var spot by mutableStateOf<Pair<String, androidx.compose.ui.geometry.Rect>?>(null)
+    /**
+     * The panels that hide the board, whether it is under one of them, and a call to look for it.
+     */
+    internal val covers = mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
+    internal var lost by mutableStateOf(false)
+    internal var lookFor by mutableStateOf(0)
     /** How often Back was pressed in an editor, which asks before it throws changes away. */
     var backs by mutableStateOf(0)
     /**
@@ -519,7 +527,7 @@ private fun MainMenu(
                     MenuBtn(
                         "Play against bots",
                         "",
-                        main = last == null,
+                        main = last == null && (cleared > 0 || s.opt.learned > 0),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         nav.panel = "bots"
@@ -543,7 +551,16 @@ private fun MainMenu(
                     to("Editor", "maps")
                 }
                 MenuRow {
-                    to("How to play", "help")
+                    // somebody new is best off starting here
+                    val fresh = last == null && cleared == 0 && s.opt.learned == 0
+                    MenuBtn(
+                        "How to play",
+                        if (fresh) "New here? Start with this" else "",
+                        main = fresh,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        nav.panel = "help"
+                    }
                     to("Settings", "settings")
                 }
                 host.quit?.let { quit -> MenuBtn("Quit", "") { quit() } }
@@ -567,48 +584,15 @@ private fun MainMenu(
                     // the one to play next is in view without scrolling to it
                     val here = remember { BringIntoViewRequester() }
                     if (i == cleared && i > 1) LaunchedEffect(Unit) { here.bringIntoView() }
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .bringIntoViewRequester(here)
-                            .padding(vertical = 3.dp),
-                        Arrangement.spacedBy(12.dp),
-                        Alignment.CenterVertically,
+                    MissionLine(
+                        i,
+                        m,
+                        i < cleared,
+                        i == cleared,
+                        Modifier.bringIntoViewRequester(here),
+                        if (open) null else "Win mission $i to open this one.",
                     ) {
-                        Txt(
-                            "${i + 1}",
-                            24f,
-                            if (open) LocalAccent.current else Color(0xFF55677A),
-                            bold = true,
-                            modifier = Modifier.width(24.dp),
-                        )
-                        Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Txt(
-                                    m.name,
-                                    Type.Head,
-                                    if (open) Look.Ink else Look.Dim,
-                                    bold = true,
-                                    lines = 1,
-                                )
-                                if (i < cleared) Txt("won", Type.Small, Look.Ok)
-                            }
-                            Txt(
-                                if (open) m.brief else "Win mission $i to open this one.",
-                                Type.Small,
-                                Look.Dim,
-                                lineHeight = 1.3f,
-                            )
-                        }
-                        if (open) {
-                            if (i < cleared) QuietBtn("Again", sound = "execute") { play(m) }
-                            else
-                                TextBtn("Play", main = true, minHeight = 46.dp, sound = "execute") {
-                                    play(m)
-                                }
-                        }
+                        play(m)
                     }
                 }
             }
@@ -623,7 +607,8 @@ private fun MainMenu(
             )
         "multi" -> MultiPanel(host, s.net, s.found, battles, go, close) { nav.panel = "here" }
         "settings" -> SettingsPage(host, s.opt, close, won = won)
-        "help" -> HelpPage(close)
+        "help" ->
+            HelpPage(close, learned = s.opt.learned or (if (cleared > 0) 1 else 0), play = play)
         "battles" -> BattlesPage(host, battles, close, go)
     }
 }

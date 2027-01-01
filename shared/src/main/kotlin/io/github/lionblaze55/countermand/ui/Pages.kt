@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.countermand.core.data.Data
 import io.github.lionblaze55.countermand.core.game.Backup
 import io.github.lionblaze55.countermand.core.game.Hud
+import io.github.lionblaze55.countermand.core.game.Lessons
+import io.github.lionblaze55.countermand.core.game.Mission
 import io.github.lionblaze55.countermand.core.game.NetHud
 import io.github.lionblaze55.countermand.core.game.Options
 import io.github.lionblaze55.countermand.core.game.Saved
@@ -240,8 +242,26 @@ internal fun SettingsPage(
 
 /** The rules of the game in short. */
 @Composable
-internal fun HelpPage(close: () -> Unit, back: (() -> Unit)? = null) =
+internal fun HelpPage(
+    close: () -> Unit,
+    back: (() -> Unit)? = null,
+    learned: Int = 0,
+    play: ((Mission) -> Unit)? = null,
+) =
     Sheet(640, close, "How to play", onBack = back) {
+        if (play != null) {
+            val next = Lessons.ALL.indices.firstOrNull { learned shr it and 1 == 0 }
+            Lessons.ALL.forEachIndexed { i, m ->
+                MissionLine(i, m, learned shr i and 1 == 1, i == next) { play(m) }
+                Rule()
+            }
+            Txt(
+                "To look things up",
+                Type.Head,
+                bold = true,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
         listOf(
                 "The turn" to
                     "Everyone plans at the same time. When you press Execute turn, every side's orders play out together for a few seconds and nobody can change anything. Then you plan again. Destroy every other headquarters to win.",
@@ -275,6 +295,51 @@ internal fun HelpPage(close: () -> Unit, back: (() -> Unit)? = null) =
                     )
                 }
             }
+    }
+
+/** A mission or a lesson in a list: its number, what it is about, and a button to play it. */
+@Composable
+internal fun MissionLine(
+    i: Int,
+    m: Mission,
+    won: Boolean,
+    next: Boolean,
+    modifier: Modifier = Modifier,
+    shut: String? = null,
+    play: () -> Unit,
+) =
+    Row(
+        modifier.fillMaxWidth().padding(vertical = 3.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Txt(
+            "${i + 1}",
+            24f,
+            if (shut == null) LocalAccent.current else Color(0xFF55677A),
+            bold = true,
+            modifier = Modifier.width(24.dp),
+        )
+        Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Txt(
+                    m.name,
+                    Type.Head,
+                    if (shut == null) Look.Ink else Look.Dim,
+                    bold = true,
+                    lines = 1,
+                )
+                if (won) Txt(if (m.steps.isEmpty()) "won" else "done", Type.Small, Look.Ok)
+            }
+            Txt(shut ?: m.brief, Type.Small, Look.Dim, lineHeight = 1.3f)
+        }
+        if (shut == null) {
+            if (won) QuietBtn("Again", sound = "execute", onClick = play)
+            else TextBtn("Play", main = next, minHeight = 46.dp, sound = "execute", onClick = play)
+        }
     }
 
 /** A button of a menu: its name and, for one that can't be used yet, why under it. */
